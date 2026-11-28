@@ -15,8 +15,9 @@ struct MosaicTimeTravelBar: View {
 
 	let presenter: PeoplePresenter
 	let zoom: Namespace.ID
+	/// Whether the time ruler's calendar is open over the mosaic: the dock's date opens it, and the ruler gives way to it.
+	@Binding var isShowingCalendar: Bool
 	let onAdd: () -> Void
-	let onPickDate: () -> Void
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.haptics)
@@ -48,8 +49,9 @@ struct MosaicTimeTravelBar: View {
 					TimeTravelDock(
 						scale: scale, currentDay: clock.currentDay, today: clock.today, birthDay: nil,
 						marks: TimeRulerMark.marks(for: storedPersons, in: range, today: clock.today, calendar: clock.calendar),
-						isShifted: clock.isShifted, onSelect: { presenter.setReferenceDay($0, persist: $1) },
-						onSettle: presenter.settleReferenceDay, onToday: returnToToday, onPickDate: onPickDate, onCollapse: collapse
+						isShifted: clock.isShifted, isActive: presenter.timeTravelDock == .open && !isShowingCalendar,
+						onSelect: selectRulerDay, onSettle: presenter.settleScrubbedReferenceDay, onToday: returnToToday,
+						onPickDate: { isShowingCalendar = true }, onCollapse: collapse
 					)
 					.padding(.horizontal, 12)
 					.frame(maxWidth: .infinity)
@@ -129,6 +131,15 @@ struct MosaicTimeTravelBar: View {
 			source
 				.background(.clear)
 				.clipShape(.rect(cornerRadius: TimeTravelClockButton.diameter / 2))
+		}
+	}
+
+	/// A day the ruler moved to: a frame of a drag, which only the open dock's ruler moves, or a jump, written at once.
+	private func selectRulerDay(_ day: CalendarDay, persist: Bool) {
+		if persist {
+			presenter.setReferenceDay(day)
+		} else {
+			presenter.scrubReferenceDay(day)
 		}
 	}
 

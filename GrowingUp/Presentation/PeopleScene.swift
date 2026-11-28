@@ -92,7 +92,7 @@ struct PeopleScene: View {
 							trailingPane: trailingPane)
 					} else if presenter.library.state == .loaded {
 						floating(
-							MosaicTimeTravelBar(presenter: presenter, zoom: zoom, onAdd: add, onPickDate: { isShowingTimeCalendar = true }),
+							MosaicTimeTravelBar(presenter: presenter, zoom: zoom, isShowingCalendar: $isShowingTimeCalendar, onAdd: add),
 							trailingPane: trailingPane)
 					}
 				}

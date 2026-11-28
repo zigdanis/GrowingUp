@@ -11,13 +11,33 @@ extension PeoplePresenter {
 	}
 
 	/// Moves the whole app to `day`, kept within the range; today returns to the present. With `persist` false, as on
-	/// every frame of a drag along the ruler, the day is written only by `settleReferenceDay()`.
+	/// every frame of a drag along the ruler, the day is written only by `settleReferenceDay()`. Another day never hides:
+	/// with the dock away, it shows in the capsule.
 	func setReferenceDay(_ day: CalendarDay?, persist: Bool = true) {
 		referenceClock.set(day, range: referenceRange, persist: persist)
-		if !referenceClock.isShifted, timeTravelDock == .compact { timeTravelDock = .closed }
+		if !referenceClock.isShifted, timeTravelDock == .compact {
+			timeTravelDock = .closed
+		} else if referenceClock.isShifted, timeTravelDock == .closed {
+			timeTravelDock = .compact
+		}
 	}
 
-	/// Writes the day a drag along the ruler left in memory, once the drag settles or the app leaves the foreground.
+	/// Moves to `day` from a frame of a drag or fling along the ruler, without writing it; see `settleScrubbedReferenceDay()`.
+	/// Only the open dock's ruler moves the day: a fling still decelerating after "Today", "Collapse" or the calendar took
+	/// over changes nothing.
+	func scrubReferenceDay(_ day: CalendarDay) {
+		guard timeTravelDock == .open else { return }
+		setReferenceDay(day, persist: false)
+	}
+
+	/// Writes the day a drag along the open dock's ruler left in memory once it comes to rest; nothing once the dock has
+	/// folded, whose own fold already kept what it should.
+	func settleScrubbedReferenceDay() {
+		guard timeTravelDock == .open else { return }
+		referenceClock.flushPersistence()
+	}
+
+	/// Writes the day a drag along the ruler left in memory, as when the app leaves the foreground.
 	func settleReferenceDay() {
 		referenceClock.flushPersistence()
 	}

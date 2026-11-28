@@ -134,31 +134,33 @@ extension PersonEditorPresenter {
 
 	/// Gives the widget its picture from a stored or staged photo that became primary: the circle it had earlier in the
 	/// session, else one derived once its original has loaded, else, when the original does not load, from its main
-	/// picture whole.
+	/// picture whole. A circle cut from the main picture of a photo with an original has no region of that original, so
+	/// it is saved without one, never with the main picture's own coordinates read later as the original's.
 	///
 	/// When neither picture loads, the widget is left without a picture rather than with another photo's circle beside
 	/// this one's portrait; a later call, such as the save's, tries again.
 	func deriveWidgetPictureForPrimaryIfNeeded() async {
 		guard let primary = primaryPhoto, primary.id != timeline.widgetPhotoID else { return }
 		guard !restoreWidgetPicture(of: primary.id) else { return }
-		let framed: FramedPhoto?
+		let source: (framed: FramedPhoto, isOriginal: Bool)?
 		do {
-			framed = try await widgetSource(of: primary)
+			source = try await widgetSource(of: primary)
 		} catch {
 			return
 		}
 		guard primaryPhotoID == primary.id, timeline.widgetPhotoID != primary.id else { return }
-		guard let framed else {
+		guard let source else {
 			widgetImage = nil
 			timeline.setWidgetPicture(nil, of: nil, isDerived: false)
 			return
 		}
-		deriveWidgetPicture(from: framed, for: primary.id)
+		deriveWidgetPicture(from: source.framed, for: primary.id, keepsRegion: source.isOriginal)
 	}
 
 	/// `primary` as the widget picture is derived from it: its original with the main picture's region, else, when that
-	/// does not load, its main picture whole; nil when neither loads. Throws only `CancellationError`.
-	private func widgetSource(of primary: PersonPhotoDraft) async throws -> FramedPhoto? {
+	/// does not load, its main picture whole; nil when neither loads. `isOriginal` is false for the main picture of a
+	/// photo that has an original, whose region of it the circle can't name. Throws only `CancellationError`.
+	private func widgetSource(of primary: PersonPhotoDraft) async throws -> (framed: FramedPhoto, isOriginal: Bool)? {
 		if let original = primary.originalImage {
 			do {
 				let pixels: UIImage
@@ -167,7 +169,7 @@ extension PersonEditorPresenter {
 				} else {
 					pixels = try await loadOriginalPixels(original)
 				}
-				return FramedPhoto(source: pixels, crop: primary.appImage.crop ?? .whole, picture: pixels)
+				return (FramedPhoto(source: pixels, crop: primary.appImage.crop ?? .whole, picture: pixels), true)
 			} catch is CancellationError {
 				throw CancellationError()
 			} catch {
@@ -187,7 +189,8 @@ extension PersonEditorPresenter {
 			} else {
 				pixels = try await loadImage(picture)
 			}
-			return FramedPhoto(source: pixels, crop: .whole, picture: pixels)
+			// Without an original, the main picture serves as one, so the circle's region is the original's.
+			return (FramedPhoto(source: pixels, crop: .whole, picture: pixels), primary.originalImage == nil)
 		} catch is CancellationError {
 			throw CancellationError()
 		} catch {
@@ -367,11 +370,13 @@ extension PersonEditorPresenter {
 	}
 
 	/// Renders the widget picture of the photo with `id` from its original: the centred square of the main picture's
-	/// region.
-	private func deriveWidgetPicture(from framed: FramedPhoto, for id: UUID) {
+	/// region, which it keeps as its own unless `keepsRegion` is false, as for a circle cut from a main picture in place
+	/// of the original it was framed from.
+	private func deriveWidgetPicture(from framed: FramedPhoto, for id: UUID, keepsRegion: Bool = true) {
 		let crop = WidgetPictureDeriver.crop(centredIn: framed.crop, ofPhotoSized: CropGeometry.pixelSize(of: framed.source))
 		let picture = PersonImage(
-			uiImage: framed.source.cropped(to: crop).downsized(maxPixelSide: WidgetPictureDeriver.maxPixelSide), crop: crop)
+			uiImage: framed.source.cropped(to: crop).downsized(maxPixelSide: WidgetPictureDeriver.maxPixelSide),
+			crop: keepsRegion ? crop : nil)
 		widgetImage = picture
 		timeline.setWidgetPicture(picture, of: id, isDerived: true)
 	}

@@ -29,18 +29,30 @@ public final class DiskImageStore: @unchecked Sendable, ImageStore {
 
 	/// Writes the original without keeping it in the memory cache: at up to 4096 pixels a side it is far larger than a
 	/// picture, and only framing a picture reads it again. An original staged in a file is copied as it is, already
-	/// encoded, even while its pixels are still in memory, so it is never encoded a second time to be saved.
+	/// encoded, even while its pixels are still in memory, so it is never encoded a second time to be saved; should the
+	/// staged file be gone, pixels still in memory are encoded instead.
 	public func saveOriginal(_ image: PersonImage) async throws {
 		try await withCheckedThrowingContinuation { continuation in
 			Self.queue.async {
 				do {
-					let file = try image.stagedOriginalURL != nil ? OriginalPhotoFile.staged(image) : OriginalPhotoFile.encode(image)
+					let file = try Self.originalFile(of: image)
 					try Disk.save(file.data, to: self.directory, as: file.name)
 					continuation.resume()
 				} catch {
 					continuation.resume(throwing: error)
 				}
 			}
+		}
+	}
+
+	/// The file `image` saves as: its staged file as it is, else its pixels encoded, as when the staged file is gone.
+	static func originalFile(of image: PersonImage) throws -> (name: String, data: Data) {
+		guard image.stagedOriginalURL != nil else { return try OriginalPhotoFile.encode(image) }
+		do {
+			return try OriginalPhotoFile.staged(image)
+		} catch {
+			guard image.uiImage != nil else { throw error }
+			return try OriginalPhotoFile.encode(image)
 		}
 	}
 

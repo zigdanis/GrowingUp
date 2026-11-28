@@ -21,6 +21,15 @@ final class KeyboardCommandTests: XCTestCase {
 		XCTAssertEqual(commands[1].input, UIKeyCommand.inputRightArrow, "Previous person")
 	}
 
+	func testOnlyEscapeWorksWhileTheCalendarLiesOverTheViewer() {
+		var fired: [String] = []
+		let commands = KeyboardCommand.calendarOverlay(close: { fired.append("close") })
+		XCTAssertEqual(commands.map(\.input), [UIKeyCommand.inputEscape], "Neither Return nor the arrows reach the page beneath")
+		XCTAssertTrue(commands.allSatisfy { $0.modifiers.isEmpty })
+		commands.forEach { $0.action() }
+		XCTAssertEqual(fired, ["close"])
+	}
+
 	func testEditModesKeysCancelAndSave() {
 		var fired: [String] = []
 		let commands = KeyboardCommand.editMode(escape: { fired.append("escape") }, save: { fired.append("save") })

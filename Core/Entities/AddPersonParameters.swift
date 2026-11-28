@@ -103,6 +103,28 @@ public extension AddPersonParameters {
 		return timeline
 	}
 
+	/// Whether saving these parameters over `person`, as the editor last saw them, changes their photos: the timeline, or
+	/// for a save without one the main picture with its original and region, and the widget picture with its region
+	/// either way. Throws like `savedTimeline(replacing:now:calendar:)`.
+	func changesPhotos(of person: Person) throws -> Bool {
+		guard widgetImage?.id == person.widgetPicId, widgetImage?.crop == person.widgetPicCrop else { return true }
+		guard photos != nil else {
+			return appImage?.id != person.appPicId || appImage?.crop != person.appPicCrop || originalImage?.id != person.originalPicId
+		}
+		return Set(try savedTimeline(replacing: person.photos).map(\.photo)) != Set(person.photos)
+	}
+
+	/// These parameters with the photos `person` has stored in place of their own: the timeline, the main picture with
+	/// its original and region, and the widget picture with its region, all by identifier, so saving them writes no file.
+	func keepingPhotos(of person: Person) -> AddPersonParameters {
+		var kept = self
+		kept.photos = person.photos.map(PersonPhotoDraft.init)
+		kept.appImage = person.appPicId.map { PersonImage(id: $0, uiImage: nil, crop: person.appPicCrop) }
+		kept.originalImage = person.originalPicId.map { PersonImage(id: $0, uiImage: nil) }
+		kept.widgetImage = person.widgetPicId.map { PersonImage(id: $0, uiImage: nil, crop: person.widgetPicCrop) }
+		return kept
+	}
+
 	/// Whether `appImage` and `originalImage` frame the same photo as `photo`: its picture as it was, or its original,
 	/// or the picture of a photo picked before originals were kept, which serves as its original.
 	private func frames(_ photo: PersonPhoto) -> Bool {

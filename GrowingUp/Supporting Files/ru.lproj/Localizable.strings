@@ -372,6 +372,7 @@
 
 /* Alert message when the export of all data failed */
 "Your people and photos are still saved on this device. Try again in a moment." = "Люди и фото по-прежнему сохранены на этом устройстве. Попробуйте ещё раз чуть позже.";
+"Your library is too large for one backup file. Remove some photos and try again." = "Библиотека слишком велика для одного файла резервной копии. Удалите часть фото и попробуйте снова.";
 
 /* The iCloud backup and restoring from it */
 

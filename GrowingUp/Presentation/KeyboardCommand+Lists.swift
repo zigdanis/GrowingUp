@@ -19,6 +19,12 @@ extension KeyboardCommand {
 		]
 	}
 
+	/// The keys while the time ruler's calendar lies over the viewer: Escape alone, which closes it, so neither Return nor
+	/// the arrows change the page beneath the card.
+	static func calendarOverlay(close: @escaping () -> Void) -> [KeyboardCommand] {
+		[KeyboardCommand(title: String(localized: "Close"), input: UIKeyCommand.inputEscape, action: close)]
+	}
+
 	/// Edit mode's keys while the name field has no keyboard: Escape closes an open picker or else cancels, and
 	/// Command-Return saves.
 	static func editMode(escape: @escaping () -> Void, save: @escaping () -> Void) -> [KeyboardCommand] {

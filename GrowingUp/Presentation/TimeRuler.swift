@@ -10,6 +10,9 @@ import SwiftUI
 /// the ruler back to today: the "Today" button returns there at once. VoiceOver adjusts the day a month at a time, with
 /// actions for single days, photos, today and the calendar. At the largest text sizes, buttons step a day in place of
 /// the day scale.
+///
+/// Once the ruler is no longer active, as after "Today", "Collapse" or with the calendar open over it, a fling still
+/// decelerating stops where it is and moves the day no more, and nothing it passed through is written.
 struct TimeRuler: View {
 	let scale: TimeRulerScale
 	let currentDay: CalendarDay
@@ -18,6 +21,8 @@ struct TimeRuler: View {
 	let birthDay: CalendarDay?
 	let marks: [TimeRulerMark]
 	let isShifted: Bool
+	/// Whether the ruler sets the day: false once its dock folds or the calendar opens over it.
+	let isActive: Bool
 	/// Moves to a day; `persist` is false while a scale is being dragged, whose day `onSettle` writes once it rests.
 	let onSelect: (_ day: CalendarDay, _ persist: Bool) -> Void
 	/// A drag along either scale has come to rest.
@@ -41,8 +46,8 @@ struct TimeRuler: View {
 
 	init(
 		scale: TimeRulerScale, currentDay: CalendarDay, today: CalendarDay, birthDay: CalendarDay?, marks: [TimeRulerMark],
-		isShifted: Bool, onSelect: @escaping (_ day: CalendarDay, _ persist: Bool) -> Void, onSettle: @escaping () -> Void,
-		onToday: @escaping () -> Void, onPickDate: @escaping () -> Void
+		isShifted: Bool, isActive: Bool, onSelect: @escaping (_ day: CalendarDay, _ persist: Bool) -> Void,
+		onSettle: @escaping () -> Void, onToday: @escaping () -> Void, onPickDate: @escaping () -> Void
 	) {
 		self.scale = scale
 		self.currentDay = currentDay
@@ -50,6 +55,7 @@ struct TimeRuler: View {
 		self.birthDay = birthDay
 		self.marks = marks
 		self.isShifted = isShifted
+		self.isActive = isActive
 		self.onSelect = onSelect
 		self.onSettle = onSettle
 		self.onToday = onToday
@@ -103,12 +109,19 @@ struct TimeRuler: View {
 			// A drag along the months keeps its day of the month; any other move starts from the day it lands on.
 			if driver != .month { preservedDay = day.day }
 		}
-		// The day a drag moved through is written once, where it comes to rest; a hand-over keeps it moving.
+		// The day a drag moved through is written once, where it comes to rest; a hand-over keeps it moving, and a drag the
+		// ruler let go of when it stopped being active writes nothing.
 		.onChange(of: driver != nil) { _, isDriving in
-			if !isDriving { onSettle() }
+			if !isDriving, isActive { onSettle() }
 		}
-		// A ruler folded away mid-fling keeps the day it reached.
-		.onDisappear { onSettle() }
+		// "Today", "Collapse" and the calendar stop a fling at once, so it can't move the day they set or leave behind.
+		.onChange(of: isActive) { _, active in
+			if !active { driver = nil }
+		}
+		// A ruler that goes while a drag or fling still sets the day keeps the day it reached.
+		.onDisappear {
+			if isActive, driver != nil { onSettle() }
+		}
 	}
 
 	/// Whether `scale` sets the day: setting it true hands the day to `scale`, and false lets go only while it holds it,
@@ -118,6 +131,7 @@ struct TimeRuler: View {
 			get: { driver == scale },
 			set: { driving in
 				if driving {
+					guard isActive else { return }
 					driver = scale
 				} else if driver == scale {
 					driver = nil
@@ -143,9 +157,15 @@ struct TimeRuler: View {
 			Button("Next photo") { select(next) }
 		}
 		if isShifted {
-			Button("Today", action: onToday)
+			Button("Today") {
+				driver = nil
+				onToday()
+			}
 		}
-		Button("Pick date", action: onPickDate)
+		Button("Pick date") {
+			driver = nil
+			onPickDate()
+		}
 	}
 
 	/// In place of the day scale at the largest text sizes: a day back and a day on, each off at its end of the range.

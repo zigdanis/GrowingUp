@@ -118,6 +118,60 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		XCTAssertTrue(photo(.none).hasConsistentDate)
 	}
 
+	func testADayTheCalendarLacksIsNoConsistentDate() {
+		let february30 = day(2025, 2, 30)
+		XCTAssertFalse(photo(.day, on: february30).hasConsistentDate, "A taken day February lacks")
+		XCTAssertFalse(photo(.month, on: february30).hasConsistentDate)
+		XCTAssertFalse(photo(.year, on: day(2025, 13, 1)).hasConsistentDate)
+		var recorded = photo(.day, on: day(2025, 2, 28))
+		recorded.exifDay = february30
+		XCTAssertFalse(recorded.hasConsistentDate, "A capture day February lacks")
+		var undated = photo(.none)
+		undated.exifDay = february30
+		XCTAssertFalse(undated.hasConsistentDate, "even on an undated photo")
+		recorded.exifDay = day(2024, 2, 29)
+		XCTAssertTrue(recorded.hasConsistentDate, "A leap day is a real day")
+		XCTAssertTrue(photo(.day, on: day(2024, 2, 29)).hasConsistentDate)
+	}
+
+	// MARK: - A capture day ahead of today
+
+	/// A photo taken in Tokyo just after midnight on May 10 is a May 10 photo even when it is added in New York, where it
+	/// is still May 9; it is already the latest that evening, so midnight never hands its place to a photo taken here on
+	/// May 9, nor the widget picture with it.
+	func testACaptureDayAheadOfTodayIsTheLatestAlreadyAndStaysSoAtMidnight() {
+		let may9 = day(2026, 5, 9)
+		let may10 = day(2026, 5, 10)
+		let tokyo = photo(.day, on: may10, added: 1)
+		let local = photo(.day, on: may9, added: 2)
+		let photos = [tokyo, local]
+
+		XCTAssertEqual(tokyo.anchorDay(birthday: birthday, today: may9, calendar: calendar), may9, "It shows from today, not before")
+		XCTAssertEqual(tokyo.unclampedAnchorDay(birthday: birthday, calendar: calendar), may10)
+		XCTAssertEqual(
+			PersonPhoto.primary(of: photos, birthday: birthday, today: may9, calendar: calendar), tokyo,
+			"Taken later than the local photo, though added before it")
+		XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: birthday, today: may10, calendar: calendar), tokyo, "No flip at midnight")
+		XCTAssertEqual(
+			PersonPhoto.timeline(of: photos, birthday: birthday, today: may9, calendar: calendar), [local, tokyo],
+			"The timeline ends on the primary photo")
+		XCTAssertEqual(
+			PersonPhoto.photo(on: may9, of: photos, birthday: birthday, today: may9, calendar: calendar), tokyo,
+			"Today shows the primary photo")
+		XCTAssertEqual(PersonPhoto.photo(on: may9, of: photos, birthday: birthday, today: may10, calendar: calendar), local, "Looking back")
+	}
+
+	func testPhotosTakenOnTheSameDayAheadOfTodayStillOrderByWhenTheyWereAdded() {
+		let may9 = day(2026, 5, 9)
+		let earlier = photo(.day, on: day(2026, 5, 10), added: 1)
+		let later = photo(.day, on: day(2026, 5, 10), added: 2)
+		XCTAssertEqual(PersonPhoto.primary(of: [later, earlier], birthday: birthday, today: may9, calendar: calendar), later)
+		let legacy = PersonPhoto.legacy(appPicId: UUID(), originalPicId: nil, appPicCrop: nil, addedAt: Date(timeIntervalSince1970: 0))
+		XCTAssertEqual(
+			PersonPhoto.primary(of: [legacy, earlier], birthday: birthday, today: may9, calendar: calendar), earlier,
+			"A photo taken ahead of today, added after the legacy photo, stands for the person, as one taken today does")
+	}
+
 	func testAnAgeBeyondAnyLifetimeStaysOnTheTimelineWithoutOverflowing() {
 		let ancient = photo(.age, age: Int.max)
 		XCTAssertEqual(ancient.anchorDay(birthday: birthday, today: today, calendar: calendar), today)

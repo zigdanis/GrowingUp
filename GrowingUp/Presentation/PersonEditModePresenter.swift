@@ -353,8 +353,12 @@ extension PersonEditModePresenter {
 		framing.offset = geometry.rubberBandOffset(proposed, scale: framing.scale)
 	}
 
+	/// Ends a drag; one whose photo changed meanwhile, as when another photo was selected, only ends the gesture.
 	func endDrag() {
-		guard let geometry = currentGeometry else { return }
+		guard let geometry = currentGeometry else {
+			isFraming = false
+			return
+		}
 		framing.offset = geometry.clampOffset(framing.offset, scale: framing.scale)
 		restingFraming.offset = framing.offset
 		isFraming = false
@@ -367,8 +371,12 @@ extension PersonEditModePresenter {
 		framing.offset = geometry.rubberBandOffset(framing.offset, scale: framing.scale)
 	}
 
+	/// Ends a pinch; one whose photo changed meanwhile, as when another photo was selected, only ends the gesture.
 	func endMagnify() {
-		guard let geometry = currentGeometry else { return }
+		guard let geometry = currentGeometry else {
+			isFraming = false
+			return
+		}
 		let scale = geometry.clampScale(framing.scale)
 		framing = PhotoFraming(scale: scale, offset: geometry.clampOffset(framing.offset, scale: scale))
 		restingFraming = framing
@@ -385,5 +393,6 @@ extension PersonEditModePresenter {
 	private func restAtSavedFraming() {
 		framing = savedFraming
 		restingFraming = savedFraming
+		isFraming = false
 	}
 }

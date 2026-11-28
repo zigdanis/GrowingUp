@@ -134,9 +134,9 @@ struct PersonViewer: View {
 						birthDay: person?.birthDay(in: clock.calendar),
 						marks: TimeRulerMark.marks(
 							for: person.map { [$0] } ?? [], in: range, today: clock.today, activePhotoID: active?.id, calendar: clock.calendar),
-						isShifted: clock.isShifted, onSelect: { presenter.setReferenceDay($0, persist: $1) },
-						onSettle: presenter.settleReferenceDay, onToday: returnToToday, onPickDate: { isShowingTimeCalendar = true },
-						onCollapse: collapseTimeTravel
+						isShifted: clock.isShifted, isActive: presenter.timeTravelDock == .open && !isShowingTimeCalendar,
+						onSelect: selectRulerDay, onSettle: presenter.settleScrubbedReferenceDay, onToday: returnToToday,
+						onPickDate: { isShowingTimeCalendar = true }, onCollapse: collapseTimeTravel
 					)
 					.padding(.horizontal, 12)
 					.padding(.bottom, 8)
@@ -148,6 +148,15 @@ struct PersonViewer: View {
 		.modifier(PageColumn(layout: layout, window: window, trailingInset: trailingInset))
 		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
 		.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravelDock)
+	}
+
+	/// A day the ruler moved to: a frame of a drag, which only the open dock's ruler moves, or a jump, written at once.
+	private func selectRulerDay(_ day: CalendarDay, persist: Bool) {
+		if persist {
+			presenter.setReferenceDay(day)
+		} else {
+			presenter.scrubReferenceDay(day)
+		}
 	}
 
 	private func openTimeTravel() {
@@ -165,10 +174,13 @@ struct PersonViewer: View {
 	}
 
 	/// A hardware keyboard's keys for the shown page: the arrows page through people, Return edits the shown person and
-	/// Escape returns to the mosaic, or first closes the time ruler's calendar over the page. Edit mode takes the keys
-	/// over while it is open.
+	/// Escape returns to the mosaic. While the time ruler's calendar is open over the page, Escape alone works, and closes
+	/// it, so nothing changes beneath the card. Edit mode takes the keys over while it is open.
 	@ViewBuilder private var keyboardCommands: some View {
-		if presenter.editMode == nil, !presenter.isAddingPerson,
+		if isShowingTimeCalendar {
+			KeyboardFocusAnchor(commands: KeyboardCommand.calendarOverlay(close: { isShowingTimeCalendar = false }))
+				.frame(width: 0, height: 0)
+		} else if presenter.editMode == nil, !presenter.isAddingPerson,
 			let person = presenter.persons.first(where: { $0.id == presenter.selectedID })
 		{
 			// The arrows follow the pager, which runs the other way in a right-to-left language.
@@ -182,13 +194,7 @@ struct PersonViewer: View {
 						haptics.play(.editEntered)
 						presenter.edit(person)
 					},
-					close: {
-						guard !isShowingTimeCalendar else {
-							isShowingTimeCalendar = false
-							return
-						}
-						presenter.closeViewer()
-					})
+					close: presenter.closeViewer)
 			)
 			.frame(width: 0, height: 0)
 		}

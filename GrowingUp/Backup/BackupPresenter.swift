@@ -83,7 +83,7 @@ final class BackupPresenter {
 			analytics.track(.dataExported(peopleCount: peopleCount))
 		case .failure(let error):
 			export = .idle
-			alert = .exportFailed
+			alert = (error as? BackupError) == .tooLarge ? .exportTooLarge : .exportFailed
 			analytics.report(AnalyticsFailure(operation: "export_data", error: error))
 		}
 	}

@@ -132,6 +132,30 @@ final class ImagesCacheTests: XCTestCase {
 		XCTAssertEqual(try pixels(of: legacyOriginal), try pixels(of: XCTUnwrap(legacy.uiImage)))
 	}
 
+	func testAnOriginalWhoseStagedFileIsGoneIsEncodedFromItsPixelsInstead() throws {
+		let missing = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).heic")
+		let staged = PersonImage(id: UUID(), uiImage: photo(), stagedOriginalURL: missing)
+
+		let file = try DiskImageStore.originalFile(of: staged)
+
+		XCTAssertTrue([staged.originalCachingKey, staged.cachingKey].contains(file.name))
+		XCTAssertFalse(file.data.isEmpty, "The pixels still in memory are saved")
+		let gone = PersonImage(id: UUID(), uiImage: nil, stagedOriginalURL: missing)
+		XCTAssertThrowsError(try DiskImageStore.originalFile(of: gone), "Without pixels there is nothing left to save")
+	}
+
+	func testAStagedOriginalIsCopiedAsItIs() throws {
+		let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).heic")
+		try Data("encoded original".utf8).write(to: url)
+		defer { try? FileManager.default.removeItem(at: url) }
+		let staged = PersonImage(id: UUID(), uiImage: photo(), stagedOriginalURL: url)
+
+		let file = try DiskImageStore.originalFile(of: staged)
+
+		XCTAssertEqual(file.name, staged.originalCachingKey)
+		XCTAssertEqual(file.data, Data("encoded original".utf8), "Never encoded a second time")
+	}
+
 	private func storedURL(for key: String) throws -> URL {
 		let directory = try XCTUnwrap(
 			FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Constants.appGroupId))

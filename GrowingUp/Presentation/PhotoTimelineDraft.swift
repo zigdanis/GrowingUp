@@ -30,8 +30,11 @@ struct PhotoTimelineDraft: Equatable {
 	private let now: Date
 
 	/// The timeline of `person`, or an empty one for a new person, with the primary photo selected. A person saved
-	/// before photos had a timeline has their one picture as an undated photo, as the store reads it. Their saved widget
-	/// picture is the primary photo's.
+	/// before photos had a timeline has their one picture as an undated photo, as the store reads it.
+	///
+	/// Their saved widget picture belongs to the photo it was framed from, the one whose portrait the person was saved
+	/// with, which is primary no longer when today has moved on since, as after a flight west. The circle then stays with
+	/// that photo, and the photo primary now gets its own; see `PersonEditorPresenter.deriveWidgetPictureForPrimaryIfNeeded()`.
 	init(person: Person?, now: Date, calendar: Calendar = .current) {
 		var drafts = person?.photos.map(PersonPhotoDraft.init) ?? []
 		if drafts.isEmpty, let person, let appPicId = person.appPicId {
@@ -44,8 +47,9 @@ struct PhotoTimelineDraft: Equatable {
 		let primary = person.flatMap {
 			PersonPhoto.primary(of: drafts.map(\.photo), birthday: $0.birthDay(in: calendar), today: .today(now: now, calendar: calendar), calendar: calendar)
 		}
-		widgetPhotoID = primary?.id
-		if let primary, let saved = PersonImage(id: person?.widgetPicId, crop: person?.widgetPicCrop) { widgetPictures[primary.id] = saved }
+		let framedFrom = drafts.first { $0.appImage.id == person?.appPicId }?.id ?? primary?.id
+		widgetPhotoID = framedFrom
+		if let framedFrom, let saved = PersonImage(id: person?.widgetPicId, crop: person?.widgetPicCrop) { widgetPictures[framedFrom] = saved }
 		select(primary?.id)
 	}
 

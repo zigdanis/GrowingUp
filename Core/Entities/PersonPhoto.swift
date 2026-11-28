@@ -58,9 +58,11 @@ public struct PersonPhoto: Equatable, Hashable, Sendable, Identifiable {
 
 	public var isDated: Bool { precision != .none }
 
-	/// Whether the date makes sense for its precision: a day for a day, a month or a year, a whole number of years up to
-	/// `maximumAgeYears` for an age, and nothing for an undated photo.
+	/// Whether the date makes sense for its precision: a real day for a day, a month or a year, a whole number of years
+	/// up to `maximumAgeYears` for an age, and nothing for an undated photo. A capture day, kept with any precision, must
+	/// be a real day too, so neither can be a day the calendar lacks, such as February 30.
 	public var hasConsistentDate: Bool {
+		guard exifDay?.isValid ?? true, takenDay?.isValid ?? true else { return false }
 		switch precision {
 		case .day, .month, .year: return takenDay != nil && ageYears == nil
 		case .age: return ageYears.map { (0...Self.maximumAgeYears).contains($0) } == true && takenDay == nil
@@ -68,46 +70,55 @@ public struct PersonPhoto: Equatable, Hashable, Sendable, Identifiable {
 		}
 	}
 
-	/// The day the photo takes its place on the timeline from, never later than `today`; nil for an undated photo.
+	/// The day the photo takes its place on the timeline from, never later than `today`; nil for an undated photo. See
+	/// `unclampedAnchorDay(birthday:calendar:)`.
+	public func anchorDay(birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current) -> CalendarDay? {
+		unclampedAnchorDay(birthday: birthday, calendar: calendar).map { min($0, today) }
+	}
+
+	/// The day the photo takes its place on the timeline from, even when it is later than today, as a capture day taken
+	/// east of here can be; nil for an undated photo.
 	///
 	/// A month or a year starts on its first day, or on `birthday` when the person was born in it; an age starts on the
 	/// birthday that reaches it, so it moves when the birthday is edited.
-	public func anchorDay(birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current) -> CalendarDay? {
-		let anchor: CalendarDay?
+	public func unclampedAnchorDay(birthday: CalendarDay, calendar: Calendar = .current) -> CalendarDay? {
 		switch precision {
 		case .day:
-			anchor = takenDay
+			return takenDay
 		case .month:
-			anchor = takenDay.map { taken in
+			return takenDay.map { taken in
 				let start = CalendarDay(year: taken.year, month: taken.month, day: 1)
 				return start.year == birthday.year && start.month == birthday.month ? max(start, birthday) : start
 			}
 		case .year:
-			anchor = takenDay.map { taken in
+			return takenDay.map { taken in
 				let start = CalendarDay(year: taken.year, month: 1, day: 1)
 				return start.year == birthday.year ? max(start, birthday) : start
 			}
 		case .age:
-			anchor = ageYears.map { birthday.adding(months: min(max($0, 0), Self.maximumAgeYears) * 12, calendar: calendar) }
+			return ageYears.map { birthday.adding(months: min(max($0, 0), Self.maximumAgeYears) * 12, calendar: calendar) }
 		case .none:
-			anchor = nil
+			return nil
 		}
-		return anchor.map { min($0, today) }
 	}
 }
 
 // MARK: - Timeline order
 
 extension PersonPhoto {
-	/// A photo with the day it shows from.
+	/// A photo with the day it was taken on, even when that is later than today; see `unclampedAnchorDay`.
 	private typealias Anchored = (photo: PersonPhoto, day: CalendarDay)
 
-	/// `photos` in the order a timeline shows them: dated photos from the earliest, by `anchorDay` and then by when they
-	/// were added, followed by undated photos in the order they were added.
+	/// `photos` in the order a timeline shows them: dated photos from the earliest, by `unclampedAnchorDay` and then by
+	/// when they were added, followed by undated photos in the order they were added.
+	///
+	/// Ordered by the day a photo was taken rather than the day it shows from, photos that all show from today, as those
+	/// taken ahead of it east of here do, still follow the days they were taken; the order is the same on every day, so
+	/// `today` is accepted for symmetry with the other methods and does not change it.
 	public static func timeline(
-		of photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current
+		of photos: [PersonPhoto], birthday: CalendarDay, today _: CalendarDay, calendar: Calendar = .current
 	) -> [PersonPhoto] {
-		let (dated, undated) = chronology(of: photos, birthday: birthday, today: today, calendar: calendar)
+		let (dated, undated) = chronology(of: photos, birthday: birthday, calendar: calendar)
 		return dated.map(\.photo) + undated
 	}
 
@@ -117,10 +128,14 @@ extension PersonPhoto {
 	/// The `.legacy` photo, the one a person already had before photos were dated, already stands for them today: it
 	/// counts as taken today, when it was added, so a photo dated earlier, such as a baby photo added later, never
 	/// replaces it or its widget picture, while one dated today and added after it does.
+	///
+	/// Among photos that all show from today, the one taken latest stands for the person, even on a day ahead of today,
+	/// as a capture day taken east of here can be: it is already the latest today, so midnight never hands its place,
+	/// and the widget's, to another photo.
 	public static func primary(
 		of photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current
 	) -> PersonPhoto? {
-		let (dated, undated) = chronology(of: photos, birthday: birthday, today: today, calendar: calendar)
+		let (dated, undated) = chronology(of: photos, birthday: birthday, calendar: calendar)
 		return primary(dated: dated, undated: undated, today: today)
 	}
 
@@ -154,8 +169,9 @@ extension PersonPhoto {
 		calendar: Calendar = .current
 	) -> PersonPhoto? {
 		guard referenceDay >= birthday, !photos.isEmpty else { return nil }
-		let (dated, undated) = chronology(of: photos, birthday: birthday, today: today, calendar: calendar)
+		let (dated, undated) = chronology(of: photos, birthday: birthday, calendar: calendar)
 		guard referenceDay < today else { return primary(dated: dated, undated: undated, today: today) }
+		// Before today, a photo taken by `referenceDay` is one that shows from it.
 		if let taken = dated.last(where: { $0.day <= referenceDay }) { return taken.photo }
 		return undated.last ?? dated.first?.photo
 	}
@@ -163,12 +179,12 @@ extension PersonPhoto {
 	/// The dated photos in timeline order with their days, and the undated ones in the order they were added. A photo
 	/// whose precision lacks the value it needs counts as undated.
 	private static func chronology(
-		of photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar
+		of photos: [PersonPhoto], birthday: CalendarDay, calendar: Calendar
 	) -> (dated: [Anchored], undated: [PersonPhoto]) {
 		var dated: [Anchored] = []
 		var undated: [PersonPhoto] = []
 		for photo in photos {
-			if let day = photo.anchorDay(birthday: birthday, today: today, calendar: calendar) {
+			if let day = photo.unclampedAnchorDay(birthday: birthday, calendar: calendar) {
 				dated.append((photo, day))
 			} else {
 				undated.append(photo)
@@ -179,7 +195,7 @@ extension PersonPhoto {
 		return (dated, undated)
 	}
 
-	/// Timeline order of dated photos: by day, then by when they were added.
+	/// Timeline order of dated photos: by the day they were taken, then by when they were added.
 	private static func precedes(_ lhs: Anchored, _ rhs: Anchored) -> Bool {
 		(lhs.day, lhs.photo.addedAt, lhs.photo.id.uuidString) < (rhs.day, rhs.photo.addedAt, rhs.photo.id.uuidString)
 	}

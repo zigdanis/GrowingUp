@@ -18,6 +18,8 @@ struct TimeTravelDock: View {
 	let birthDay: CalendarDay?
 	let marks: [TimeRulerMark]
 	let isShifted: Bool
+	/// Whether the ruler sets the day: false once the dock folds or the calendar opens over it; see `TimeRuler`.
+	let isActive: Bool
 	/// Moves to a day; `persist` is false while the ruler is dragged, whose day `onSettle` writes once it rests.
 	let onSelect: (_ day: CalendarDay, _ persist: Bool) -> Void
 	let onSettle: () -> Void
@@ -41,7 +43,7 @@ struct TimeTravelDock: View {
 			.simultaneousGesture(collapseDrag)
 			TimeRuler(
 				scale: scale, currentDay: currentDay, today: today, birthDay: birthDay, marks: marks, isShifted: isShifted,
-				onSelect: onSelect, onSettle: onSettle, onToday: onToday, onPickDate: onPickDate)
+				isActive: isActive, onSelect: onSelect, onSettle: onSettle, onToday: onToday, onPickDate: onPickDate)
 		}
 		.padding(.horizontal, 14)
 		.padding(.bottom, 14)

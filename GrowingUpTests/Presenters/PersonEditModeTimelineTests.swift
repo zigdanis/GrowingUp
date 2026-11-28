@@ -306,3 +306,38 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		}
 	}
 }
+
+/// A gesture whose photo changed before it ended still ends, so the next photo never opens mid-framing.
+extension PersonEditModeTimelineTests {
+	func testAGestureEndingAfterAnotherPhotoWasSelectedEndsTheFraming() async throws {
+		let mode = await framedMode()
+		mode.drag(by: CGSize(width: 40, height: 0))
+		XCTAssertTrue(mode.isFraming)
+		mode.editor.selectPhoto(earlier.id)
+		XCTAssertFalse(mode.isLoadedPhotoCurrent)
+
+		mode.endDrag()
+
+		XCTAssertFalse(mode.isFraming, "The drag ends even though its photo is gone")
+
+		await mode.loadPhoto()
+		mode.magnify(by: 1.5)
+		XCTAssertTrue(mode.isFraming)
+		mode.editor.selectPhoto(earliest.id)
+
+		mode.endMagnify()
+
+		XCTAssertFalse(mode.isFraming, "The pinch ends even though its photo is gone")
+	}
+
+	func testAPhotoPlacedAtItsSavedFramingIsNoLongerBeingFramed() async throws {
+		let mode = await framedMode()
+		mode.drag(by: CGSize(width: 40, height: 0))
+		XCTAssertTrue(mode.isFraming)
+
+		mode.resetFraming()
+
+		XCTAssertFalse(mode.isFraming)
+		XCTAssertEqual(mode.framing, mode.savedFraming)
+	}
+}

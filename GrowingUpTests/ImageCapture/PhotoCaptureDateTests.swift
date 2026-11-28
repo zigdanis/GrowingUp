@@ -93,11 +93,13 @@ final class PhotoCaptureDateTests: XCTestCase {
 		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "+05:45"), 20_700)
 	}
 
-	func testAnOffsetReachesFourteenHoursAndNoFurther() {
+	func testAnOffsetReachesTwelveHoursWestAndFourteenEastAndNoFurther() {
 		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "+14:00"), 14 * 3600)
-		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "-14:00"), -14 * 3600)
+		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "-12:00"), -12 * 3600)
 		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "+13:59"), 13 * 3600 + 59 * 60)
-		for offset in ["+14:01", "-14:01", "+14:59", "-14:30", "+15:00"] {
+		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "+12:45"), 12 * 3600 + 45 * 60, "Chatham Islands in summer")
+		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "-11:59"), -(11 * 3600 + 59 * 60))
+		for offset in ["+14:01", "-12:01", "-14:00", "-14:01", "+14:59", "-13:00", "+15:00"] {
 			XCTAssertNil(PhotoCaptureDate.secondsFromGMT(offset: offset), offset)
 		}
 	}

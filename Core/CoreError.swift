@@ -54,6 +54,8 @@ public struct CoreError: Error, Equatable {
 	public static let peopleLimitReached = CoreError(message: "Unable to add more than 20 people")
 	public static let photosLimitReached = CoreError(message: "Unable to keep more than 24 photos of one person")
 	public static let invalidPhotoDate = CoreError(message: "Unable to save a photo dated at an age beyond 200 years")
+	/// A change to the photos of a person made from what the editor last saw, which another edit has since changed.
+	public static let personChanged = CoreError(message: "Unable to save photos another edit changed meanwhile")
 	public static let noNameValue = CoreError(message: "Can't save person without specified name")
 	public static let noDayValue = CoreError(message: "Can't save person without specified day of birth")
 	public static let noTimeValue = CoreError(message: "Can't save person without specified time of birth")

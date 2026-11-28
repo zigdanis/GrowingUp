@@ -157,6 +157,29 @@ extension BackupCodecTests {
 		}
 	}
 
+	func testATimelineWithADayTheCalendarLacksIsNotABackup() throws {
+		let february30 = CalendarDay(year: 2025, month: 2, day: 30)
+		var taken = timelinePhoto(.day, on: february30)
+		taken.exifDay = nil
+		var recorded = timelinePhoto(.day, on: CalendarDay(year: 2025, month: 2, day: 28))
+		recorded.exifDay = february30
+		for photo in [taken, recorded] {
+			XCTAssertFalse(BackupPersonPhoto(photo).hasConsistentDate)
+			XCTAssertThrowsError(try BackupCodec.decode(BackupCodec.encode(timelineDocument([photo])))) {
+				XCTAssertEqual($0 as? BackupError, .notABackup)
+			}
+		}
+		XCTAssertThrowsError(
+			try decode(timelineDocument([timelinePhoto(.day, on: CalendarDay(year: 2025, month: 2, day: 28))])) { json in
+				var people = json["people"] as? [[String: Any]] ?? []
+				var photos = people[0]["photos"] as? [[String: Any]] ?? []
+				photos[0]["exifDay"] = "2025-02-30"
+				people[0]["photos"] = photos
+				json["people"] = people
+			}
+		) { XCTAssertEqual($0 as? BackupError, .notABackup) }
+	}
+
 	// MARK: - Pictures kept
 
 	func testAWidgetPictureThatOutlivedEveryPortraitStays() throws {

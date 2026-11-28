@@ -27,10 +27,9 @@ struct PhotoDateEditorCard: View {
 		let draft = mode.editor.photos.first { $0.id == photoID }
 		let dated = draft?.precision ?? .none
 		_precision = State(initialValue: dated == .none ? .day : dated)
-		let years = mode.photoYears
-		let gridYear = draft?.takenDay?.year ?? mode.editor.photoToday.year
-		_monthGridYear = State(initialValue: min(max(gridYear, years.lowerBound), years.upperBound))
-		_selectedAge = State(initialValue: draft.map { $0.ageYears ?? mode.startingAge(of: $0) } ?? 0)
+		_monthGridYear = State(initialValue: Self.clamped(draft?.takenDay?.year ?? mode.editor.photoToday.year, to: mode.photoYears))
+		// Within the ages the wheel offers, even for an age a birthday edited since has put out of reach.
+		_selectedAge = State(initialValue: draft.map(mode.startingAge(of:)) ?? mode.photoAges.lowerBound)
 	}
 
 	var body: some View {
@@ -96,7 +95,8 @@ struct PhotoDateEditorCard: View {
 					haptics.play(.selectionChanged)
 					mode.usePhotoDate(id: photoID)
 					precision = .day
-					monthGridYear = recorded.year
+					// A capture day may lie outside the years the grid offers, as one taken east of here on New Year's Eve.
+					monthGridYear = Self.clamped(recorded.year, to: mode.photoYears)
 				}
 				.accessibilityIdentifier("editor.photoDate.useExif")
 			}
@@ -216,7 +216,8 @@ struct PhotoDateEditorCard: View {
 
 	private func ages(_ draft: PersonPhotoDraft) -> some View {
 		let selection = Binding<Int>(
-			get: { draft.precision == .age ? draft.ageYears ?? selectedAge : selectedAge },
+			// The wheel shows an age it offers, an age beyond them at its end, without dating the photo until it is turned.
+			get: { Self.clamped(draft.precision == .age ? draft.ageYears ?? selectedAge : selectedAge, to: mode.photoAges) },
 			set: { years in
 				selectedAge = years
 				mode.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: years)
@@ -241,6 +242,11 @@ struct PhotoDateEditorCard: View {
 				.accessibilityIdentifier("editor.photoDate.setAge")
 			}
 		}
+	}
+
+	/// `value` within `range`, at its nearer end when outside it.
+	private static func clamped(_ value: Int, to range: ClosedRange<Int>) -> Int {
+		min(max(value, range.lowerBound), range.upperBound)
 	}
 
 	/// A cell of the month or year grid, filled while it is the photo's date.

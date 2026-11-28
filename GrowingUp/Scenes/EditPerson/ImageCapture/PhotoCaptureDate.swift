@@ -35,15 +35,15 @@ enum PhotoCaptureDate {
 		wallClock(exif: text).flatMap { day(of: $0, offset: offset, now: now, calendar: calendar) }
 	}
 
-	/// The seconds east of UTC of an EXIF offset: `Z`, or `±HH:MM` in ASCII digits up to 14 hours, `±14:00` the
-	/// farthest any zone reaches; nil for anything else.
+	/// The seconds east of UTC of an EXIF offset: `Z`, or `±HH:MM` in ASCII digits from `-12:00` to `+14:00`, the
+	/// farthest any zone reaches west and east; nil for anything else.
 	static func secondsFromGMT(offset: String) -> Int? {
 		if offset == "Z" { return 0 }
 		let characters = Array(offset)
 		guard characters.count == 6, characters[3] == ":",
 			[1, 2, 4, 5].allSatisfy({ characters[$0].isASCII && characters[$0].isNumber }),
 			let hours = Int(String(characters[1...2])), let minutes = Int(String(characters[4...5])),
-			(0...59).contains(minutes), hours * 60 + minutes <= 14 * 60
+			(0...59).contains(minutes), hours * 60 + minutes <= (characters[0] == "-" ? 12 : 14) * 60
 		else { return nil }
 		switch characters[0] {
 		case "+": return hours * 3600 + minutes * 60

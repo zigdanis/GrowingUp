@@ -8,7 +8,8 @@ import SwiftUI
 /// follows `target`, at once while the other scale drives, animated after a jump. It never echoes its own target back,
 /// so the two scales cannot feed each other. A touch takes the day over even while the other scale still flings; a
 /// scale that lost it so stops reporting and follows the one touched. A target that moves while its day stays, as when a new eldest person moves
-/// the start of the range, is followed at once rather than animated, since nothing moved for the person.
+/// the start of the range, is followed at once rather than animated, since nothing moved for the person. A scale let go
+/// of while it still flings, as when the ruler stops being active, stops at once on its target.
 struct TimeRulerTrack<Ticks: View>: View {
 	/// The scale's length in points, from the first day to the last.
 	let length: CGFloat
@@ -32,6 +33,8 @@ struct TimeRulerTrack<Ticks: View>: View {
 	@State private var offset: CGFloat
 	/// The day the scale last moved to, which tells a jump from a target that only moved with the range.
 	@State private var followedDay: CalendarDay
+	/// Whether the scale still moves on its own after a fling.
+	@State private var isDecelerating = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 
@@ -77,6 +80,7 @@ struct TimeRulerTrack<Ticks: View>: View {
 				}
 			)
 			.onScrollPhaseChange { _, phase in
+				isDecelerating = phase == .decelerating
 				let isTouched = phase == .tracking || phase == .interacting
 				if isTouched {
 					// A touch takes the day over, even from the other scale while it still flings.
@@ -92,9 +96,10 @@ struct TimeRulerTrack<Ticks: View>: View {
 			guard !isDriving else { return }
 			follow(newTarget, animated: !followsInstantly && day != followedDay)
 		}
-		// At rest the scale settles on its day; one that lost the day to the other scale mid-fling stops and follows it.
+		// At rest the scale settles on its day; one that lost the day mid-fling, to the other scale or to a ruler no longer
+		// active, stops at once and follows it.
 		.onChange(of: isDriving) { _, driving in
-			if !driving { follow(target, animated: !followsInstantly) }
+			if !driving { follow(target, animated: !followsInstantly && !isDecelerating) }
 		}
 	}
 

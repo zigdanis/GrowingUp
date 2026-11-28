@@ -96,18 +96,122 @@ final class CachePersonsGatewayLibraryTests: XCTestCase {
 		XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [mia.appPicId])
 	}
 
-	func testAnEditAfterAnotherRemovesWhatThatOneStoredNotWhatTheCallerLastSaw() async throws {
-		let stale = person(appPicID: UUID(), widgetPicID: nil)
-		let intervening = UUID()
-		coreDataGatewaySpy.library = [edited(stale, app: intervening)]
-		let newest = PersonImage(uiImage: UIImage())
-		coreDataGatewaySpy.editPersonResultToBeReturned = .success(edited(stale, app: newest.id))
+	// MARK: - An editor opened before another edit landed
 
-		_ = try await sut.edit(person: stale, with: parameters(appImage: newest, widgetImage: nil))
+	/// The person an editor opened on, with one photo, and the person once another editor's save replaced that photo with
+	/// a newer one and a new circle, removing the first photo's files.
+	private func staleAndSaved() -> (stale: Person, saved: Person) {
+		let first = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, addedAt: Date(timeIntervalSince1970: 1_700_000_000))
+		var stale = person(appPicID: first.appPicId, widgetPicID: UUID())
+		stale.originalPicId = first.originalPicId
+		stale.appPicCrop = first.appPicCrop
+		stale.widgetPicCrop = PhotoCrop(minX: 0.2, minY: 0.1, width: 0.5, height: 0.375)
+		stale.photos = [first]
+		let newer = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: PhotoCrop(minX: 0.1, minY: 0, width: 0.8, height: 1),
+			precision: .day, takenDay: CalendarDay(year: 2026, month: 5, day: 1), source: .manual,
+			addedAt: Date(timeIntervalSince1970: 1_700_000_100))
+		var saved = stale
+		saved.photos = [newer]
+		saved.appPicId = newer.appPicId
+		saved.originalPicId = newer.originalPicId
+		saved.appPicCrop = newer.appPicCrop
+		saved.widgetPicId = UUID()
+		saved.widgetPicCrop = PhotoCrop(minX: 0.3, minY: 0.2, width: 0.4, height: 0.3)
+		return (stale, saved)
+	}
 
-		XCTAssertEqual(
-			imageStoreSpy.deletedImages.map(\.id), [intervening],
-			"The picture the edit in between stored is replaced, not left behind; the one it already replaced is gone")
+	/// What the stale editor saves: its timeline and circle as it opened them, with `photos` in place of the timeline.
+	private func staleEdit(of stale: Person, photos: [PersonPhotoDraft]? = nil) -> AddPersonParameters {
+		var parameters = parameters(
+			appImage: stale.appPicId.map { PersonImage(id: $0, uiImage: nil, crop: stale.appPicCrop) },
+			widgetImage: stale.widgetPicId.map { PersonImage(id: $0, uiImage: nil, crop: stale.widgetPicCrop) })
+		parameters.originalImage = stale.originalPicId.map { PersonImage(id: $0, uiImage: nil) }
+		parameters.photos = photos ?? stale.photos.map(PersonPhotoDraft.init)
+		return parameters
+	}
+
+	func testANameEditFromAStaleEditorKeepsThePhotosAnotherEditSavedMeanwhile() async throws {
+		let (stale, saved) = staleAndSaved()
+		coreDataGatewaySpy.library = [saved]
+		var renamed = saved
+		renamed.name = "Johnny"
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(renamed)
+		var parameters = staleEdit(of: stale)
+		parameters.name = "Johnny"
+
+		_ = try await sut.edit(person: stale, with: parameters)
+
+		let written = try XCTUnwrap(coreDataGatewaySpy.addPersonParameters)
+		XCTAssertEqual(written.name, "Johnny", "The new name is saved")
+		XCTAssertEqual(written.photos?.map(\.photo), saved.photos, "The photos the other edit saved stay, not the ones the editor opened on")
+		XCTAssertEqual(written.appImage?.id, saved.appPicId)
+		XCTAssertEqual(written.appImage?.crop, saved.appPicCrop)
+		XCTAssertEqual(written.originalImage?.id, saved.originalPicId)
+		XCTAssertEqual(written.widgetImage?.id, saved.widgetPicId, "The newer circle stays")
+		XCTAssertEqual(written.widgetImage?.crop, saved.widgetPicCrop)
+		XCTAssertTrue(imageStoreSpy.savedImages.isEmpty && imageStoreSpy.savedOriginals.isEmpty, "Nothing is written")
+		XCTAssertTrue(imageStoreSpy.deletedImages.isEmpty, "None of the newer photo's files is removed")
+	}
+
+	func testAPhotoEditFromAStaleEditorIsRefusedBeforeAnyFileIsWrittenOrRemoved() async throws {
+		let (stale, saved) = staleAndSaved()
+		let added = newDraft()
+		var reframed = PersonPhotoDraft(stale.photos[0])
+		reframed.appImage = PersonImage(uiImage: UIImage(), crop: PhotoCrop(minX: 0, minY: 0, width: 0.5, height: 0.5))
+		var recircled = staleEdit(of: stale)
+		recircled.widgetImage = PersonImage(uiImage: UIImage(), crop: .whole)
+		let edits: [(String, AddPersonParameters)] = [
+			("a photo added", staleEdit(of: stale, photos: stale.photos.map(PersonPhotoDraft.init) + [added])),
+			("the photo removed", staleEdit(of: stale, photos: [])),
+			("the photo framed anew", staleEdit(of: stale, photos: [reframed])),
+			("the circle framed anew", recircled)
+		]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(saved)
+		for (change, parameters) in edits {
+			coreDataGatewaySpy.library = [saved]
+
+			do {
+				_ = try await sut.edit(person: stale, with: parameters)
+				XCTFail("An edit with \(change) is refused")
+			} catch {
+				XCTAssertEqual(error as? CoreError, .personChanged, change)
+			}
+
+			XCTAssertEqual(coreDataGatewaySpy.library, [saved], "The other edit's photos stay as they are: \(change)")
+		}
+		XCTAssertFalse(coreDataGatewaySpy.editPersonCalled, "Nothing changes in the store")
+		XCTAssertTrue(imageStoreSpy.savedImages.isEmpty && imageStoreSpy.savedOriginals.isEmpty, "Nothing is written")
+		XCTAssertTrue(imageStoreSpy.deletedImages.isEmpty, "Nothing is removed")
+	}
+
+	func testASinglePhotoEditFromAStaleEditorIsRefusedToo() async throws {
+		let (stale, saved) = staleAndSaved()
+		coreDataGatewaySpy.library = [saved]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(saved)
+		var parameters = staleEdit(of: stale)
+		parameters.photos = nil
+		parameters.appImage = PersonImage(uiImage: UIImage())
+
+		do {
+			_ = try await sut.edit(person: stale, with: parameters)
+			XCTFail("A new photo over a stale one is refused")
+		} catch {
+			XCTAssertEqual(error as? CoreError, .personChanged)
+		}
+		XCTAssertTrue(imageStoreSpy.savedImages.isEmpty)
+		XCTAssertFalse(coreDataGatewaySpy.editPersonCalled)
+
+		var renamed = saved
+		renamed.name = "Johnny"
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(renamed)
+		parameters = staleEdit(of: stale)
+		parameters.photos = nil
+		parameters.name = "Johnny"
+		_ = try await sut.edit(person: stale, with: parameters)
+		XCTAssertEqual(coreDataGatewaySpy.addPersonParameters.photos?.map(\.photo), saved.photos, "A rename alone keeps the newer photos")
+		XCTAssertTrue(imageStoreSpy.deletedImages.isEmpty)
 	}
 
 	func testARollbackNeverRemovesAPictureThatWasAlreadyStored() async throws {

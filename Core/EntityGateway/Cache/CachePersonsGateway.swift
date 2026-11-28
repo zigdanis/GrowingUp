@@ -13,7 +13,8 @@ import Foundation
 ///
 /// Adds, edits and removals run one at a time: each tells which files are no longer needed from the library as it stands
 /// after its own change, so a change running alongside could otherwise make it remove a file that change had just stored
-/// or still refers to.
+/// or still refers to. An edit made from photos another edit has changed since never overwrites them; see
+/// `reconciled(_:editing:over:)`.
 public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 
 	let coreDataGateway: PersonsGateway
@@ -51,6 +52,7 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 		try await mutations.run { [self] in
 			try Task.checkCancellation()
 			let previous = try await storedState(of: person)
+			let parameters = try reconciled(parameters, editing: person, over: previous)
 			let savedImages = try await saveNewImages(of: parameters, over: previous.photos)
 			let updatedPerson: Person
 			do {
@@ -76,6 +78,28 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 			try await coreDataGateway.remove(person: person)
 			await deleteUnreferenced(storedImages(for: previous))
 		}
+	}
+
+	// MARK: - Concurrent edits
+
+	/// `parameters`, made from `baseline`, the person as the caller last saw them, as they may be saved over `stored`, the
+	/// person as the library holds them now.
+	///
+	/// An edit made from the photos the library still holds saves as it is. One made from photos another edit has changed
+	/// since, as from an editor a widget link opened on the people read before that edit landed, keeps the newer photos
+	/// when it leaves the photos alone, as a new name does, and throws `CoreError.personChanged` when it changes them,
+	/// before any file is written: it can neither remove the photos that edit stored nor bring back those it removed.
+	private func reconciled(_ parameters: AddPersonParameters, editing baseline: Person, over stored: Person) throws -> AddPersonParameters {
+		guard photosDiffer(stored, from: baseline) else { return parameters }
+		guard try !parameters.changesPhotos(of: baseline) else { throw CoreError.personChanged }
+		return parameters.keepingPhotos(of: stored)
+	}
+
+	/// Whether the photos and pictures of `stored` differ from those of `baseline`, in any role or region.
+	private func photosDiffer(_ stored: Person, from baseline: Person) -> Bool {
+		Set(stored.photos) != Set(baseline.photos) || stored.appPicId != baseline.appPicId || stored.widgetPicId != baseline.widgetPicId
+			|| stored.originalPicId != baseline.originalPicId || stored.appPicCrop != baseline.appPicCrop
+			|| stored.widgetPicCrop != baseline.widgetPicCrop
 	}
 
 	// MARK: - Images
