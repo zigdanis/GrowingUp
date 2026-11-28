@@ -89,22 +89,14 @@ struct PhotoTimelineDraft: Equatable {
 	/// Selects the photo with `id` for framing, writing the previous one's pictures back first; nil selects none.
 	mutating func select(_ id: UUID?) {
 		commit()
-		guard let id, let draft = stored.first(where: { $0.id == id }) else {
-			selectedID = nil
-			appImage = nil
-			originalImage = nil
-			return
-		}
-		selectedID = id
-		appImage = draft.appImage
-		originalImage = draft.originalImage
+		assignSelection(id)
 	}
 
 	/// Adds `draft` to the timeline and selects it.
 	mutating func add(_ draft: PersonPhotoDraft) {
 		commit()
 		stored.append(draft)
-		select(draft.id)
+		assignSelection(draft.id)
 	}
 
 	/// Puts `draft` in place of the selected photo, or adds it without one, and selects it.
@@ -115,7 +107,7 @@ struct PhotoTimelineDraft: Equatable {
 		} else {
 			stored.append(draft)
 		}
-		select(draft.id)
+		assignSelection(draft.id)
 	}
 
 	/// Removes the photo with `id`; a removed selection moves to the photo that is primary without it.
@@ -123,7 +115,21 @@ struct PhotoTimelineDraft: Equatable {
 		commit()
 		stored.removeAll { $0.id == id }
 		guard selectedID == id || selectedID == nil else { return }
-		select(primary(birthday: birthday, today: today, calendar: calendar)?.id)
+		assignSelection(nil)
+		assignSelection(primary(birthday: birthday, today: today, calendar: calendar)?.id)
+	}
+
+	/// Sets `selectedID` and its live pictures from `stored` without running `commit()` again.
+	private mutating func assignSelection(_ id: UUID?) {
+		guard let id, let draft = stored.first(where: { $0.id == id }) else {
+			selectedID = nil
+			appImage = nil
+			originalImage = nil
+			return
+		}
+		selectedID = id
+		appImage = draft.appImage
+		originalImage = draft.originalImage
 	}
 
 	/// Changes the photo with `id` in place, such as its date.

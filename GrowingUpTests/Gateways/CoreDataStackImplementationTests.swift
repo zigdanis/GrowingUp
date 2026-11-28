@@ -148,7 +148,7 @@ final class CoreDataStackImplementationTests: XCTestCase {
 			.filter { $0.pathExtension == "mom" }
 		XCTAssertEqual(
 			Set(versions.map { $0.deletingPathExtension().lastPathComponent }),
-			["GrowingUp", "GrowingUpSixPeople", "GrowingUpCelebrations", "GrowingUpDisplayOrder", "GrowingUpOriginalPhotos"],
+			["GrowingUp", "GrowingUpSixPeople", "GrowingUpCelebrations", "GrowingUpDisplayOrder", "GrowingUpOriginalPhotos", "GrowingUpPhotoTimeline"],
 			"A new model version needs to join this test")
 		for version in versions {
 			try FileManager.default.removeItem(at: directory)

@@ -25,6 +25,8 @@ final class ReferenceClock {
 	@ObservationIgnored private let realNow: () -> Date
 	/// The suite of a clock that keeps nothing, removed with the clock.
 	@ObservationIgnored private let ephemeralSuite: String?
+	/// Whether `day` was saved as a day in the future, kept in memory so arrival clears it even if defaults change.
+	@ObservationIgnored private var savedAsFuture = false
 
 	convenience init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent) {
 		self.init(defaults: defaults, ephemeralSuite: nil, now: now, calendar: calendar)
@@ -40,9 +42,11 @@ final class ReferenceClock {
 		let wasFuture = defaults.bool(forKey: Self.wasFutureKey)
 		if let saved, saved != today, !(wasFuture && saved <= today) {
 			day = saved
+			savedAsFuture = wasFuture || saved > today
 			didLaunchShifted = true
 		} else {
 			day = nil
+			savedAsFuture = false
 			didLaunchShifted = false
 			defaults.removeObject(forKey: Self.dayKey)
 			defaults.removeObject(forKey: Self.wasFutureKey)
@@ -89,7 +93,7 @@ final class ReferenceClock {
 		}
 		guard let saved = day else { return }
 		let today = today
-		if saved == today || (defaults.bool(forKey: Self.wasFutureKey) && saved <= today) {
+		if saved == today || (savedAsFuture && saved <= today) {
 			resetToToday()
 			return
 		}
@@ -121,6 +125,7 @@ final class ReferenceClock {
 	/// Returns to the present and forgets the saved day.
 	func resetToToday() {
 		day = nil
+		savedAsFuture = false
 		didLaunchShifted = false
 		defaults.removeObject(forKey: Self.dayKey)
 		defaults.removeObject(forKey: Self.wasFutureKey)
@@ -133,7 +138,8 @@ final class ReferenceClock {
 
 	private func store(_ newDay: CalendarDay, today: CalendarDay) {
 		if day != newDay { day = newDay }
+		savedAsFuture = newDay > today
 		defaults.set(newDay.isoString, forKey: Self.dayKey)
-		defaults.set(newDay > today, forKey: Self.wasFutureKey)
+		defaults.set(savedAsFuture, forKey: Self.wasFutureKey)
 	}
 }
