@@ -20,6 +20,8 @@ final class MosaicPicturesPresenter {
 	@ObservationIgnored private var failedPictures: Set<UUID> = []
 	/// The people of the latest load, whose failed pictures a retry loads again.
 	@ObservationIgnored private var listed: [Person] = []
+	/// The day of the latest load, nil for today, and the today it was loaded on.
+	@ObservationIgnored private var listedDay: (referenceDay: CalendarDay?, today: CalendarDay) = (nil, .today())
 	/// Counts the loads, so one that a newer load superseded never publishes over the newer pictures.
 	@ObservationIgnored private var generation = 0
 	/// How the first load of the launch goes, reported once it completes.
@@ -56,21 +58,23 @@ final class MosaicPicturesPresenter {
 		Array(persons.lazy.compactMap { self.pictures[$0.id]?.averageColor }.prefix(4))
 	}
 
-	/// Loads the missing or outdated pictures of `persons` and drops those of people no longer listed; a person without a
-	/// loadable photo gets their monogram.
+	/// Loads the missing or outdated pictures of `persons` as they look on `referenceDay`, or today for nil, and drops
+	/// those of people no longer listed; a person without a loadable photo, or not yet born on that day, gets their
+	/// monogram.
 	///
 	/// A newer load supersedes this one: from then on this one publishes nothing, so an older photo, monogram or removed
-	/// person never comes back over the newer ones.
-	func load(_ persons: [Person]) async {
+	/// person never comes back over the newer ones, however fast the time ruler moves.
+	func load(_ persons: [Person], referenceDay: CalendarDay? = nil, today: CalendarDay = .today()) async {
 		report.begin(persons, at: uptime())
 		generation += 1
 		let generation = generation
 		self.listed = persons
+		listedDay = (referenceDay, today)
 		let listed = Set(persons.map(\.id))
 		pictures = pictures.filter { listed.contains($0.key) }
 		for person in persons {
 			// A cached fallback must not hide a new preferred picture, and a renamed person needs a new monogram.
-			let candidates = PersonPictureCandidates.ids(of: person).filter { !failedPictures.contains($0) }
+			let candidates = PersonPictureCandidates.ids(of: person, on: referenceDay, today: today).filter { !failedPictures.contains($0) }
 			if let current = pictures[person.id], current.pictureID == candidates.first, current.pictureID != nil || current.name == person.name {
 				continue
 			}
@@ -101,7 +105,7 @@ final class MosaicPicturesPresenter {
 		let retried = failedPictures.filter { failures[$0, default: 0] < maxAttempts }
 		guard !retried.isEmpty else { return }
 		failedPictures.subtract(retried)
-		await load(listed)
+		await load(listed, referenceDay: listedDay.referenceDay, today: listedDay.today)
 	}
 
 	/// The first of `candidates` that loads, or the monogram, with whether it came from the thumbnail cache; throws only

@@ -30,6 +30,9 @@ struct SceneConfigurator {
 	/// Shows the Home Screen widget hint on the mosaic; nil where it never shows: tests, previews and verification
 	/// launches other than `GROWINGUP_WIDGET_HINT=force`.
 	let widgetHinter: WidgetHinter?
+	/// The day the mosaic and the viewer look at people on. Only the live app keeps it between launches; tests, previews
+	/// and UI-test launches start in the present and keep nothing.
+	let referenceClock: ReferenceClock
 
 	init(
 		gateway: PersonsGateway, loadImage: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadImageFromDiskOrMemory,
@@ -37,8 +40,9 @@ struct SceneConfigurator {
 		loadThumbnail: @escaping (PersonImage, Int) async throws -> TileThumbnail = ImagesCache.loadTileThumbnail,
 		now: @escaping () -> Date = Date.init, photoFixtures: [UIImage]? = nil, analytics: AnalyticsGateway = NoopAnalyticsGateway(),
 		reviewPrompter: ReviewPrompter? = nil, preservedStores: PreservedStoreGateway? = nil, backup: PeopleBackupGateway? = nil,
-		iCloudBackup: ICloudBackupService? = nil, widgetHinter: WidgetHinter? = nil
+		iCloudBackup: ICloudBackupService? = nil, widgetHinter: WidgetHinter? = nil, referenceClock: ReferenceClock? = nil
 	) {
+		self.referenceClock = referenceClock ?? .ephemeral(now: now)
 		self.analytics = analytics
 		self.preservedStores = preservedStores
 		self.backup = backup
@@ -95,6 +99,8 @@ struct SceneConfigurator {
 		return SceneConfigurator(
 			gateway: CachePersonsGateway(coreDataGateway: gateway, imageStore: DiskImageStore()), analytics: analytics,
 			reviewPrompter: reviewPrompter, preservedStores: try? PreservedStoreLibrary.shared(), backup: backup,
-			iCloudBackup: backup.map { ICloudBackupService.live(gateway: $0, analytics: analytics) }, widgetHinter: widgetHinter)
+			iCloudBackup: backup.map { ICloudBackupService.live(gateway: $0, analytics: analytics) }, widgetHinter: widgetHinter,
+			// The app's own defaults, never the App Group: the widget cannot see the day, and always shows the present.
+			referenceClock: ReferenceClock(defaults: .standard, now: Date.init))
 	}
 }

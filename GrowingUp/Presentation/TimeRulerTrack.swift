@@ -1,0 +1,90 @@
+import SwiftUI
+
+/// One scale of the time ruler: a horizontal scroll view whose offset is the point of the scale under the fixed needle in
+/// the middle, with the ticks drawn for that offset behind it. Inertia and the rubber band at the ends are the system's.
+///
+/// While the person drags or flings it, the scale drives the day and reports every offset through `onScrub`; otherwise it
+/// follows `target`, at once while the other scale drives, animated after a jump. It never echoes its own target back,
+/// so the two scales cannot feed each other.
+struct TimeRulerTrack<Ticks: View>: View {
+	/// The scale's length in points, from the first day to the last.
+	let length: CGFloat
+	/// Where the scale should point: the shown day's offset.
+	let target: CGFloat
+	/// Whether the other scale is being dragged, which this one follows without animation.
+	let followsInstantly: Bool
+	@Binding var isDriving: Bool
+	/// Where a fling comes to rest from the offset it would stop at.
+	let settle: (CGFloat) -> CGFloat
+	/// The scale's offset while the person moves it.
+	let onScrub: (CGFloat) -> Void
+	/// A tap at this offset along the scale.
+	let onTap: (CGFloat) -> Void
+	/// The ticks for the given offset, filling the scale's frame.
+	let ticks: (CGFloat) -> Ticks
+	@State private var position: ScrollPosition
+	@State private var offset: CGFloat
+	@Environment(\.accessibilityReduceMotion)
+	private var reduceMotion
+
+	init(
+		length: CGFloat, target: CGFloat, followsInstantly: Bool, isDriving: Binding<Bool>, settle: @escaping (CGFloat) -> CGFloat,
+		onScrub: @escaping (CGFloat) -> Void, onTap: @escaping (CGFloat) -> Void, @ViewBuilder ticks: @escaping (CGFloat) -> Ticks
+	) {
+		self.length = length
+		self.target = target
+		self.followsInstantly = followsInstantly
+		_isDriving = isDriving
+		self.settle = settle
+		self.onScrub = onScrub
+		self.onTap = onTap
+		self.ticks = ticks
+		// The scale opens where it points, before its first frame.
+		_position = State(initialValue: ScrollPosition(point: CGPoint(x: target, y: 0)))
+		_offset = State(initialValue: target)
+	}
+
+	var body: some View {
+		GeometryReader { geometry in
+			let width = geometry.size.width
+			ScrollView(.horizontal) {
+				// Half the frame of room at both ends, so the needle reaches the first and the last day.
+				Color.clear
+					.frame(width: length + width, height: geometry.size.height)
+					.contentShape(Rectangle())
+					.onTapGesture(coordinateSpace: .local) { location in onTap(location.x - width / 2) }
+			}
+			.scrollIndicators(.hidden)
+			.scrollPosition($position)
+			.scrollTargetBehavior(TimeRulerSnapping(settle: settle))
+			.onScrollGeometryChange(
+				for: CGFloat.self, of: { $0.contentOffset.x },
+				action: { _, newOffset in
+					offset = newOffset
+					if isDriving { onScrub(newOffset) }
+				}
+			)
+			.onScrollPhaseChange { _, phase in
+				let driving = phase == .tracking || phase == .interacting || phase == .decelerating
+				guard driving != isDriving else { return }
+				isDriving = driving
+				if !driving { follow(target, animated: true) }
+			}
+			.background { ticks(offset) }
+		}
+		.onAppear { position.scrollTo(point: CGPoint(x: target, y: 0)) }
+		.onChange(of: target) { _, newTarget in
+			guard !isDriving else { return }
+			follow(newTarget, animated: !followsInstantly)
+		}
+	}
+
+	private func follow(_ newTarget: CGFloat, animated: Bool) {
+		guard abs(newTarget - offset) > 0.5 else { return }
+		if animated, !reduceMotion {
+			withAnimation(.snappy(duration: 0.35)) { position.scrollTo(point: CGPoint(x: newTarget, y: 0)) }
+		} else {
+			position.scrollTo(point: CGPoint(x: newTarget, y: 0))
+		}
+	}
+}

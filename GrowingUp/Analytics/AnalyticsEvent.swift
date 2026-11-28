@@ -129,6 +129,7 @@ enum AnalyticsEvent: Equatable {
 		switch popover {
 		case .date: "date"
 		case .time: "time"
+		case .photoDate: "photo_date"
 		}
 	}
 

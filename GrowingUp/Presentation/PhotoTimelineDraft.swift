@@ -1,0 +1,151 @@
+import Core
+import Foundation
+
+/// The photo timeline an editing session changes: every photo of the person, the one selected for framing, and which
+/// photo the widget picture was framed from.
+///
+/// The selected photo's pictures live in `appImage` and `originalImage` while it is framed, as the single photo did
+/// before timelines; `photos` reads them back into the timeline, and a nil `appImage` leaves the selected photo out.
+/// Setting the same pictures again therefore restores the timeline exactly, so a draft changed and changed back is clean.
+struct PhotoTimelineDraft: Equatable {
+	/// The photos as last written back; the selected photo's newer pictures are in `appImage` and `originalImage`.
+	private var stored: [PersonPhotoDraft]
+	/// The photo being framed; nil without one.
+	private(set) var selectedID: UUID?
+	/// The selected photo's portrait picture, with the region of its original it shows.
+	var appImage: PersonImage?
+	/// The selected photo as it was picked; nil for one picked before originals were kept.
+	var originalImage: PersonImage?
+	/// The photo the widget picture was framed from, which follows the primary photo; nil without one.
+	var widgetPhotoID: UUID?
+	/// Whether the widget picture was derived from the primary photo in this session, so a new framing of that photo
+	/// takes it along. A widget picture framed by hand, or one saved earlier, is never re-derived that way.
+	var widgetIsDerived = false
+	/// When a picture set without a selected photo, as by a test, counts as added.
+	private let now: Date
+
+	/// The timeline of `person`, or an empty one for a new person, with the primary photo selected. A person saved
+	/// before photos had a timeline has their one picture as an undated photo, as the store reads it.
+	init(person: Person?, now: Date, calendar: Calendar = .current) {
+		var drafts = person?.photos.map(PersonPhotoDraft.init) ?? []
+		if drafts.isEmpty, let person, let appPicId = person.appPicId {
+			let legacy = PersonPhoto.legacy(
+				appPicId: appPicId, originalPicId: person.originalPicId, appPicCrop: person.appPicCrop, addedAt: person.createdDate)
+			drafts = [PersonPhotoDraft(legacy)]
+		}
+		stored = drafts
+		self.now = now
+		let primary = person.flatMap {
+			PersonPhoto.primary(of: drafts.map(\.photo), birthday: $0.birthDay(in: calendar), today: .today(now: now, calendar: calendar), calendar: calendar)
+		}
+		widgetPhotoID = primary?.id
+		select(primary?.id)
+	}
+
+	/// Every photo with the selected one's current pictures, in the order they were kept.
+	var photos: [PersonPhotoDraft] {
+		var result: [PersonPhotoDraft] = []
+		var hasSelected = false
+		for draft in stored {
+			guard draft.id == selectedID else {
+				result.append(draft)
+				continue
+			}
+			hasSelected = true
+			guard let appImage else { continue }
+			var current = draft
+			current.appImage = appImage
+			current.originalImage = originalImage
+			result.append(current)
+		}
+		if !hasSelected, let appImage {
+			result.append(PersonPhotoDraft(id: appImage.id, appImage: appImage, originalImage: originalImage, addedAt: now))
+		}
+		return result
+	}
+
+	/// The photo being framed, with its current pictures.
+	var selected: PersonPhotoDraft? {
+		photos.first { $0.id == (selectedID ?? appImage?.id) }
+	}
+
+	/// The photos in timeline order: dated ones from the earliest, then undated ones as they were added.
+	func ordered(birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current) -> [PersonPhotoDraft] {
+		let drafts = photos
+		return PersonPhoto.timeline(of: drafts.map(\.photo), birthday: birthday, today: today, calendar: calendar).compactMap { photo in
+			drafts.first { $0.id == photo.id }
+		}
+	}
+
+	/// The photo that stands for the person today and on the widget: the latest dated one, else the undated one added last.
+	func primary(birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current) -> PersonPhotoDraft? {
+		let drafts = photos
+		let primary = PersonPhoto.primary(of: drafts.map(\.photo), birthday: birthday, today: today, calendar: calendar)
+		return drafts.first { $0.id == primary?.id }
+	}
+
+	// MARK: - Changes
+
+	/// Selects the photo with `id` for framing, writing the previous one's pictures back first; nil selects none.
+	mutating func select(_ id: UUID?) {
+		commit()
+		guard let id, let draft = stored.first(where: { $0.id == id }) else {
+			selectedID = nil
+			appImage = nil
+			originalImage = nil
+			return
+		}
+		selectedID = id
+		appImage = draft.appImage
+		originalImage = draft.originalImage
+	}
+
+	/// Adds `draft` to the timeline and selects it.
+	mutating func add(_ draft: PersonPhotoDraft) {
+		commit()
+		stored.append(draft)
+		select(draft.id)
+	}
+
+	/// Puts `draft` in place of the selected photo, or adds it without one, and selects it.
+	mutating func replaceSelected(with draft: PersonPhotoDraft) {
+		commit()
+		if let index = stored.firstIndex(where: { $0.id == selectedID }) {
+			stored[index] = draft
+		} else {
+			stored.append(draft)
+		}
+		select(draft.id)
+	}
+
+	/// Removes the photo with `id`; a removed selection moves to the photo that is primary without it.
+	mutating func remove(_ id: UUID, birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current) {
+		commit()
+		stored.removeAll { $0.id == id }
+		guard selectedID == id || selectedID == nil else { return }
+		select(primary(birthday: birthday, today: today, calendar: calendar)?.id)
+	}
+
+	/// Changes the photo with `id` in place, such as its date.
+	mutating func update(_ id: UUID, _ change: (inout PersonPhotoDraft) -> Void) {
+		commit()
+		guard let index = stored.firstIndex(where: { $0.id == id }) else { return }
+		change(&stored[index])
+		if id == selectedID {
+			appImage = stored[index].appImage
+			originalImage = stored[index].originalImage
+		}
+	}
+
+	/// Writes the selected photo's pictures back into the timeline; a picture set without a selection becomes selected.
+	private mutating func commit() {
+		let current = photos
+		stored = current
+		if let selectedID, !current.contains(where: { $0.id == selectedID }) { self.selectedID = nil }
+		if selectedID == nil, let appImage, current.contains(where: { $0.id == appImage.id }) { selectedID = appImage.id }
+		if selectedID == nil {
+			appImage = nil
+			originalImage = nil
+		}
+	}
+}

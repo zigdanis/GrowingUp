@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The milestone-first age over a person's photo: the name, the largest unit in huge type, the next unit and a live ticker.
 ///
-/// Only the ticker changes every second; the lines above it keep their size so nothing jumps while it counts.
+/// Only the ticker changes every second; the lines above it keep their size so nothing jumps while it counts. On another
+/// day the ticker's line turns amber, and before the person was born an amber "Before birth" heads a dimmed countdown.
 struct PersonAgeCard: View {
 	let name: String
 	let primaryValue: String
@@ -15,6 +16,10 @@ struct PersonAgeCard: View {
 	var isShown = true
 	/// Larger type for a wide iPad window, read from further away; the name keeps its size.
 	var isLarge = false
+	/// Whether the person is not yet born on the day shown, so the number counts down to their birth.
+	var isUnborn = false
+	/// Whether the page shows a day other than today.
+	var isShifted = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 
@@ -24,6 +29,12 @@ struct PersonAgeCard: View {
 				.font(.largeTitle.bold())
 				.lineLimit(2)
 				.minimumScaleFactor(0.7)
+			if isUnborn {
+				Text("Before birth")
+					.font((isLarge ? Font.title3 : .headline).weight(.semibold))
+					.foregroundStyle(TimeTravelAccent.amberInkOnDark)
+					.padding(.top, 4)
+			}
 			ViewThatFits(in: .horizontal) {
 				HStack(alignment: .firstTextBaseline, spacing: 10) {
 					value
@@ -34,13 +45,14 @@ struct PersonAgeCard: View {
 					unit
 				}
 			}
+			.opacity(isUnborn ? 0.55 : 1)
 			// A blank line keeps the ticker in place while there is no second unit to show.
 			Text(secondaryText ?? " ")
 				.font((isLarge ? Font.title2 : .title3).weight(.semibold))
 				.monospacedDigit()
 			Text(tickerText)
 				.font((isLarge ? Font.body : .subheadline).weight(.medium).monospacedDigit())
-				.foregroundStyle(.white.opacity(0.8))
+				.foregroundStyle(isShifted ? AnyShapeStyle(TimeTravelAccent.amberInkOnDark) : AnyShapeStyle(.white.opacity(0.8)))
 				.padding(.top, 6)
 		}
 		.foregroundStyle(.white)

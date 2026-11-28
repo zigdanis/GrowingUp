@@ -470,3 +470,63 @@
 "Customize" = "Настроить";
 /* The widget's description in the system widget gallery, as the guide's picture shows it. */
 "See up to six pinned people and their live age." = "До шести человек и их возраст в виджете.";
+
+/* Time ruler: the dock, its capsule and calendar, and a person's page on another day. */
+"Today" = "Сегодня";
+"Date" = "Дата";
+"Show another date" = "Показать на другую дату";
+"Opens the time ruler" = "Открывает линейку времени";
+"Opens the calendar" = "Открывает календарь";
+"Collapse" = "Свернуть";
+"Pick date" = "Выбрать дату";
+"Previous photo" = "Предыдущее фото";
+"Next photo" = "Следующее фото";
+"−1 day" = "−1 день";
+"+1 day" = "+1 день";
+"Showing a past date" = "Показана прошлая дата";
+"Showing a future date" = "Показана будущая дата";
+"Showing ages on %@. Today returns to the present." = "Показан возраст на %@. Кнопка «Сегодня» возвращает в настоящее.";
+
+/* How far a day lies from today, such as "5 years ago" or "in 2 months". */
+"%@ ago" = "%@ назад";
+"in %@" = "через %@";
+
+/* The age's line on another day, such as "on November 5, 2021". */
+"on %@" = "на %@";
+
+/* A person not yet born on the day shown, for VoiceOver: "born in 4 years, 3 months". */
+"born in %@" = "родится через %@";
+"Before birth" = "До рождения";
+"Day of birth 🎂" = "День появления на свет 🎂";
+
+/* A birthday in the past or the future, such as "Turned 3 years old 🎂". */
+"Turned %@ 🎂" = "В этот день — %@ 🎂";
+"Turns %@ 🎂" = "Исполнится %@ 🎂";
+
+/* The caption under a page on another day: when the photo was taken, or the day of birth. */
+"Photo · %@" = "Снимок · %@";
+"Birthday · %@" = "День рождения · %@";
+
+/* A photo dated by age, such as "at 3 years", and a thumbnail's caption, such as "Age 3". */
+"at %@" = "в %@";
+"Age %lld" = "Возраст %lld";
+
+/* Photo timeline in edit mode. */
+"Photo date" = "Дата снимка";
+"When was this taken?" = "Когда снято?";
+"Not dated" = "Без даты";
+"Latest" = "Самое новое";
+"Latest — Today & widget" = "Самое новое — на сегодня и в виджете";
+"Date from photo: %@" = "Дата из снимка: %@";
+"No capture date — tap to set" = "Нет даты съёмки — нажмите, чтобы указать";
+"Precision" = "Точность";
+"Day" = "День";
+"Month" = "Месяц";
+"Year" = "Год";
+"Age" = "Возраст";
+"Previous year" = "Предыдущий год";
+"Next year" = "Следующий год";
+"Use photo date" = "Взять дату из снимка";
+"Remove photo" = "Удалить снимок";
+"Remove this photo" = "Удалить этот снимок";
+"Up to %lld photos per person" = "Не больше %lld фото на человека";

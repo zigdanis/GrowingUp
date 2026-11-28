@@ -6,8 +6,14 @@ import SwiftUI
 ///
 /// Swiping down belongs to the zoom transition that closes the viewer back into the shown person's tile. A tap turns
 /// the shown page into its in-place edit mode, which locks both swipes until Cancel or Done.
+///
+/// The time ruler lies over the pager rather than on a page, so swiping between people keeps it as it is: the clock
+/// button across from the birthday line, the amber capsule on another day, or the dock with the shown person's photos
+/// and birthdays on its scales. Edit mode and a new person hide it.
 struct PersonViewer: View {
 	let presenter: PeoplePresenter
+	/// Whether the time ruler's calendar is open over the viewer.
+	@State private var isShowingTimeCalendar = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.layoutDirection)
@@ -37,8 +43,12 @@ struct PersonViewer: View {
 					// A session that replaces the open one, such as from a widget link, starts the scene afresh and loads itself.
 					.id(ObjectIdentifier(editMode))
 					.transition(.opacity)
+			} else if !presenter.isAddingPerson {
+				timeTravelControls(layout: layout, window: window, trailingInset: geometry.safeAreaInsets.trailing)
+					.transition(.opacity)
 			}
 		}
+		.modifier(TimeTravelCalendarOverlay(presenter: presenter, isShown: $isShowingTimeCalendar))
 		.background { keyboardCommands }
 		.animation(.easeInOut(duration: 0.25), value: editMode != nil)
 		.animation(.easeInOut(duration: 0.25), value: presenter.isAddingPerson)
@@ -64,6 +74,9 @@ struct PersonViewer: View {
 						PersonOverviewScene(
 							person: person, isSelected: presenter.selectedID == person.id, isEditing: isEditing, configurator: presenter.configurator,
 							safeAreaInsets: safeAreaInsets, layout: layout, pageSize: window, windowControlsWidth: windowControlsWidth,
+							referenceDay: presenter.referenceClock.day, today: presenter.referenceClock.today,
+							isDockOpen: presenter.timeTravelDock == .open, isDockClosed: presenter.timeTravelDock == .closed,
+							onDismissDock: collapseTimeTravel,
 							onEdit: { presenter.edit(person) },
 							onClose: presenter.closeViewer,
 							onNext: pageAction(from: person, by: 1),
@@ -88,6 +101,63 @@ struct PersonViewer: View {
 			// before the zoom reveals it.
 			.onAppear { proxy.scrollTo(presenter.selectedID) }
 		}
+	}
+
+	/// The time ruler at the bottom of the shown page's column: the clock button, the capsule or the dock.
+	private func timeTravelControls(layout: PersonPageLayout, window: CGSize, trailingInset: CGFloat) -> some View {
+		let clock = presenter.referenceClock
+		let person = presenter.persons.first { $0.id == presenter.selectedID }
+		return Group {
+			switch presenter.timeTravelDock {
+			case .closed:
+				TimeTravelClockButton(action: openTimeTravel)
+					.padding(.trailing, 24)
+					.padding(.bottom, 4)
+					.frame(maxWidth: .infinity, alignment: .trailing)
+			case .compact:
+				if let day = clock.day {
+					TimeTravelCapsule(
+						day: day, today: clock.today, showsRelaunchReminder: clock.didLaunchShifted, onOpen: openTimeTravel,
+						onToday: returnToToday, onAcknowledgeRelaunch: clock.acknowledgeRelaunch
+					)
+					.padding(.bottom, 8)
+					.frame(maxWidth: .infinity)
+				}
+			case .open:
+				if let range = presenter.referenceRange {
+					let active = person?.photo(for: clock.currentDay, today: clock.today, calendar: clock.calendar)
+					TimeTravelDock(
+						scale: TimeRulerScale(range: range), currentDay: clock.currentDay, today: clock.today,
+						birthDay: person?.birthDay(in: clock.calendar),
+						marks: TimeRulerMark.marks(
+							for: person.map { [$0] } ?? [], in: range, today: clock.today, activePhotoID: active?.id, calendar: clock.calendar),
+						isShifted: clock.isShifted, onSelect: { presenter.setReferenceDay($0) }, onToday: returnToToday,
+						onPickDate: { isShowingTimeCalendar = true }, onCollapse: collapseTimeTravel
+					)
+					.padding(.horizontal, 12)
+					.padding(.bottom, 8)
+					.frame(maxWidth: .infinity)
+					.transition(.move(edge: .bottom).combined(with: .opacity))
+				}
+			}
+		}
+		.modifier(PageColumn(layout: layout, window: window, trailingInset: trailingInset))
+		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+		.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravelDock)
+	}
+
+	private func openTimeTravel() {
+		haptics.play(.selectionChanged)
+		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.openTimeTravel() }
+	}
+
+	private func collapseTimeTravel() {
+		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.collapseTimeTravel() }
+	}
+
+	private func returnToToday() {
+		haptics.play(.saved)
+		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.returnToToday() }
 	}
 
 	/// A hardware keyboard's keys for the shown page: the arrows page through people, Return edits the shown person and

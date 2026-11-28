@@ -5,7 +5,11 @@ import WidgetKit
 @MainActor
 @Observable
 final class PeoplePresenter {
-	private(set) var persons: [Person] = []
+	/// Every change keeps the time ruler's day within the people's range: a new eldest person or a removed one moves its
+	/// start; see `PeoplePresenter+TimeTravel`.
+	private(set) var persons: [Person] = [] {
+		didSet { normalizeReferenceDay() }
+	}
 	/// The person the full-screen viewer shows, or last showed, and whose mosaic tile it zooms from and back into; nil
 	/// while a new person is added, which names the "Add" button as the place the cover grows out of and shrinks back into.
 	///
@@ -29,6 +33,9 @@ final class PeoplePresenter {
 	let library: PeopleLibrary
 	/// Whether a long press put the mosaic in reordering, where tiles drag to new places instead of opening the viewer.
 	private(set) var isReordering = false
+	/// How much of the time ruler shows, shared by the mosaic and the viewer so a tile opens with the ruler as it was. A
+	/// launch on another day folds into the capsule once the people are read; see `PeoplePresenter+TimeTravel`.
+	var timeTravelDock = TimeTravelDockState.closed
 	/// The latest order being stored; each save waits for the one before, so the store ends in the last order shown.
 	@ObservationIgnored private var orderSave: Task<Void, Error>?
 	/// The `displayOrder` of each person as the store holds it, which a failed save puts the mosaic back to.
@@ -39,7 +46,7 @@ final class PeoplePresenter {
 	/// The in-place edit mode `add()` or `edit(_:)` opened; it lasts only while its session is still `editor`.
 	private var inPlaceEditMode: PersonEditModePresenter?
 	/// A removed person whose tile stays until the viewer has zoomed back into it; `coverDidClose()` then lets it leave.
-	private var leavingID: UUID?
+	private(set) var leavingID: UUID?
 	let configurator: SceneConfigurator
 	private let reloadWidgets: () -> Void
 
@@ -272,13 +279,12 @@ final class PeoplePresenter {
 		// The "Add person" link of a widget may arrive while reordering, which editing ends.
 		isReordering = false
 		weak var session: PersonEditorPresenter?
-		let editor = configurator.editor(
-			person: person,
-			onMutation: { [weak self] in self?.apply($0, from: session) })
+		let editor = configurator.editor(person: person, onMutation: { [weak self] in self?.apply($0, from: session) })
 		session = editor
 		self.editor = editor
+		// The edit mode opens on the photo the viewer shows on its day.
 		inPlaceEditMode = PersonEditModePresenter(
-			editor: editor, now: configurator.now, onCancel: { [weak self, weak editor] in self?.cancelEditing(editor) })
+			editor: editor, now: configurator.now, referenceDay: referenceClock.day, onCancel: { [weak self, weak editor] in self?.cancelEditing(editor) })
 		configurator.analytics.track(.personEditorOpened(isNewPerson: person == nil, source: source))
 	}
 

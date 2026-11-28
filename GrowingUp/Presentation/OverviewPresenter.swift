@@ -7,13 +7,23 @@ import UIKit
 final class OverviewPresenter {
 	/// The person's photo, chosen by `PersonPictureCandidates` like their mosaic tile; nil while it loads or without one.
 	private(set) var image: UIImage?
+	/// The stored picture `image` shows, which changes together with it; nil without one.
+	private(set) var activePhotoID: UUID?
+	/// Whether the page looks at a day other than today, where ages count whole days and nothing celebrates.
+	private(set) var isShifted = false
+	/// Whether the person is not yet born on the day the page looks at; the age then counts down to the day of birth.
+	private(set) var isUnborn = false
+	/// The quiet caption on another day: when the photo shown was taken, such as "Photo · June 2021", or before birth the
+	/// day of birth; empty in the present and for an undated photo.
+	private(set) var footerText = ""
 	/// Whether no photo of the person loads, so the page shows their monogram, as their tile does.
 	private(set) var showsMonogram = false
 	/// The milestone age shown in large type; minutes are its finest unit, so only `tickerText` changes every second.
 	private(set) var summary: AgeSummary?
 	/// "and 3 months" under the milestone, or "Turns 6 years old today 🎂" on a birthday; `nil` without a second unit.
 	private(set) var secondaryText: String?
-	/// The exact remainder, such as "12 days · 04:07:33".
+	/// The exact remainder, such as "12 days · 04:07:33"; on another day the days left and the day, such as
+	/// "21 days · on November 5, 2021".
 	private(set) var tickerText = ""
 	/// The next birthday, such as "Birthday in 14 days"; empty when birthday tracking is disabled.
 	private(set) var birthdayText = ""
@@ -38,16 +48,27 @@ final class OverviewPresenter {
 	var primaryValue: String { summary?.localizedPrimaryValue(locale: locale) ?? "" }
 	var primaryUnit: String { summary?.localizedPrimaryUnit(locale: locale) ?? "" }
 
-	/// Loads the first of the person's pictures that loads. One that fails gives way to the next, and then to the monogram,
-	/// silently like the tile: the monogram is a finished picture, not an error.
-	func load(person: Person) async {
-		image = nil
-		showsMonogram = false
-		for id in PersonPictureCandidates.ids(of: person) {
+	/// Loads the first of the person's pictures on `referenceDay`, or today for nil, that loads. One that fails gives way
+	/// to the next, and then to the monogram, silently like the tile: the monogram is a finished picture, not an error.
+	///
+	/// The picture shown stays until the next one has loaded, so moving between days crossfades from photo to photo
+	/// without a black or monogram frame between them; before the day of birth the monogram shows at once.
+	func load(person: Person, referenceDay: CalendarDay? = nil, today: CalendarDay = .today()) async {
+		let candidates = PersonPictureCandidates.ids(of: person, on: referenceDay, today: today, calendar: calendar)
+		guard !candidates.isEmpty else {
+			image = nil
+			activePhotoID = nil
+			showsMonogram = true
+			return
+		}
+		if image != nil, activePhotoID == candidates.first { return }
+		for id in candidates {
 			do {
 				let loaded = try await loadImage(PersonImage(id: id, uiImage: nil))
 				try Task.checkCancellation()
 				image = loaded
+				activePhotoID = id
+				showsMonogram = false
 				return
 			} catch is CancellationError {
 				return
@@ -56,11 +77,33 @@ final class OverviewPresenter {
 			}
 		}
 		guard !Task.isCancelled else { return }
+		image = nil
+		activePhotoID = nil
 		showsMonogram = true
 	}
 
-	func tick(person: Person, now: Date, isSelected: Bool = false) {
+	/// Derives the page's age at `now` in the present, or on `referenceDay` when the time ruler moved to another day.
+	func tick(person: Person, now: Date, referenceDay: CalendarDay? = nil, today: CalendarDay = .today(), isSelected: Bool = false) {
 		let status = BirthdayStatus(birthday: person.birthday, now: now, calendar: calendar)
+		birthdayStatus = status
+		guard let referenceDay else {
+			isShifted = false
+			isUnborn = false
+			footerText = ""
+			tickLive(person: person, now: now, status: status, isSelected: isSelected)
+			return
+		}
+		// Another day celebrates nothing; returning to a birthday today starts the confetti afresh.
+		isShifted = true
+		wasCelebrating = false
+		if referenceDay < person.birthDay(in: calendar) {
+			updateBeforeBirth(person: person, on: referenceDay)
+		} else {
+			updateAge(person: person, on: referenceDay, today: today)
+		}
+	}
+
+	private func tickLive(person: Person, now: Date, status: BirthdayStatus, isSelected: Bool) {
 		// A visible birthday starts a new celebration on every page arrival, at midnight, and when the person's
 		// celebrations are turned back on. People who opted out get neither the countdown nor confetti.
 		let isCelebrating = isSelected && status.isToday && person.celebratesBirthdays
@@ -68,7 +111,6 @@ final class OverviewPresenter {
 			celebrationID += 1
 		}
 		wasCelebrating = isCelebrating
-		birthdayStatus = status
 		updateAge(person: person, now: now)
 	}
 
@@ -93,5 +135,58 @@ final class OverviewPresenter {
 			accessibilityAge = [age, secondary].compactMap { $0 }.joined(separator: " ")
 			if person.celebratesBirthdays { accessibilityAge += ", \(birthdayText)" }
 		}
+	}
+
+	// MARK: - Another day
+
+	/// Before the day of birth: the time left until it, counted in whole days, over the day looked at.
+	private func updateBeforeBirth(person: Person, on day: CalendarDay) {
+		isUnborn = true
+		let birth = person.birthDay(in: calendar)
+		let summary = TimeTravelFormat.span(from: day, to: birth, calendar: calendar)
+		self.summary = summary
+		secondaryText = summary.localizedSecondary(locale: locale).map { String(localized: "and \($0)", locale: locale) }
+		tickerText = TimeTravelFormat.onDate(day, locale: locale, calendar: calendar)
+		birthdayText = ""
+		footerText = String(localized: "Birthday · \(TimeTravelFormat.date(birth, locale: locale, calendar: calendar))", locale: locale)
+		accessibilityAge = "\(String(localized: "born in \(summary.localizedCompact(locale: locale))", locale: locale)), \(tickerText)"
+	}
+
+	/// The age on `day`, counted in whole days up to its end, with the days left and the day where the seconds ticked. The
+	/// day of birth and its anniversaries say so instead.
+	private func updateAge(person: Person, on day: CalendarDay, today: CalendarDay) {
+		isUnborn = false
+		let birth = person.birthDay(in: calendar)
+		let end = day.endOfDay(in: calendar)
+		let summary = AgeSummary(birthday: person.birthday, now: end, finestUnit: .days, calendar: calendar)
+		self.summary = summary
+		birthdayText = ""
+		let date = TimeTravelFormat.onDate(day, locale: locale, calendar: calendar)
+		let years = day.year - birth.year
+		if day == birth {
+			secondaryText = String(localized: "Day of birth 🎂", locale: locale)
+			tickerText = date
+		} else if years > 0, birth.adding(months: years * 12, calendar: calendar) == day {
+			let age = AgeUnitValue(value: years, unit: .years).localizedString(locale: locale)
+			secondaryText = day < today ? String(localized: "Turned \(age) 🎂", locale: locale) : String(localized: "Turns \(age) 🎂", locale: locale)
+			tickerText = date
+		} else {
+			secondaryText = summary.localizedSecondary(locale: locale).map { String(localized: "and \($0)", locale: locale) }
+			let finestShown = summary.secondary?.unit ?? summary.primary.unit
+			let remaining = AgeCalculator.ageComponents(from: person.birthday, to: end, calendar: calendar).day ?? 0
+			let days = finestShown > .days ? AgeUnitValue(value: max(0, remaining), unit: .days).localizedString(locale: locale) : nil
+			tickerText = [days, date].compactMap { $0 }.joined(separator: " · ")
+		}
+		footerText = photoCaption(person: person, on: day, today: today)
+		accessibilityAge = [summary.primary.localizedString(locale: locale), secondaryText].compactMap { $0 }.joined(separator: " ") + ", \(date)"
+	}
+
+	/// When the photo shown on `day` was taken, such as "Photo · June 2021"; empty for an undated photo or none.
+	private func photoCaption(person: Person, on day: CalendarDay, today: CalendarDay) -> String {
+		guard let photo = person.photo(for: day, today: today, calendar: calendar),
+			let taken = TimeTravelFormat.photoDate(
+				precision: photo.precision, takenDay: photo.takenDay, ageYears: photo.ageYears, locale: locale, calendar: calendar)
+		else { return "" }
+		return String(localized: "Photo · \(taken)", locale: locale)
 	}
 }

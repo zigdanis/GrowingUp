@@ -1,0 +1,88 @@
+import Core
+import Foundation
+
+/// The photo timeline in edit mode: what its row, thumbnails and date card say about each photo, and the dating and
+/// removal they offer.
+extension PersonEditModePresenter {
+	/// When `draft` was taken, such as "Apr 16, 2020", "June 2020", "2020" or "at 3 years"; nil while undated.
+	func dateText(of draft: PersonPhotoDraft) -> String? {
+		TimeTravelFormat.photoDate(
+			precision: draft.precision, takenDay: draft.takenDay, ageYears: draft.ageYears, locale: locale, calendar: calendar)
+	}
+
+	/// A thumbnail's caption, such as "Apr 2020", "2020" or "Age 3".
+	func caption(of draft: PersonPhotoDraft) -> String {
+		TimeTravelFormat.shortPhotoDate(
+			precision: draft.precision, takenDay: draft.takenDay, ageYears: draft.ageYears, locale: locale, calendar: calendar)
+	}
+
+	/// How old the person was in the photo, such as "1 month", or "Before birth"; nil while undated.
+	func ageText(of draft: PersonPhotoDraft) -> String? {
+		if draft.precision == .age, let years = draft.ageYears {
+			return AgeUnitValue(value: max(years, 0), unit: .years).localizedString(locale: locale)
+		}
+		let birth = editor.birthDay
+		guard let anchor = draft.photo.anchorDay(birthday: birth, today: editor.photoToday, calendar: calendar) else { return nil }
+		guard anchor >= birth else { return String(localized: "Before birth", locale: locale) }
+		let age = AgeSummary(birthday: editor.birthday, now: anchor.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
+		return age.primary.localizedString(locale: locale)
+	}
+
+	/// Whether `draft` is the primary photo, which stands for the person today and on the widget.
+	func isPrimary(_ draft: PersonPhotoDraft) -> Bool {
+		draft.id == editor.primaryPhotoID
+	}
+
+	/// Beside the date pill: the age in the photo and whether it is the latest, such as "1 month · Latest".
+	func detailText(of draft: PersonPhotoDraft) -> String {
+		[ageText(of: draft), isPrimary(draft) ? String(localized: "Latest", locale: locale) : nil].compactMap { $0 }
+			.joined(separator: " · ")
+	}
+
+	/// The date card's live summary, such as "Apr 16, 2020 · 1 month · Latest — Today & widget".
+	func summaryText(of draft: PersonPhotoDraft) -> String {
+		var parts = [dateText(of: draft) ?? String(localized: "Not dated", locale: locale)]
+		if let age = ageText(of: draft) { parts.append(age) }
+		if isPrimary(draft) { parts.append(String(localized: "Latest — Today & widget", locale: locale)) }
+		return parts.joined(separator: " · ")
+	}
+
+	/// The ages a photo can be dated at, up to the person's age today, however old they are.
+	var photoAges: ClosedRange<Int> {
+		0...max(0, calendar.dateComponents([.year], from: editor.birthday, to: editor.maximumBirthday).year ?? 0)
+	}
+
+	/// The years a photo can be dated in, from the year of birth to this year.
+	var photoYears: ClosedRange<Int> {
+		let thisYear = editor.photoToday.year
+		return min(editor.birthDay.year, thisYear)...thisYear
+	}
+
+	// MARK: - Actions
+
+	/// Opens the date card of the selected photo.
+	func showPhotoDate() {
+		guard let id = editor.selectedPhotoID else { return }
+		show(.photoDate(id))
+	}
+
+	/// Dates the photo with `id` by hand; a day matching the capture day the photo records keeps that as its source.
+	func setPhotoDate(id: UUID, precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?) {
+		let recorded = editor.photos.first { $0.id == id }?.exifDay
+		let source: PhotoDateSource = precision == .day && takenDay != nil && takenDay == recorded ? .exif : .manual
+		editor.updatePhotoDate(id: id, precision: precision, takenDay: takenDay, ageYears: ageYears, source: source)
+	}
+
+	/// Restores the capture day the photo with `id` records.
+	func usePhotoDate(id: UUID) {
+		guard let recorded = editor.photos.first(where: { $0.id == id })?.exifDay else { return }
+		setPhotoDate(id: id, precision: .day, takenDay: recorded, ageYears: nil)
+	}
+
+	/// Removes the photo with `id` from the timeline, closing its card.
+	func removePhoto(id: UUID) {
+		dismissPopover()
+		clearStatusMessage()
+		editor.removePhoto(id: id)
+	}
+}

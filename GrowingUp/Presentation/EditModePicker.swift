@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The calendar for the day of birth or the wheels for its time, as the edit mode's card or popover holds them.
+/// The calendar for the day of birth or the wheels for its time, as the edit mode's card or popover holds them, or a
+/// photo's date card.
 struct EditModePicker: View {
 	let mode: PersonEditModePresenter
 	let popover: PersonEditPopover
@@ -27,6 +28,8 @@ struct EditModePicker: View {
 					.labelsHidden()
 					.frame(maxWidth: .infinity)
 					.accessibilityIdentifier("editor.birthTime.picker")
+			case .photoDate(let id):
+				PhotoDateEditorCard(mode: mode, photoID: id)
 			}
 		}
 	}

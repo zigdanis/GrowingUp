@@ -30,6 +30,8 @@ struct PeopleMosaic: View {
 	let hint: ((WidgetHintPlacement) -> WidgetHintStrip)?
 	let zoom: Namespace.ID
 	let now: () -> Date
+	/// The day the tiles show people on; nil for the present.
+	let referenceDay: CalendarDay?
 	let onOpen: (UUID) -> Void
 	let onStartReordering: () -> Void
 	let onFinishReordering: () -> Void
@@ -144,7 +146,7 @@ struct PeopleMosaic: View {
 	private func tile(_ person: Person, grid: MosaicGridLayout, width: CGFloat) -> some View {
 		let index = persons.firstIndex { $0.id == person.id } ?? 0
 		return MosaicTileButton(
-			person: person, picture: pictures.picture(for: person)?.image, now: now, isReordering: isReordering,
+			person: person, picture: pictures.picture(for: person)?.image, now: now, referenceDay: referenceDay, isReordering: isReordering,
 			isLifted: drag?.id == person.id, zoom: zoom, contentSpace: Self.contentSpace,
 			onOpen: { onOpen(person.id) },
 			onLift: { lift(person.id) },
@@ -176,7 +178,7 @@ struct PeopleMosaic: View {
 	private func floatingTile(grid: MosaicGridLayout, width: CGFloat) -> some View {
 		if let drag, let index = persons.firstIndex(where: { $0.id == drag.id }) {
 			let origin = drag.origin(slotOrigin: grid.origin(ofSlot: index, width: width))
-			MosaicTile(person: persons[index], picture: pictures.picture(for: persons[index])?.image, now: now)
+			MosaicTile(person: persons[index], picture: pictures.picture(for: persons[index])?.image, now: now, referenceDay: referenceDay)
 				.frame(width: grid.tileWidth, height: grid.tileHeight)
 				.scaleEffect(drag.isSettling ? 1 : 1.06)
 				.shadow(color: .black.opacity(drag.isSettling ? 0 : 0.3), radius: 24, y: 16)

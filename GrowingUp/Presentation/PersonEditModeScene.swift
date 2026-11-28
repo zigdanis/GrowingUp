@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The viewer's page of an existing person, turned editable in place: the photo frames under a thirds grid, the name
 /// becomes a field, the birthday turns into date and time capsules, and round controls line the bottom. A new person
-/// gets the same screen, empty, with the keyboard up on the name.
+/// gets the same screen, empty, with the keyboard up on the name. Above the controls, the photo timeline picks which of
+/// the person's photos is framed and when each was taken.
 ///
 /// Only Cancel and Done leave it; `PersonViewer` locks its swipes meanwhile.
 struct PersonEditModeScene: View {
@@ -30,8 +31,8 @@ struct PersonEditModeScene: View {
 				// VoiceOver's escape gesture cancels, like the Cancel in the corner.
 				.accessibilityElement(children: .contain)
 				.accessibilityAction(.escape, cancel)
-			// A tall enough iPad window pops the pickers over their capsules instead.
-			if let popover = mode.popover, !popsOverCapsules {
+			// A tall enough iPad window pops the pickers over their capsules instead; a photo's date has no capsule.
+			if let popover = mode.popover, !popsOverCapsules || popover.isPhotoDate {
 				EditModePopoverCard(
 					mode: mode, popover: popover, maxWidth: min(window.width - safeAreaInsets.leading - safeAreaInsets.trailing, 440),
 					safeAreaInsets: safeAreaInsets
@@ -103,6 +104,10 @@ struct PersonEditModeScene: View {
 				.padding(.bottom, 16)
 			EditModeFields(mode: mode, isNameFocused: $isNameFocused, popsOver: popsOverCapsules, onSave: saveFromKeyboard)
 			Spacer(minLength: 24)
+			if !mode.editor.photos.isEmpty {
+				EditModePhotoTimeline(mode: mode)
+					.padding(.bottom, 14)
+			}
 			EditModeControls(mode: mode, photoRequest: $photoRequest, onFrameWidgetPicture: frameWidgetPicture)
 				.padding(.bottom, 16)
 		}
@@ -214,8 +219,11 @@ struct PersonEditModeScene: View {
 		mode.cancel()
 	}
 
+	/// Opens the circle on the primary photo, which the widget shows, whichever photo is framed.
 	private func frameWidgetPicture() {
-		guard let photo = mode.photo else { return }
-		widgetPictureSource = IdentifiableImage(image: photo)
+		Task {
+			guard let photo = await mode.widgetFramingSource() else { return }
+			widgetPictureSource = IdentifiableImage(image: photo)
+		}
 	}
 }

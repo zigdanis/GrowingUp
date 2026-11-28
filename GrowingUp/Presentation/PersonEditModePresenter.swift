@@ -16,6 +16,8 @@ final class PersonEditModePresenter {
 	private(set) var popover: PersonEditPopover?
 	/// Whether the removal alert is up.
 	var isConfirmingRemoval = false
+	/// A brief note after a photo was added: the capture date it brought, or that it brought none.
+	private(set) var statusMessage: String?
 	/// The photo being framed: the person's original, or a main picture saved before originals were kept; `nil` without a
 	/// main picture or until it loads.
 	private(set) var photo: UIImage?
@@ -43,14 +45,14 @@ final class PersonEditModePresenter {
 	private var canvas = CGSize.zero
 	private var safeAreaInsets = EdgeInsets()
 	private let now: () -> Date
-	private let calendar: Calendar
-	private let locale: Locale
+	let calendar: Calendar
+	let locale: Locale
 	/// The device, whose iPad windows keep dimmed bars beside the crop frame; see `CropGeometry.padSideBar`.
 	private let idiom: UIUserInterfaceIdiom
 	private let onCancel: () -> Void
 
 	init(
-		editor: PersonEditorPresenter, now: @escaping () -> Date, calendar: Calendar = .autoupdatingCurrent,
+		editor: PersonEditorPresenter, now: @escaping () -> Date, referenceDay: CalendarDay? = nil, calendar: Calendar = .autoupdatingCurrent,
 		locale: Locale = .autoupdatingCurrent, idiom: UIUserInterfaceIdiom = UIDevice.current.userInterfaceIdiom,
 		onCancel: @escaping () -> Void
 	) {
@@ -62,6 +64,12 @@ final class PersonEditModePresenter {
 		self.locale = locale
 		self.idiom = idiom
 		self.onCancel = onCancel
+		// The edit mode frames the photo the viewer showed on its day, else the primary one.
+		if let referenceDay, let person = editor.person,
+			let viewed = person.photo(for: referenceDay, today: CalendarDay(date: now(), calendar: calendar), calendar: calendar)
+		{
+			editor.selectPhoto(viewed.id)
+		}
 	}
 
 	// MARK: - Fields
@@ -89,8 +97,8 @@ final class PersonEditModePresenter {
 	/// Whether the draft is a new person, who is only added by Done.
 	var isNewPerson: Bool { editor.person == nil }
 
-	/// The widget picture's button only makes sense with a main photo to frame it from.
-	var showsWidgetPictureButton: Bool { editor.appImage != nil }
+	/// The widget picture's button only makes sense with a primary photo to frame it from.
+	var showsWidgetPictureButton: Bool { editor.primaryPhoto != nil }
 
 	/// A new person has nobody to remove yet.
 	var showsRemoveButton: Bool { !isNewPerson }
@@ -111,7 +119,7 @@ final class PersonEditModePresenter {
 	func show(_ popover: PersonEditPopover) {
 		isConfirmingRemoval = false
 		self.popover = popover
-		editor.analytics.track(.birthdayPickerOpened(popover))
+		if popover == .date || popover == .time { editor.analytics.track(.birthdayPickerOpened(popover)) }
 	}
 
 	func dismissPopover() { popover = nil }
@@ -158,10 +166,37 @@ final class PersonEditModePresenter {
 		return await editor.remove()
 	}
 
-	/// Places a newly picked photo from `source`, framed in the photo flow, as the main photo.
+	/// Adds a newly picked photo from `source`, framed in the photo flow, to the timeline, and notes the capture date it
+	/// brought, or that it brought none.
 	func placePhoto(_ framed: FramedPhoto, from source: ImageCaptureSource) {
-		editor.setMainPhoto(framed)
-		editor.analytics.track(.photoPicked(source: source))
+		guard editor.canAddPhoto else { return }
+		editor.addPhoto(framed, from: source)
+		if let taken = editor.selectedPhoto?.exifDay {
+			statusMessage = String(localized: "Date from photo: \(TimeTravelFormat.date(taken, locale: locale, calendar: calendar))", locale: locale)
+		} else {
+			statusMessage = String(localized: "No capture date — tap to set", locale: locale)
+		}
+	}
+
+	/// The note after an added photo has been read.
+	func clearStatusMessage() { statusMessage = nil }
+
+	/// Frames the photo with `id`, rendering a moved or zoomed photo into its picture first so its new framing is kept.
+	func selectPhoto(_ id: UUID) async {
+		guard id != editor.selectedPhotoID else { return }
+		if hasReframed, let photo, let geometry = geometry(of: photo) {
+			let framed = await geometry.output(of: photo, scale: framing.scale, offset: framing.offset)
+			editor.reframeSelectedPhoto(framed)
+			hasUnsavedReframe = true
+		}
+		editor.selectPhoto(id)
+		statusMessage = nil
+	}
+
+	/// The photo the widget's circle is framed from: always the primary photo, whichever one is selected.
+	func widgetFramingSource() async -> UIImage? {
+		guard editor.selectedPhotoID != editor.primaryPhotoID else { return photo }
+		return await editor.loadPrimaryFramingSource()
 	}
 
 	/// Places a separately framed circle as the widget picture.

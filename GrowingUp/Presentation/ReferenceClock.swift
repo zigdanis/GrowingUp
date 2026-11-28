@@ -1,0 +1,139 @@
+import Core
+import Foundation
+import Observation
+
+/// The day the whole app looks at people on: nil for today, the live present, or a day in the past or the near future
+/// that the time ruler moved to. The mosaic, the viewer and the dock all read this one day.
+///
+/// The day is kept in the app's own `UserDefaults`, never the App Group the widget shares, so the widget always shows the
+/// present. It survives a relaunch, which `didLaunchShifted` reports once; a saved day that has become today, or a saved
+/// future day that has now arrived, returns the app to the present by itself.
+@MainActor
+@Observable
+final class ReferenceClock {
+	static let dayKey = "growingup.referenceDay"
+	static let wasFutureKey = "growingup.referenceDayWasFuture"
+	/// How far past today the ruler reaches: far enough for a child's first school day.
+	static let futureMonths = 36
+
+	/// The day looked at; nil while the app shows the present.
+	private(set) var day: CalendarDay?
+	/// Whether the app launched on a day other than today, which the capsule points out once.
+	private(set) var didLaunchShifted: Bool
+	@ObservationIgnored let calendar: Calendar
+	@ObservationIgnored private let defaults: UserDefaults
+	@ObservationIgnored private let realNow: () -> Date
+	/// The suite of a clock that keeps nothing, removed with the clock.
+	@ObservationIgnored private let ephemeralSuite: String?
+
+	convenience init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent) {
+		self.init(defaults: defaults, ephemeralSuite: nil, now: now, calendar: calendar)
+	}
+
+	private init(defaults: UserDefaults, ephemeralSuite: String?, now: @escaping () -> Date, calendar: Calendar) {
+		self.defaults = defaults
+		self.ephemeralSuite = ephemeralSuite
+		self.realNow = now
+		self.calendar = calendar
+		let today = CalendarDay.today(now: now(), calendar: calendar)
+		let saved = defaults.string(forKey: Self.dayKey).flatMap(CalendarDay.init(isoString:))
+		let wasFuture = defaults.bool(forKey: Self.wasFutureKey)
+		if let saved, saved != today, !(wasFuture && saved <= today) {
+			day = saved
+			didLaunchShifted = true
+		} else {
+			day = nil
+			didLaunchShifted = false
+			defaults.removeObject(forKey: Self.dayKey)
+			defaults.removeObject(forKey: Self.wasFutureKey)
+		}
+	}
+
+	/// A clock that starts in the present and keeps its day only while it lives, for tests, previews and UI-test launches,
+	/// so no run leaks a day into the next.
+	static func ephemeral(now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent) -> ReferenceClock {
+		let suite = "growingup.ephemeralReferenceClock.\(UUID().uuidString)"
+		let defaults = UserDefaults(suiteName: suite) ?? .standard
+		return ReferenceClock(defaults: defaults, ephemeralSuite: suite, now: now, calendar: calendar)
+	}
+
+	deinit {
+		guard let ephemeralSuite else { return }
+		defaults.removePersistentDomain(forName: ephemeralSuite)
+	}
+
+	var isShifted: Bool { day != nil }
+
+	/// Today, from the real clock.
+	var today: CalendarDay { CalendarDay.today(now: realNow(), calendar: calendar) }
+
+	/// The day the app shows: the shifted day, else today.
+	var currentDay: CalendarDay { day ?? today }
+
+	/// The instant ages are counted to: the end of the shifted day, so its birthdays count whatever their hour, else now.
+	var effectiveDate: Date { day?.endOfDay(in: calendar) ?? realNow() }
+
+	/// The days the ruler covers for `persons`: from the eldest one's day of birth to `futureMonths` past today; nil
+	/// without anyone to look at.
+	static func range(for persons: [Person], today: CalendarDay, calendar: Calendar = .current) -> ClosedRange<CalendarDay>? {
+		guard let eldest = persons.map({ $0.birthDay(in: calendar) }).min() else { return nil }
+		return min(eldest, today)...today.adding(months: futureMonths, calendar: calendar)
+	}
+
+	/// Keeps the saved day valid for `range`, as at launch and on every return to the app: without anyone it is gone, a day
+	/// that became today or a future day that has arrived returns to the present, and one past either end moves to it.
+	func normalize(range: ClosedRange<CalendarDay>?) {
+		guard let range else {
+			resetToToday()
+			return
+		}
+		guard let saved = day else { return }
+		let today = today
+		if saved == today || (defaults.bool(forKey: Self.wasFutureKey) && saved <= today) {
+			resetToToday()
+			return
+		}
+		let clamped = min(max(saved, range.lowerBound), range.upperBound)
+		guard clamped != today else {
+			resetToToday()
+			return
+		}
+		guard clamped != saved else { return }
+		store(clamped, today: today)
+	}
+
+	/// Moves to `newDay`, kept within `range`; today, nil or no range at all returns to the present.
+	func set(_ newDay: CalendarDay?, range: ClosedRange<CalendarDay>?) {
+		didLaunchShifted = false
+		guard let newDay, let range else {
+			resetToToday()
+			return
+		}
+		let clamped = min(max(newDay, range.lowerBound), range.upperBound)
+		let today = today
+		guard clamped != today else {
+			resetToToday()
+			return
+		}
+		store(clamped, today: today)
+	}
+
+	/// Returns to the present and forgets the saved day.
+	func resetToToday() {
+		day = nil
+		didLaunchShifted = false
+		defaults.removeObject(forKey: Self.dayKey)
+		defaults.removeObject(forKey: Self.wasFutureKey)
+	}
+
+	/// The relaunch reminder has been shown.
+	func acknowledgeRelaunch() {
+		didLaunchShifted = false
+	}
+
+	private func store(_ newDay: CalendarDay, today: CalendarDay) {
+		if day != newDay { day = newDay }
+		defaults.set(newDay.isoString, forKey: Self.dayKey)
+		defaults.set(newDay > today, forKey: Self.wasFutureKey)
+	}
+}

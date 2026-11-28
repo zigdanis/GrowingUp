@@ -6,7 +6,8 @@ import SwiftUI
 /// open in the full-screen viewer, which swipes down back into the tile. "Add" zooms open a new person's empty edit mode
 /// the same way; while a long press reorders the mosaic, "Done" takes the button's place. After the last tile, the mosaic
 /// may offer the Home Screen widget hint, which opens the widget guide. An empty mosaic may offer to restore a backup
-/// from iCloud, as after a reinstall.
+/// from iCloud, as after a reinstall. Beside "Add", the clock button raises the time ruler, which shows everyone as they
+/// were, or will be, on another day; see `MosaicTimeTravelBar`.
 struct PeopleScene: View {
 	@Bindable var presenter: PeoplePresenter
 	let preferredColorScheme: ColorScheme?
@@ -24,6 +25,8 @@ struct PeopleScene: View {
 	@State private var isShowingWidgetGuide = false
 	/// The pinned people as the widget shows them, for the widget hint and its guide; nil while neither needs them.
 	@State private var widgetPreview: AgeEntry?
+	/// Whether the time ruler's calendar is open over the mosaic.
+	@State private var isShowingTimeCalendar = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.haptics)
@@ -85,18 +88,14 @@ struct PeopleScene: View {
 								.disabled(isRetrying)
 								.accessibilityIdentifier("people.retry"),
 							trailingPane: trailingPane)
-					} else if presenter.library.state == .loaded, presenter.canAdd {
+					} else if presenter.library.state == .loaded {
 						floating(
-							// A new person's edit mode grows out of the button, which no selected person names.
-							FloatingCapsuleButton(
-								title: "Add person", systemImage: "plus", action: add, zoomSource: (UUID?.none, zoom)
-							)
-							.keyboardShortcut("n", modifiers: .command)
-							.accessibilityIdentifier("person.add"),
+							MosaicTimeTravelBar(presenter: presenter, zoom: zoom, onAdd: add, onPickDate: { isShowingTimeCalendar = true }),
 							trailingPane: trailingPane)
 					}
 				}
 		}
+		.modifier(TimeTravelCalendarOverlay(presenter: presenter, isShown: $isShowingTimeCalendar))
 		// The mosaic has no text input; beside another app in Split View, its keyboard must not move it.
 		.ignoresSafeArea(.keyboard)
 		.background { AmbientBackground(seeds: pictures.ambientSeeds(for: presenter.persons)) }
@@ -106,11 +105,16 @@ struct PeopleScene: View {
 			await preserved.refresh()
 			await backup.lookForBackupToRestore(libraryIsEmpty: presenter.persons.isEmpty)
 		}
-		.task(id: presenter.persons) { await pictures.load(presenter.persons) }
+		.task(id: MosaicPicturesRequest(persons: presenter.persons, referenceDay: presenter.referenceClock.day)) {
+			let clock = presenter.referenceClock
+			await pictures.load(presenter.persons, referenceDay: clock.day, today: clock.today)
+		}
 		// Back in the app, whatever could not be read before gets another try, such as after the device was unlocked.
 		.task(id: scenePhase) {
 			guard scenePhase == .active else { return }
 			await presenter.load()
+			// A saved future day may have arrived, or today become the saved day, while the app was away.
+			presenter.normalizeReferenceDay()
 			// A load that only now succeeded may have set a store aside, and the widget may have while the app was away.
 			await preserved.refresh()
 			await pictures.retryFailedPictures()
@@ -208,8 +212,9 @@ struct PeopleScene: View {
 				evenColumns: layout == .landscape && layout.spansFold(idiom: idiom), tileWidths: MosaicGridLayout.tileWidths(idiom: idiom),
 				fillsWindow: idiom == .pad,
 				isReordering: presenter.isReordering, reservesHint: presenter.reservesWidgetHint,
-				hint: presenter.reservesWidgetHint ? widgetHint : nil, zoom: zoom, now: presenter.configurator.now, onOpen: openPerson,
-				onStartReordering: presenter.startReordering, onFinishReordering: finishReordering, onMove: presenter.move,
+				hint: presenter.reservesWidgetHint ? widgetHint : nil, zoom: zoom, now: presenter.configurator.now,
+				referenceDay: presenter.referenceClock.day, onOpen: openPerson,
+				onStartReordering: presenter.startReorderingUnderTimeTravel, onFinishReordering: finishReordering, onMove: presenter.move,
 				onShift: presenter.shift, onSaveOrder: presenter.saveOrder
 			)
 			.transition(.opacity)
