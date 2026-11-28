@@ -50,10 +50,49 @@ final class PersonPhotoTimelineTests: XCTestCase {
 	func testWithoutDatedPhotosTheUndatedPhotoAddedLastIsPrimary() {
 		let legacy = PersonPhoto.legacy(appPicId: UUID(), originalPicId: nil, appPicCrop: nil, addedAt: Date(timeIntervalSince1970: 1))
 		XCTAssertEqual(person([legacy]).primaryPhoto(today: today, calendar: calendar), legacy, "A photo saved before timelines")
+		XCTAssertEqual(legacy.source, .legacy)
 		let newer = photo(.none, added: 5)
-		XCTAssertEqual(person([newer, legacy]).primaryPhoto(today: today, calendar: calendar), newer)
+		XCTAssertEqual(
+			person([newer, legacy]).primaryPhoto(today: today, calendar: calendar), legacy, "A later undated screenshot takes nobody's place")
 		XCTAssertEqual(person([newer, legacy]).timelinePhotos(today: today, calendar: calendar), [legacy, newer])
+		let other = photo(.none, added: 1)
+		XCTAssertEqual(person([newer, other]).primaryPhoto(today: today, calendar: calendar), newer)
 		XCTAssertNil(person([]).primaryPhoto(today: today, calendar: calendar))
+	}
+
+	// MARK: - The photo of an upgraded library
+
+	func testAnOlderPhotoAddedAfterAnUpgradeNeverReplacesTheLegacyPhoto() {
+		let legacy = PersonPhoto.legacy(appPicId: UUID(), originalPicId: nil, appPicCrop: nil, addedAt: Date(timeIntervalSince1970: 1))
+		let baby = photo(.day, on: day(2020, 6, 1), added: 100)
+		let mia = person([legacy, baby])
+		XCTAssertEqual(mia.primaryPhoto(today: today, calendar: calendar), legacy, "The photo shown before the upgrade stays")
+		XCTAssertEqual(mia.photo(for: today, today: today, calendar: calendar), legacy)
+		XCTAssertEqual(mia.photo(for: day(2020, 7, 1), today: today, calendar: calendar), baby, "Scrubbing back shows the baby photo")
+		XCTAssertEqual(mia.photo(for: day(2020, 4, 1), today: today, calendar: calendar), legacy, "Before the first dated photo")
+		let future = photo(.day, on: day(2030, 1, 1), added: 100)
+		XCTAssertEqual(person([legacy, future]).primaryPhoto(today: today, calendar: calendar), future, "Clamped to today, added later")
+	}
+
+	func testAPhotoTakenTodayReplacesTheLegacyPhoto() {
+		let legacy = PersonPhoto.legacy(appPicId: UUID(), originalPicId: nil, appPicCrop: nil, addedAt: Date(timeIntervalSince1970: 1))
+		let fresh = photo(.day, on: today, added: 100)
+		XCTAssertEqual(person([legacy, fresh]).primaryPhoto(today: today, calendar: calendar), fresh)
+		var dated = legacy
+		dated.precision = .year
+		dated.takenDay = day(2021, 1, 1)
+		dated.source = .manual
+		let baby = photo(.day, on: day(2022, 6, 1), added: 100)
+		XCTAssertEqual(person([dated, baby]).primaryPhoto(today: today, calendar: calendar), baby, "Once dated, the usual rules apply")
+	}
+
+	func testAnAgeBeyondAnyLifetimeStaysOnTheTimelineWithoutOverflowing() {
+		let ancient = photo(.age, age: Int.max)
+		XCTAssertEqual(ancient.anchorDay(birthday: birthday, today: today, calendar: calendar), today)
+		let negative = photo(.age, age: Int.min)
+		XCTAssertEqual(negative.anchorDay(birthday: birthday, today: today, calendar: calendar), birthday)
+		let oldest = photo(.age, age: PersonPhoto.maximumAgeYears)
+		XCTAssertEqual(oldest.anchorDay(birthday: birthday, today: day(9999, 12, 31), calendar: calendar), day(2220, 3, 15))
 	}
 
 	func testPhotosOfOneDayOrderByWhenTheyWereAddedThenByIdentity() {

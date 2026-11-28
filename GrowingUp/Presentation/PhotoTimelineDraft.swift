@@ -130,6 +130,25 @@ struct PhotoTimelineDraft: Equatable {
 		selectedID = id
 		appImage = draft.appImage
 		originalImage = draft.originalImage
+		releaseStagedPixels()
+	}
+
+	/// Notes that the new original `id` now waits in the file at `url`, and lets go of its pixels unless its photo is
+	/// being framed; see `StagedOriginalStore`.
+	mutating func stageOriginal(_ id: UUID, at url: URL) {
+		if originalImage?.id == id { originalImage?.stagedOriginalURL = url }
+		for index in stored.indices where stored[index].originalImage?.id == id {
+			stored[index].originalImage?.stagedOriginalURL = url
+		}
+		releaseStagedPixels()
+	}
+
+	/// Drops the decoded pixels of every staged original but the selected photo's, which is read again from its file
+	/// when it is next framed.
+	private mutating func releaseStagedPixels() {
+		for index in stored.indices where stored[index].id != selectedID && stored[index].originalImage?.stagedOriginalURL != nil {
+			stored[index].originalImage?.uiImage = nil
+		}
 	}
 
 	/// Changes the photo with `id` in place, such as its date.

@@ -1,13 +1,16 @@
+import Core
 import UIKit
 
 struct IdentifiableImage: Identifiable {
 	let id = UUID()
 	let image: UIImage
-	/// When the photo was taken, when known; see `PickedPhoto`.
-	let takenDate: Date?
+	/// The day the photo was taken, when known, and what says so; see `PickedPhoto`.
+	let takenDay: CalendarDay?
+	let dateSource: PhotoDateSource
 
-	init(image: UIImage, takenDate: Date? = nil) {
+	init(image: UIImage, takenDay: CalendarDay? = nil, dateSource: PhotoDateSource = .unspecified) {
 		self.image = image
-		self.takenDate = takenDate
+		self.takenDay = takenDay
+		self.dateSource = dateSource
 	}
 }

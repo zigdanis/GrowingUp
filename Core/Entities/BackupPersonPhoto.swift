@@ -32,18 +32,26 @@ public struct BackupPersonPhoto: Codable, Equatable, Sendable {
 	public func photo(renaming pictures: [UUID: UUID]) -> PersonPhoto? {
 		guard let appPicId = pictures[appPicId] else { return nil }
 		let originalPicId = self.originalPicId.flatMap { pictures[$0] }
-		return PersonPhoto(
-			id: id, appPicId: appPicId, originalPicId: originalPicId,
-			appPicCrop: self.originalPicId != nil && originalPicId == nil ? nil : appPicCrop, precision: precision, takenDay: takenDay,
+		var photo = self.photo
+		photo.appPicId = appPicId
+		photo.originalPicId = originalPicId
+		if self.originalPicId != nil && originalPicId == nil { photo.appPicCrop = nil }
+		return photo
+	}
+
+	/// The photo as the backup names it, its pictures under their identifiers in the backup.
+	public var photo: PersonPhoto {
+		PersonPhoto(
+			id: id, appPicId: appPicId, originalPicId: originalPicId, appPicCrop: appPicCrop, precision: precision, takenDay: takenDay,
 			ageYears: ageYears, source: source, exifDay: exifDay, addedAt: addedAt)
 	}
 
-	/// Whether the date makes sense for its precision: a day for a day, a month or a year, a whole number of years for
-	/// an age.
+	/// Whether the date makes sense for its precision: a day for a day, a month or a year, a whole number of years up to
+	/// `PersonPhoto.maximumAgeYears` for an age.
 	public var hasConsistentDate: Bool {
 		switch precision {
 		case .day, .month, .year: return takenDay != nil && ageYears == nil
-		case .age: return (ageYears ?? -1) >= 0 && takenDay == nil
+		case .age: return ageYears.map { (0...PersonPhoto.maximumAgeYears).contains($0) } == true && takenDay == nil
 		case .none: return takenDay == nil && ageYears == nil
 		}
 	}

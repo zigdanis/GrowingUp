@@ -22,11 +22,12 @@ final class BackupLibraryFixture {
 		try FileManager.default.removeItem(at: root)
 	}
 
-	/// Stores a person directly, with the photo files `pictures` names written as `<id>.<extension>` holding `bytes`.
+	/// Stores a person directly, with the photo files `pictures` names written as `<id>.<extension>` holding `bytes`. The
+	/// widget picture is `widgetPic`, or else the main picture.
 	@discardableResult
 	func addPerson(
 		name: String, birthday: Date = Date(timeIntervalSince1970: 1_600_000_000), order: Int64 = 0, onWidget: Bool = false,
-		appPic: UUID? = nil, originalPic: UUID? = nil, files: [String: String] = [:], id: UUID = UUID()
+		appPic: UUID? = nil, originalPic: UUID? = nil, widgetPic: UUID? = nil, files: [String: String] = [:], id: UUID = UUID()
 	) throws -> UUID {
 		// Its own context on its own queue: async tests don't run on the main thread that a view context needs.
 		let context = stack.persistentContainer.newBackgroundContext()
@@ -37,7 +38,7 @@ final class BackupLibraryFixture {
 			person.birthdate = birthday
 			person.displayOrder = order
 			person.appPicId = appPic?.uuidString
-			person.widgetPicId = appPic?.uuidString
+			person.widgetPicId = (widgetPic ?? appPic)?.uuidString
 			person.originalPicId = originalPic?.uuidString
 			person.appPicCrop = originalPic == nil ? nil : PhotoCrop(minX: 0.1, minY: 0.2, width: 0.5, height: 0.6).storedValue
 			person.accessToWidget = onWidget ? try AccessToWidget.sharedInstance(in: context) : nil

@@ -185,7 +185,7 @@
 "Try Again" = "Try Again";
 
 /* Edit mode: the photo menu and the switches. */
-"Change photo" = "Change photo";
+"Add photo" = "Add photo";
 "Add a photo" = "Add a photo";
 "On widget" = "On widget";
 "Celebrate birthdays" = "Celebrate birthdays";
@@ -507,9 +507,10 @@
 "Photo · %@" = "Photo · %@";
 "Birthday · %@" = "Birthday · %@";
 
-/* A photo dated by age, such as "at 3 years", and a thumbnail's caption, such as "Age 3". */
+/* A photo dated by age, such as "at 3 years" or "as a newborn", and a thumbnail's caption for an age under a year. */
 "at %@" = "at %@";
-"Age %lld" = "Age %lld";
+"as a newborn" = "as a newborn";
+"Under 1" = "Under 1";
 
 /* Photo timeline in edit mode. */
 "Photo date" = "Photo date";
@@ -527,6 +528,7 @@
 "Previous year" = "Previous year";
 "Next year" = "Next year";
 "Use photo date" = "Use photo date";
+"Clear date" = "Clear date";
 "Remove photo" = "Remove photo";
 "Remove this photo" = "Remove this photo";
 "Up to %lld photos per person" = "Up to %lld photos per person";

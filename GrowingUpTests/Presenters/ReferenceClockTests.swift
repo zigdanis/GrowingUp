@@ -143,6 +143,81 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertEqual(presenter.timeTravelDock, .closed)
 	}
 
+	func testASavedDaySurvivesAFailedRead() async {
+		let saved = CalendarDay(year: 2021, month: 11, day: 5)
+		makeClock().set(saved, range: range)
+		let gateway = PersonsGatewaySpy()
+		gateway.fetchPersonsResultToBeReturned = .failure(.coreDataFetchFailed)
+		let clock = makeClock()
+		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway, now: { [now] in now }, referenceClock: clock), reloadWidgets: {})
+		await presenter.load()
+		// As on every return to the app, which normalizes the day after another read.
+		presenter.normalizeReferenceDay()
+		presenter.handleDayChange()
+		XCTAssertEqual(clock.day, saved, "An unreadable library is not an empty one")
+		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2021-11-05")
+
+		gateway.fetchPersonsResultToBeReturned = .success([person(born: date(2018, 4, 2, 12))])
+		await presenter.load()
+		XCTAssertEqual(clock.day, saved, "A read that succeeds keeps the day within the people's range")
+		XCTAssertEqual(presenter.timeTravelDock, .compact)
+	}
+
+	func testMidnightWhileTheAppIsOpenMovesTodayAndAnArrivedDayReturnsToThePresent() {
+		let tomorrow = CalendarDay(year: 2026, month: 11, day: 29)
+		let clock = makeClock()
+		clock.set(tomorrow, range: range)
+		now = date(2026, 11, 29, 0, 0, 5)
+		XCTAssertEqual(clock.today, CalendarDay(year: 2026, month: 11, day: 28), "Today is read again only when told to")
+		clock.refreshToday()
+		XCTAssertEqual(clock.today, tomorrow)
+		XCTAssertEqual(clock.day, tomorrow, "Refreshing today alone moves no day")
+		clock.normalize(range: range)
+		XCTAssertNil(clock.day, "The saved future day has arrived")
+		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey))
+	}
+
+	func testADayChangeWhileTheAppIsOpenFoldsTheCapsuleAway() async {
+		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true)
+		presenter.setReferenceDay(CalendarDay(year: 2026, month: 11, day: 29))
+		presenter.collapseTimeTravel()
+		presenter.normalizeReferenceDay()
+		XCTAssertEqual(presenter.timeTravelDock, .compact)
+		now = date(2026, 11, 29, 0, 0, 5)
+		presenter.handleDayChange()
+		XCTAssertNil(presenter.referenceClock.day)
+		XCTAssertEqual(presenter.referenceClock.today, CalendarDay(year: 2026, month: 11, day: 29))
+		XCTAssertEqual(presenter.timeTravelDock, .closed)
+	}
+
+	func testADragWritesItsDayOnlyOnceItSettles() {
+		let clock = makeClock()
+		clock.set(CalendarDay(year: 2022, month: 3, day: 1), range: range, persist: false)
+		clock.set(CalendarDay(year: 2022, month: 3, day: 2), range: range, persist: false)
+		XCTAssertEqual(clock.day, CalendarDay(year: 2022, month: 3, day: 2), "The day moves at once")
+		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "but is not written on every frame")
+		clock.flushPersistence()
+		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2022-03-02")
+		XCTAssertFalse(defaults.bool(forKey: ReferenceClock.wasFutureKey))
+
+		clock.set(CalendarDay(year: 2027, month: 1, day: 1), range: range, persist: false)
+		clock.resetToToday()
+		clock.flushPersistence()
+		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "Returning to today forgets a day never written")
+
+		clock.set(CalendarDay(year: 2027, month: 1, day: 1), range: range)
+		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2027-01-01", "A tap writes at once")
+		XCTAssertTrue(defaults.bool(forKey: ReferenceClock.wasFutureKey))
+	}
+
+	func testThePresenterWritesADraggedDayWhenItSettles() async {
+		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
+		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5), persist: false)
+		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey))
+		presenter.settleReferenceDay()
+		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2020-05-05")
+	}
+
 	// MARK: - Helpers
 
 	private var range: ClosedRange<CalendarDay> {
@@ -153,10 +228,16 @@ final class ReferenceClockTests: XCTestCase {
 		ReferenceClock(defaults: defaults, now: { [unowned self] in now }, calendar: calendar)
 	}
 
-	private func loadedPresenter(_ people: [Person]) async -> PeoplePresenter {
+	/// A presenter with `people` read; with `movingClock`, its clock follows the test's `now` as the test moves it, and with
+	/// `defaults` it keeps its day there.
+	private func loadedPresenter(_ people: [Person], movingClock: Bool = false, defaults: UserDefaults? = nil) async -> PeoplePresenter {
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .success(people)
-		let clock = ReferenceClock.ephemeral(now: { [now] in now }, calendar: calendar)
+		let fixed = now
+		let clockNow: () -> Date = movingClock ? { [unowned self] in now } : { fixed }
+		let clock =
+			defaults.map { ReferenceClock(defaults: $0, now: clockNow, calendar: calendar) }
+			?? ReferenceClock.ephemeral(now: clockNow, calendar: calendar)
 		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway, now: { [now] in now }, referenceClock: clock), reloadWidgets: {})
 		await presenter.load()
 		return presenter
@@ -168,7 +249,7 @@ final class ReferenceClockTests: XCTestCase {
 		return person
 	}
 
-	private func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0) -> Date {
-		calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
+	private func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int = 0, _ second: Int = 0) -> Date {
+		calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute, second: second))!
 	}
 }

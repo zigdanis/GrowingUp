@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// One scale of the time ruler: a horizontal scroll view whose offset is the point of the scale under the fixed needle in
@@ -5,12 +6,15 @@ import SwiftUI
 ///
 /// While the person drags or flings it, the scale drives the day and reports every offset through `onScrub`; otherwise it
 /// follows `target`, at once while the other scale drives, animated after a jump. It never echoes its own target back,
-/// so the two scales cannot feed each other.
+/// so the two scales cannot feed each other. A target that moves while its day stays, as when a new eldest person moves
+/// the start of the range, is followed at once rather than animated, since nothing moved for the person.
 struct TimeRulerTrack<Ticks: View>: View {
 	/// The scale's length in points, from the first day to the last.
 	let length: CGFloat
 	/// Where the scale should point: the shown day's offset.
 	let target: CGFloat
+	/// The day `target` stands for.
+	let day: CalendarDay
 	/// Whether the other scale is being dragged, which this one follows without animation.
 	let followsInstantly: Bool
 	@Binding var isDriving: Bool
@@ -18,21 +22,25 @@ struct TimeRulerTrack<Ticks: View>: View {
 	let settle: (CGFloat) -> CGFloat
 	/// The scale's offset while the person moves it.
 	let onScrub: (CGFloat) -> Void
-	/// A tap at this offset along the scale.
-	let onTap: (CGFloat) -> Void
+	/// A tap at this offset along the scale, at this height across it.
+	let onTap: (_ offset: CGFloat, _ y: CGFloat) -> Void
 	/// The ticks for the given offset, filling the scale's frame.
 	let ticks: (CGFloat) -> Ticks
 	@State private var position: ScrollPosition
 	@State private var offset: CGFloat
+	/// The day the scale last moved to, which tells a jump from a target that only moved with the range.
+	@State private var followedDay: CalendarDay
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 
 	init(
-		length: CGFloat, target: CGFloat, followsInstantly: Bool, isDriving: Binding<Bool>, settle: @escaping (CGFloat) -> CGFloat,
-		onScrub: @escaping (CGFloat) -> Void, onTap: @escaping (CGFloat) -> Void, @ViewBuilder ticks: @escaping (CGFloat) -> Ticks
+		length: CGFloat, target: CGFloat, day: CalendarDay, followsInstantly: Bool, isDriving: Binding<Bool>,
+		settle: @escaping (CGFloat) -> CGFloat, onScrub: @escaping (CGFloat) -> Void,
+		onTap: @escaping (_ offset: CGFloat, _ y: CGFloat) -> Void, @ViewBuilder ticks: @escaping (CGFloat) -> Ticks
 	) {
 		self.length = length
 		self.target = target
+		self.day = day
 		self.followsInstantly = followsInstantly
 		_isDriving = isDriving
 		self.settle = settle
@@ -42,6 +50,7 @@ struct TimeRulerTrack<Ticks: View>: View {
 		// The scale opens where it points, before its first frame.
 		_position = State(initialValue: ScrollPosition(point: CGPoint(x: target, y: 0)))
 		_offset = State(initialValue: target)
+		_followedDay = State(initialValue: day)
 	}
 
 	var body: some View {
@@ -52,13 +61,14 @@ struct TimeRulerTrack<Ticks: View>: View {
 				Color.clear
 					.frame(width: length + width, height: geometry.size.height)
 					.contentShape(Rectangle())
-					.onTapGesture(coordinateSpace: .local) { location in onTap(location.x - width / 2) }
+					.onTapGesture(coordinateSpace: .local) { location in onTap(location.x - width / 2, location.y) }
 			}
 			.scrollIndicators(.hidden)
 			.scrollPosition($position)
 			.scrollTargetBehavior(TimeRulerSnapping(settle: settle))
 			.onScrollGeometryChange(
-				for: CGFloat.self, of: { $0.contentOffset.x },
+				// From the content's own start, whatever inset the system adds before it.
+				for: CGFloat.self, of: { $0.contentOffset.x + $0.contentInsets.leading },
 				action: { _, newOffset in
 					offset = newOffset
 					if isDriving { onScrub(newOffset) }
@@ -75,11 +85,12 @@ struct TimeRulerTrack<Ticks: View>: View {
 		.onAppear { position.scrollTo(point: CGPoint(x: target, y: 0)) }
 		.onChange(of: target) { _, newTarget in
 			guard !isDriving else { return }
-			follow(newTarget, animated: !followsInstantly)
+			follow(newTarget, animated: !followsInstantly && day != followedDay)
 		}
 	}
 
 	private func follow(_ newTarget: CGFloat, animated: Bool) {
+		followedDay = day
 		guard abs(newTarget - offset) > 0.5 else { return }
 		if animated, !reduceMotion {
 			withAnimation(.snappy(duration: 0.35)) { position.scrollTo(point: CGPoint(x: newTarget, y: 0)) }

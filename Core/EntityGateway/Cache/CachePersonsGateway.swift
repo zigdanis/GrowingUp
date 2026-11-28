@@ -8,10 +8,17 @@
 
 import Foundation
 
-public final class CachePersonsGateway: PersonsGateway {
+/// Stores people's picture files beside the records `coreDataGateway` keeps, and removes the files nobody refers to any
+/// more.
+///
+/// Adds, edits and removals run one at a time: each tells which files are no longer needed from the library as it stands
+/// after its own change, so a change running alongside could otherwise make it remove a file that change had just stored
+/// or still refers to.
+public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 
 	let coreDataGateway: PersonsGateway
 	let imageStore: ImageStore
+	private let mutations = SerialAsyncQueue()
 
 	public init(coreDataGateway: PersonsGateway, imageStore: ImageStore) {
 		self.coreDataGateway = coreDataGateway
@@ -19,14 +26,16 @@ public final class CachePersonsGateway: PersonsGateway {
 	}
 
 	public func add(parameters: AddPersonParameters) async throws -> Person {
-		try Task.checkCancellation()
-		let savedImages = try await saveNewImages(of: parameters)
-		do {
+		try await mutations.run { [self] in
 			try Task.checkCancellation()
-			return try await coreDataGateway.add(parameters: parameters)
-		} catch {
-			await deleteBestEffort(savedImages)
-			throw error
+			let savedImages = try await saveNewImages(of: parameters, over: [])
+			do {
+				try Task.checkCancellation()
+				return try await coreDataGateway.add(parameters: parameters)
+			} catch {
+				await deleteBestEffort(savedImages)
+				throw error
+			}
 		}
 	}
 
@@ -39,16 +48,20 @@ public final class CachePersonsGateway: PersonsGateway {
 	}
 
 	public func edit(person: Person, with parameters: AddPersonParameters) async throws -> Person {
-		try Task.checkCancellation()
-		let savedImages = try await saveNewImages(of: parameters)
-		do {
+		try await mutations.run { [self] in
 			try Task.checkCancellation()
-			let updatedPerson = try await coreDataGateway.edit(person: person, with: parameters)
-			await deleteBestEffort(outdatedImages(for: person, parameters: parameters))
+			let previous = try await storedState(of: person)
+			let savedImages = try await saveNewImages(of: parameters, over: previous.photos)
+			let updatedPerson: Person
+			do {
+				try Task.checkCancellation()
+				updatedPerson = try await coreDataGateway.edit(person: person, with: parameters)
+			} catch {
+				await deleteBestEffort(savedImages)
+				throw error
+			}
+			await deleteUnreferenced(storedImages(for: previous))
 			return updatedPerson
-		} catch {
-			await deleteBestEffort(savedImages)
-			throw error
 		}
 	}
 
@@ -57,12 +70,20 @@ public final class CachePersonsGateway: PersonsGateway {
 	}
 
 	public func remove(person: Person) async throws {
-		try Task.checkCancellation()
-		try await coreDataGateway.remove(person: person)
-		await deleteBestEffort(storedImages(for: person))
+		try await mutations.run { [self] in
+			try Task.checkCancellation()
+			let previous = try await storedState(of: person)
+			try await coreDataGateway.remove(person: person)
+			await deleteUnreferenced(storedImages(for: previous))
+		}
 	}
 
 	// MARK: - Images
+
+	/// `person` as the library holds them now, which a change made meanwhile may have moved on from the caller's copy.
+	private func storedState(of person: Person) async throws -> Person {
+		try await coreDataGateway.fetchPersons().first { $0.id == person.id } ?? person
+	}
 
 	/// Everything stored for `person`, each file once, whichever roles and photos share it.
 	private func storedImages(for person: Person) -> [PersonImage] {
@@ -72,23 +93,30 @@ public final class CachePersonsGateway: PersonsGateway {
 		}
 	}
 
-	/// What `person` stored that `parameters` no longer refers to in any role or photo: a main picture that became the
-	/// original, one shared with the widget picture, or one of a photo the timeline keeps, stays.
-	private func outdatedImages(for person: Person, parameters: AddPersonParameters) -> [PersonImage] {
-		let kept = Set(referencedImages(of: parameters, over: person.photos).map(\.id))
-		return storedImages(for: person).filter { !kept.contains($0.id) }
+	/// Removes those of `candidates` that nobody in the library refers to any more, in any role or photo: a picture that
+	/// became an original, one another person shares, or one of a photo the timeline keeps, stays.
+	///
+	/// The change is already saved, so the library is read even when the caller was cancelled meanwhile; a library that
+	/// can't be read keeps every file, since a file left over costs only space and one removed too early loses a photo.
+	private func deleteUnreferenced(_ candidates: [PersonImage]) async {
+		let coreDataGateway = coreDataGateway
+		let library: [Person]
+		do {
+			library = try await Task { try await coreDataGateway.fetchPersons() }.value
+		} catch {
+			Logging.logError(CoreError(error: error))
+			return
+		}
+		let referenced = Set(library.flatMap { storedImages(for: $0).map(\.id) })
+		await deleteBestEffort(candidates.filter { !referenced.contains($0.id) })
 	}
 
-	/// Every picture and original `parameters` refer to, in any role or photo of the timeline they save over `current`.
-	private func referencedImages(of parameters: AddPersonParameters, over current: [PersonPhoto]) -> [PersonImage] {
-		let timeline = parameters.timelineDrafts(replacing: current).flatMap(\.images)
-		return [parameters.appImage, parameters.widgetImage, parameters.originalImage].compactMap { $0 } + timeline
-	}
-
-	/// Stores the pictures and originals of `parameters` that are new, held in memory rather than already stored, each
-	/// once: the pictures first, then the originals. A failure removes what it stored.
-	private func saveNewImages(of parameters: AddPersonParameters) async throws -> [PersonImage] {
-		let photos = parameters.photos ?? []
+	/// Stores the pictures and originals of the timeline `parameters` save over `current` that are new, held in memory or
+	/// staged rather than already stored, each once: the pictures first, then the originals. A timeline beyond
+	/// `Constants.photosPerPersonLimit` throws before anything is written, and a failure removes what this call stored,
+	/// never a file that was there before.
+	private func saveNewImages(of parameters: AddPersonParameters, over current: [PersonPhoto]) async throws -> [PersonImage] {
+		let photos = try parameters.savedTimeline(replacing: current)
 		let pictures = [parameters.appImage, parameters.widgetImage].compactMap { $0 } + photos.map(\.appImage)
 		let originals = ([parameters.originalImage] + photos.map(\.originalImage)).compactMap { $0 }
 		var savedImages = [PersonImage]()
@@ -96,11 +124,13 @@ public final class CachePersonsGateway: PersonsGateway {
 		do {
 			for picture in pictures where picture.uiImage != nil && seen.insert(picture.id).inserted {
 				try Task.checkCancellation()
+				guard await !imageStore.contains(picture) else { continue }
 				try await imageStore.save(picture)
 				savedImages.append(picture)
 			}
-			for original in originals where original.uiImage != nil && seen.insert(original.id).inserted {
+			for original in originals where original.isHeldOutsideStore && seen.insert(original.id).inserted {
 				try Task.checkCancellation()
+				guard await !imageStore.contains(original) else { continue }
 				try await imageStore.saveOriginal(original)
 				savedImages.append(original)
 			}

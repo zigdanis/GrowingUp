@@ -61,13 +61,15 @@ struct SceneConfigurator {
 		reorderUseCase = ReorderPersonsUseCaseImplementation(personsGateway: gateway)
 	}
 
+	/// An editing session for `person`, or a new person, dating photos in the reference clock's time zone.
 	func editor(
 		person: Person?, onMutation: @escaping (PersonMutation) -> Void
 	) -> PersonEditorPresenter {
 		PersonEditorPresenter(
 			person: person, addUseCase: addUseCase, editUseCase: editUseCase,
 			removeUseCase: removeUseCase, fetchUseCase: fetchUseCase,
-			now: now(), loadImage: loadImage, loadOriginal: loadOriginal, photoFixtures: photoFixtures, analytics: analytics,
+			now: now(), clock: now, loadImage: loadImage, loadOriginal: loadOriginal, photoFixtures: photoFixtures, analytics: analytics,
+			calendar: referenceClock.calendar,
 			onError: { [weak reviewPrompter, weak widgetHinter] in
 				reviewPrompter?.noteSetback()
 				widgetHinter?.noteSetback()

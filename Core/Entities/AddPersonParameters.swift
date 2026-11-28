@@ -91,6 +91,16 @@ public extension AddPersonParameters {
 		return others + [reframed]
 	}
 
+	/// The timeline these parameters save over `current` as the stores keep it: `timelineDrafts(replacing:now:calendar:)`
+	/// with each photo once, the first of an identity kept. Beyond `Constants.photosPerPersonLimit` photos it throws
+	/// `CoreError.photosLimitReached`, so nothing is written.
+	func savedTimeline(replacing current: [PersonPhoto], now: Date = Date(), calendar: Calendar = .current) throws -> [PersonPhotoDraft] {
+		var seen = Set<UUID>()
+		let timeline = timelineDrafts(replacing: current, now: now, calendar: calendar).filter { seen.insert($0.id).inserted }
+		guard timeline.count <= Constants.photosPerPersonLimit else { throw CoreError.photosLimitReached }
+		return timeline
+	}
+
 	/// Whether `appImage` and `originalImage` frame the same photo as `photo`: its picture as it was, or its original,
 	/// or the picture of a photo picked before originals were kept, which serves as its original.
 	private func frames(_ photo: PersonPhoto) -> Bool {

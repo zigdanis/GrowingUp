@@ -39,8 +39,8 @@ final class CameraSourceTests: XCTestCase {
 		let picked = UIImage()
 		let croppedImage = UIImage()
 		coordinator.choseAllPhotos()
-		let takenDate = Date(timeIntervalSince1970: 1_700_000_000)
-		coordinator.pickerFinished(with: PickedPhoto(image: picked, takenDate: takenDate))
+		let takenDay = CalendarDay(year: 2023, month: 11, day: 14)
+		coordinator.pickerFinished(with: PickedPhoto(image: picked, takenDay: takenDay, dateSource: .exif))
 		coordinator.pickerDismissed()
 		coordinator.completedCrop(with: FramedPhoto(source: picked, crop: .whole, picture: croppedImage))
 		XCTAssertNil(coordinator.imageToCrop)
@@ -50,7 +50,8 @@ final class CameraSourceTests: XCTestCase {
 		let handedOff = coordinator.cropDismissed()
 		XCTAssertTrue(handedOff?.picture === croppedImage)
 		XCTAssertTrue(handedOff?.source === picked, "The picked photo comes along whole")
-		XCTAssertEqual(handedOff?.takenDate, takenDate, "When the photo was taken comes along too")
+		XCTAssertEqual(handedOff?.takenDay, takenDay, "When the photo was taken comes along too")
+		XCTAssertEqual(handedOff?.dateSource, .exif)
 		XCTAssertNil(coordinator.cropDismissed())
 	}
 

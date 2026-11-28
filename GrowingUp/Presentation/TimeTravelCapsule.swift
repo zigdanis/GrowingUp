@@ -5,7 +5,8 @@ import SwiftUI
 /// beside it that returns to the present. Amber means "not today" and nothing else, so the shifted day can never hide.
 ///
 /// After a launch on another day, the capsule pulses once and a pill above it says whether the day is past or future,
-/// for a few seconds; VoiceOver announces it instead of showing it.
+/// for a few seconds; VoiceOver announces it instead of showing it. The reminder is spent the moment it starts, so no
+/// other capsule repeats it, and it stops wherever it is when the capsule goes away.
 struct TimeTravelCapsule: View {
 	let day: CalendarDay
 	let today: CalendarDay
@@ -16,6 +17,8 @@ struct TimeTravelCapsule: View {
 	let onAcknowledgeRelaunch: () -> Void
 	@State private var isPulsing = false
 	@State private var showsReminder = false
+	/// The reminder under way, which outlives the acknowledgement that clears `showsRelaunchReminder`.
+	@State private var reminder: UUID?
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.locale)
@@ -74,26 +77,36 @@ struct TimeTravelCapsule: View {
 					.accessibilityHidden(true)
 			}
 		}
-		.task(id: showsRelaunchReminder) { await remind() }
+		.onChange(of: showsRelaunchReminder, initial: true) { _, shows in
+			guard shows else { return }
+			// Spent at once: whatever happens to this capsule, the reminder never plays twice.
+			onAcknowledgeRelaunch()
+			reminder = UUID()
+		}
+		.task(id: reminder) { await remind() }
 	}
 
-	/// Points out the day the app launched on, once: a pulse and the pill, then the reminder is spent.
+	/// Points out the day the app launched on, once: a pulse and the pill, which a cancellation takes away at once.
 	private func remind() async {
-		guard showsRelaunchReminder else { return }
-		defer { onAcknowledgeRelaunch() }
+		guard reminder != nil else { return }
 		let date = TimeTravelFormat.longDate(day, locale: locale, calendar: calendar)
 		AccessibilityNotification.Announcement(String(localized: "Showing ages on \(date). Today returns to the present.", locale: locale))
 			.post()
 		withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { showsReminder = true }
-		if !reduceMotion {
-			for _ in 0..<2 {
-				withAnimation(.easeInOut(duration: 0.35)) { isPulsing = true }
-				try? await Task.sleep(for: .seconds(0.35))
-				withAnimation(.easeInOut(duration: 0.35)) { isPulsing = false }
-				try? await Task.sleep(for: .seconds(0.35))
+		do {
+			if !reduceMotion {
+				for _ in 0..<2 {
+					withAnimation(.easeInOut(duration: 0.35)) { isPulsing = true }
+					try await Task.sleep(for: .seconds(0.35))
+					withAnimation(.easeInOut(duration: 0.35)) { isPulsing = false }
+					try await Task.sleep(for: .seconds(0.35))
+				}
 			}
+			try await Task.sleep(for: .seconds(reduceMotion ? 5 : 3.6))
+			withAnimation(reduceMotion ? nil : .easeIn(duration: 0.3)) { showsReminder = false }
+		} catch {
+			isPulsing = false
+			showsReminder = false
 		}
-		try? await Task.sleep(for: .seconds(reduceMotion ? 5 : 3.6))
-		withAnimation(reduceMotion ? nil : .easeIn(duration: 0.3)) { showsReminder = false }
 	}
 }

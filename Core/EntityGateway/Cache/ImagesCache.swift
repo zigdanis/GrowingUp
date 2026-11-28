@@ -69,6 +69,7 @@ public enum ImagesCache {
 	/// needed while a picture is framed. A picture saved before originals were kept loads as its own original.
 	public static func loadOriginal(image: PersonImage) async throws -> UIImage {
 		try Task.checkCancellation()
+		if let staged = image.stagedOriginalURL { return try await loadFullSize(at: staged) }
 		let directory = Disk.Directory.sharedContainer(appGroupName: Constants.appGroupId)
 		guard let name = OriginalPhotoFile.names(for: image).first(where: { Disk.exists($0, in: directory) }) else {
 			throw CoreError.missingValue

@@ -48,9 +48,13 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 			}
 		}
 		// A picture whose file is gone already shows nothing here; the backup says so instead of naming a missing photo.
+		// The day of the backup, not the moment it is read, decides which photo takes a missing primary photo's place.
+		let kept = people.map { $0.keepingPictures(stored, today: CalendarDay(date: createdAt)) }
+		let referenced = Set(kept.flatMap(\.pictureIds))
+		photos.removeAll { PhotoFileName.id(of: $0.name).map { !referenced.contains($0) } ?? true }
+		sources = sources.filter { file, _ in photos.contains { $0.file == file } }
 		let document = BackupDocument(
-			createdAt: createdAt, appVersion: appVersion, deviceModel: deviceModel,
-			people: people.map { $0.keepingPictures(stored) }, photos: photos)
+			createdAt: createdAt, appVersion: appVersion, deviceModel: deviceModel, people: kept, photos: photos)
 		return LibrarySnapshot(document: document, photoSources: sources)
 	}
 
@@ -85,7 +89,10 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 		var summary = RestoreSummary(peopleAdded: 0, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: stored.isEmpty)
 		let photosByPicture = Dictionary(grouping: backup.document.photos) { PhotoFileName.id(of: $0.name) }
 		let people = backup.document.people.sorted { ($0.displayOrder, $0.createdDate) < ($1.displayOrder, $1.createdDate) }
-		for person in people {
+		let today = CalendarDay.today()
+		for backupPerson in people {
+			// Checked before anything is written: a backup that did not come through `BackupCodec` is not trusted either.
+			let person = try backupPerson.restorable(today: today)
 			let key = Self.matchKey(name: person.name, birthday: person.birthday)
 			guard !ids.contains(person.id), !keys.contains(key) else {
 				summary.peopleAlreadyPresent += 1

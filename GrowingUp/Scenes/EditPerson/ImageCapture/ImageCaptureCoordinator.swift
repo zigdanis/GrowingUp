@@ -48,7 +48,7 @@ final class ImageCaptureCoordinator {
 	func selectedPhoto(_ photo: PickedPhoto, from origin: ImageCaptureSelectionOrigin) {
 		selectionOrigin = origin
 		stage = origin == .camera ? .camera : .photoPreview
-		cropImage = IdentifiableImage(image: photo.image, takenDate: photo.takenDate)
+		cropImage = IdentifiableImage(image: photo.image, takenDay: photo.takenDay, dateSource: photo.dateSource)
 	}
 
 	func cancelledCrop() {
@@ -61,7 +61,7 @@ final class ImageCaptureCoordinator {
 	/// Keeps the framed photo, with when the photo being framed was taken, for `cropDismissed()`.
 	func completedCrop(with framed: FramedPhoto) {
 		guard let picked = cropImage else { return }
-		pendingFramedPhoto = framed.taken(at: picked.takenDate)
+		pendingFramedPhoto = framed.taken(on: picked.takenDay, source: picked.dateSource)
 		cropImage = nil
 		selectionOrigin = nil
 	}

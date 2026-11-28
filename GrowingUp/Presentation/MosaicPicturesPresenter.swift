@@ -21,7 +21,7 @@ final class MosaicPicturesPresenter {
 	/// The people of the latest load, whose failed pictures a retry loads again.
 	@ObservationIgnored private var listed: [Person] = []
 	/// The day of the latest load, nil for today, and the today it was loaded on.
-	@ObservationIgnored private var listedDay: (referenceDay: CalendarDay?, today: CalendarDay) = (nil, .today())
+	@ObservationIgnored private var listedDay: (referenceDay: CalendarDay?, today: CalendarDay)
 	/// Counts the loads, so one that a newer load superseded never publishes over the newer pictures.
 	@ObservationIgnored private var generation = 0
 	/// How the first load of the launch goes, reported once it completes.
@@ -31,6 +31,8 @@ final class MosaicPicturesPresenter {
 	private let maxAttempts: Int
 	private let analytics: AnalyticsGateway
 	private let uptime: () -> TimeInterval
+	/// The time zone days fall in, the reference clock's, so tiles and pages pick the same photo of a day.
+	private let calendar: Calendar
 
 	/// - Parameters:
 	///   - loadThumbnail: a stored picture's thumbnail whose longer side is at most the given pixels, without keeping the
@@ -39,15 +41,19 @@ final class MosaicPicturesPresenter {
 	///   - maxAttempts: how many times a picture that keeps failing is asked for before its tile keeps the fallback.
 	///   - analytics: receives how the launch's first load went.
 	///   - uptime: a monotonic clock in seconds, which times that load.
+	///   - calendar: the reference clock's calendar, whose time zone decides the day of a birth or a photo.
 	init(
 		loadThumbnail: @escaping (PersonImage, Int) async throws -> TileThumbnail, maxPixelSize: Int = 960, maxAttempts: Int = 3,
-		analytics: AnalyticsGateway = NoopAnalyticsGateway(), uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+		analytics: AnalyticsGateway = NoopAnalyticsGateway(), uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+		calendar: Calendar = .autoupdatingCurrent
 	) {
 		self.loadThumbnail = loadThumbnail
 		self.maxPixelSize = maxPixelSize
 		self.maxAttempts = maxAttempts
 		self.analytics = analytics
 		self.uptime = uptime
+		self.calendar = calendar
+		listedDay = (nil, .today(calendar: calendar))
 	}
 
 	/// The tile picture of `person`; nil while it loads.
@@ -64,7 +70,8 @@ final class MosaicPicturesPresenter {
 	///
 	/// A newer load supersedes this one: from then on this one publishes nothing, so an older photo, monogram or removed
 	/// person never comes back over the newer ones, however fast the time ruler moves.
-	func load(_ persons: [Person], referenceDay: CalendarDay? = nil, today: CalendarDay = .today()) async {
+	func load(_ persons: [Person], referenceDay: CalendarDay? = nil, today: CalendarDay? = nil) async {
+		let today = today ?? .today(calendar: calendar)
 		report.begin(persons, at: uptime())
 		generation += 1
 		let generation = generation
@@ -74,7 +81,7 @@ final class MosaicPicturesPresenter {
 		pictures = pictures.filter { listed.contains($0.key) }
 		for person in persons {
 			// A cached fallback must not hide a new preferred picture, and a renamed person needs a new monogram.
-			let candidates = PersonPictureCandidates.ids(of: person, on: referenceDay, today: today).filter { !failedPictures.contains($0) }
+			let candidates = PersonPictureCandidates.ids(of: person, on: referenceDay, today: today, calendar: calendar).filter { !failedPictures.contains($0) }
 			if let current = pictures[person.id], current.pictureID == candidates.first, current.pictureID != nil || current.name == person.name {
 				continue
 			}

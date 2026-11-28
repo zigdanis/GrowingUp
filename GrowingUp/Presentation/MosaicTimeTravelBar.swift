@@ -5,7 +5,14 @@ import SwiftUI
 /// trailing edge, once there is anyone to look back at; on another day, the amber capsule with a round "Add" beside it, so
 /// people can still be added; and the open dock in place of both. "Add" stays the source of the zoom a new person grows
 /// out of.
+///
+/// "Add person" stays centred while the clock button fits beside it with room to spare; in a narrow window or at large
+/// text sizes the two sit side by side instead, and never overlap.
 struct MosaicTimeTravelBar: View {
+	/// How far the clock button reaches in from the trailing edge, which a centred "Add person" keeps clear of on both
+	/// sides.
+	private static let clockClearance = TimeTravelClockButton.diameter + 16
+
 	let presenter: PeoplePresenter
 	let zoom: Namespace.ID
 	let onAdd: () -> Void
@@ -20,16 +27,8 @@ struct MosaicTimeTravelBar: View {
 		Group {
 			switch presenter.timeTravelDock {
 			case .closed:
-				ZStack {
-					if presenter.canAdd { addCapsule }
-				}
-				.frame(maxWidth: .infinity, minHeight: TimeTravelClockButton.diameter)
-				.overlay(alignment: .trailing) {
-					if !presenter.persons.isEmpty {
-						TimeTravelClockButton(action: open)
-							.padding(.trailing, 16)
-					}
-				}
+				closedControls
+					.frame(maxWidth: .infinity, minHeight: TimeTravelClockButton.diameter)
 			case .compact:
 				if let day = clock.day {
 					HStack(spacing: 10) {
@@ -38,6 +37,9 @@ struct MosaicTimeTravelBar: View {
 							onAcknowledgeRelaunch: clock.acknowledgeRelaunch)
 						if presenter.canAdd { roundAddButton }
 					}
+					// Long Russian dates beside "Today" and "+" shrink a little rather than truncate.
+					.minimumScaleFactor(0.75)
+					.padding(.horizontal, 16)
 					.frame(maxWidth: .infinity)
 				}
 			case .open:
@@ -45,9 +47,9 @@ struct MosaicTimeTravelBar: View {
 					let scale = TimeRulerScale(range: range)
 					TimeTravelDock(
 						scale: scale, currentDay: clock.currentDay, today: clock.today, birthDay: nil,
-						marks: TimeRulerMark.marks(for: presenter.persons, in: range, today: clock.today, calendar: clock.calendar),
-						isShifted: clock.isShifted, onSelect: { presenter.setReferenceDay($0) }, onToday: returnToToday, onPickDate: onPickDate,
-						onCollapse: collapse
+						marks: TimeRulerMark.marks(for: storedPersons, in: range, today: clock.today, calendar: clock.calendar),
+						isShifted: clock.isShifted, onSelect: { presenter.setReferenceDay($0, persist: $1) },
+						onSettle: presenter.settleReferenceDay, onToday: returnToToday, onPickDate: onPickDate, onCollapse: collapse
 					)
 					.padding(.horizontal, 12)
 					.frame(maxWidth: .infinity)
@@ -56,6 +58,45 @@ struct MosaicTimeTravelBar: View {
 			}
 		}
 		.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravelDock)
+	}
+
+	/// The people the store holds: a removed person whose tile is still leaving has no marks on the ruler.
+	private var storedPersons: [Person] {
+		presenter.persons.filter { $0.id != presenter.leavingID }
+	}
+
+	/// Whether there is anyone to look back at, which the clock button needs.
+	private var showsClock: Bool { presenter.referenceRange != nil }
+
+	/// "Add person" centred with the clock button at the trailing edge, or both side by side where that does not fit.
+	@ViewBuilder private var closedControls: some View {
+		switch (presenter.canAdd, showsClock) {
+		case (true, true):
+			ViewThatFits(in: .horizontal) {
+				addCapsule
+					.fixedSize()
+					.padding(.horizontal, Self.clockClearance)
+					.frame(maxWidth: .infinity)
+					.overlay(alignment: .trailing) {
+						TimeTravelClockButton(action: open)
+							.padding(.trailing, 16)
+					}
+				HStack(spacing: 10) {
+					addCapsule
+						.minimumScaleFactor(0.8)
+					TimeTravelClockButton(action: open)
+				}
+				.padding(.horizontal, 16)
+			}
+		case (true, false):
+			addCapsule
+		case (false, true):
+			TimeTravelClockButton(action: open)
+				.padding(.trailing, 16)
+				.frame(maxWidth: .infinity, alignment: .trailing)
+		case (false, false):
+			EmptyView()
+		}
 	}
 
 	private var addCapsule: some View {

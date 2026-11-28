@@ -238,4 +238,109 @@ extension CoreDataPeopleBackupGatewayTests {
 			[PersonPhoto.legacy(appPicId: newPicture, originalPicId: nil, appPicCrop: nil, addedAt: restored.createdDate)])
 		XCTAssertEqual(try target.contents(of: "\(newPicture.uuidString).png"), "picture")
 	}
+
+	func testAPrimaryPhotoWhoseFileIsGoneGivesWayToTheNextInTheAppAndTheWidget() async throws {
+		let latest = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .day, takenDay: CalendarDay(year: 2024, month: 6, day: 1), source: .manual,
+			addedAt: Date(timeIntervalSince1970: 1_650_000_000))
+		let earlier = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .day, takenDay: CalendarDay(year: 2022, month: 6, day: 1), source: .manual,
+			addedAt: Date(timeIntervalSince1970: 1_660_000_000))
+		let widget = UUID()
+		let mia = try source.addPerson(
+			name: "Mia", appPic: latest.appPicId, widgetPic: widget,
+			files: ["\(earlier.appPicId.uuidString).png": "earlier", "\(widget.uuidString).png": "circle of the latest"])
+		try source.addPhotos([latest, earlier], toPerson: mia)
+
+		let snapshot = try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone")
+
+		let backedUp = try XCTUnwrap(snapshot.document.people.first)
+		XCTAssertEqual(backedUp.photos?.map(\.id), [earlier.id])
+		XCTAssertEqual(backedUp.appPicId, earlier.appPicId)
+		XCTAssertEqual(backedUp.widgetPicId, earlier.appPicId, "The widget never shows the circle of a photo that is gone")
+		XCTAssertEqual(snapshot.document.photos.map(\.name), ["\(earlier.appPicId.uuidString).png"], "Nobody refers to the old circle")
+
+		_ = try await target.gateway.restore(try source.roundTrip(snapshot))
+
+		let restored = try XCTUnwrap(try target.storedPeople().first)
+		let primary = try XCTUnwrap(restored.primaryPhoto(today: .today()))
+		XCTAssertEqual(primary.id, earlier.id)
+		XCTAssertEqual(restored.appPicId, primary.appPicId)
+		XCTAssertEqual(restored.widgetPicId, primary.appPicId)
+		XCTAssertNil(restored.widgetPicCrop)
+		XCTAssertEqual(try target.contents(of: "\(primary.appPicId.uuidString).png"), "earlier")
+		XCTAssertEqual(try target.photoFiles().count, 1)
+	}
+
+	func testARestoredMainPictureOutsideTheTimelineGivesWayToItsPrimaryPhoto() async throws {
+		let kept = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .year, takenDay: CalendarDay(year: 2022, month: 1, day: 1), source: .manual,
+			addedAt: Date(timeIntervalSince1970: 1_650_000_000))
+		let stray = UUID()
+		let mia = try source.addPerson(
+			name: "Mia", appPic: stray, files: ["\(kept.appPicId.uuidString).png": "kept", "\(stray.uuidString).png": "stray"])
+		try source.addPhotos([kept], toPerson: mia)
+		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone"))
+		// As a hand-edited backup could say: a main picture that is no photo of the timeline.
+		var document = backup.document
+		document.people[0].appPicId = stray
+		document.people[0].widgetPicId = stray
+
+		_ = try await target.gateway.restore(LoadedBackup(document: document, photoFiles: backup.photoFiles))
+
+		let restored = try XCTUnwrap(try target.storedPeople().first)
+		XCTAssertEqual(restored.photos.map(\.id), [kept.id])
+		XCTAssertEqual(restored.appPicId, restored.photos.first?.appPicId)
+		XCTAssertEqual(restored.widgetPicId, restored.appPicId)
+		XCTAssertEqual(try target.photoFiles().count, 1, "The stray picture is not written")
+	}
+
+	func testARestoreOfAnImpossibleTimelineLeavesTheLibraryUntouched() async throws {
+		let existing = UUID()
+		try target.addPerson(name: "Ava", appPic: existing, files: ["\(existing.uuidString).png": "kept"])
+		let picture = UUID()
+		let mia = try source.addPerson(name: "Mia", appPic: picture, files: ["\(picture.uuidString).png": "picture"])
+		try source.addPhotos(
+			[PersonPhoto(id: UUID(), appPicId: picture, precision: .age, ageYears: 3, source: .manual, addedAt: Date())], toPerson: mia)
+		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone"))
+		let photo = try XCTUnwrap(backup.document.people.first?.photos?.first)
+		var tooMany = backup.document.people[0]
+		tooMany.photos = (0...Constants.photosPerPersonLimit).map { _ in
+			var copy = photo
+			copy.id = UUID()
+			return copy
+		}
+		for age in [Int.max, PersonPhoto.maximumAgeYears + 1, -1] {
+			var ancient = backup.document.people[0]
+			ancient.photos?[0].ageYears = age
+			for person in [ancient, tooMany] {
+				var document = backup.document
+				document.people = [person]
+				do {
+					// Straight to the gateway, as a backup that never went through `BackupCodec` would come.
+					_ = try await target.gateway.restore(LoadedBackup(document: document, photoFiles: backup.photoFiles))
+					XCTFail("Age \(age), \(person.photos?.count ?? 0) photos")
+				} catch {
+					XCTAssertEqual(error as? BackupError, .notABackup)
+				}
+				XCTAssertEqual(try target.storedPeople().map(\.name), ["Ava"])
+				XCTAssertEqual(try target.photoFiles(), ["\(existing.uuidString).png"])
+			}
+		}
+	}
+
+	func testARestoreKeepsEachPhotoOnce() async throws {
+		let picture = UUID()
+		let mia = try source.addPerson(name: "Mia", appPic: picture, files: ["\(picture.uuidString).png": "picture"])
+		try source.addPhotos([PersonPhoto(id: UUID(), appPicId: picture, addedAt: Date())], toPerson: mia)
+		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone"))
+		let photo = try XCTUnwrap(backup.document.people.first?.photos?.first)
+		var document = backup.document
+		document.people[0].photos = [photo, photo]
+
+		_ = try await target.gateway.restore(LoadedBackup(document: document, photoFiles: backup.photoFiles))
+
+		XCTAssertEqual(try target.storedPeople().first?.photos.map(\.id), [photo.id])
+		XCTAssertEqual(try target.photoFiles().count, 1)
+	}
 }

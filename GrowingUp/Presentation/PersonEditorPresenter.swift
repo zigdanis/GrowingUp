@@ -6,12 +6,20 @@ import UIKit
 @Observable
 final class PersonEditorPresenter {
 	let person: Person?
+	/// When the session started: the birthday can be no later.
 	let maximumBirthday: Date
+	/// The time now, which moves on while the session stays open.
+	let clock: () -> Date
 	let loadImage: (PersonImage) async throws -> UIImage
 	/// Decodes a stored original at its full size; see `ImagesCache.loadOriginal(image:)`.
 	let loadOriginal: (PersonImage) async throws -> UIImage
 	let photoFixtures: [UIImage]?
 	let analytics: AnalyticsGateway
+	/// The calendar whose time zone decides which day a photo is dated on and which day today is; see `ReferenceClock`.
+	let calendar: Calendar
+	/// Where newly picked originals wait on disk until the draft is saved or dropped, so a timeline of many new photos
+	/// does not hold every one of them in memory; see `StagedOriginalStore`.
+	@ObservationIgnored let stagedOriginals = StagedOriginalStore()
 	var name: String
 	private(set) var birthday: Date
 	var isOnWidget: Bool
@@ -55,22 +63,24 @@ final class PersonEditorPresenter {
 	init(
 		person: Person?, addUseCase: AddPersonUseCase, editUseCase: EditPersonUseCase,
 		removeUseCase: RemovePersonUseCase, fetchUseCase: FetchPersonsUseCase,
-		now: Date = Date(), loadImage: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadImageFromDiskOrMemory,
+		now: Date = Date(), clock: @escaping () -> Date = Date.init,
+		loadImage: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadImageFromDiskOrMemory,
 		loadOriginal: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadOriginal,
-		photoFixtures: [UIImage]? = nil, analytics: AnalyticsGateway = NoopAnalyticsGateway(),
+		photoFixtures: [UIImage]? = nil, analytics: AnalyticsGateway = NoopAnalyticsGateway(), calendar: Calendar = .autoupdatingCurrent,
 		onError: @escaping () -> Void = {}, onMutation: @escaping (PersonMutation) -> Void
 	) {
-		let calendar = Calendar.current
-		let birthday = person?.birthday ?? calendar.startOfDay(for: now)
+		self.calendar = calendar
+		let birthday = person?.birthday ?? Calendar.current.startOfDay(for: now)
 		self.person = person
 		maximumBirthday = now
+		self.clock = clock
 		self.loadImage = loadImage
 		self.loadOriginal = loadOriginal
 		self.photoFixtures = photoFixtures
 		self.analytics = analytics
 		name = person?.name ?? ""
 		self.birthday = birthday
-		birthTimeIsKnown = birthday != calendar.startOfDay(for: birthday)
+		birthTimeIsKnown = birthday != Calendar.current.startOfDay(for: birthday)
 		isOnWidget = person?.isOnWidget ?? false
 		celebratesBirthdays = person?.celebratesBirthdays ?? true
 		timeline = PhotoTimelineDraft(person: person, now: now, calendar: calendar)
@@ -198,9 +208,9 @@ final class PersonEditorPresenter {
 		} catch is CancellationError {
 		} catch {
 			self.error = SceneError(error)
-			// A seventh pinned person, or a 21st person after a restore filled the last place, is a rule the alert
-			// explains, not a failure.
-			if ![CoreError.widgetPeopleLimitReached, .peopleLimitReached].contains(where: { $0 == error as? CoreError }) {
+			// A seventh pinned person, a 21st person after a restore filled the last place, or a 25th photo, is a rule the
+			// alert explains, not a failure.
+			if ![CoreError.widgetPeopleLimitReached, .peopleLimitReached, .photosLimitReached].contains(where: { $0 == error as? CoreError }) {
 				analytics.report(AnalyticsFailure(operation: "save_person", error: error))
 			}
 		}

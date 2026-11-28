@@ -33,12 +33,18 @@ final class PersonEditModePresenter {
 	private(set) var isFraming = false
 	/// Whether Done is rendering the framing and saving.
 	private(set) var isFinishing = false
+	/// Whether the framing of one photo is being rendered before another is framed, added or saved; thumbnails, the
+	/// circle and Done wait for it, so no two of them interleave.
+	private(set) var isTransitioningPhoto = false
 	/// Where the photo rests between gestures; a gesture moves it from here.
 	private var restingFraming = PhotoFraming.identity
 	/// Where the photo shows what the saved main picture shows, as the viewer did: Done saves nothing new from here.
 	private(set) var savedFraming = PhotoFraming.identity
-	/// Whether Done applied a new framing that no save has stored yet; it counts once one lands, a retry's included.
-	private var hasUnsavedReframe = false
+	/// The photos given a new framing that no save has stored yet, whichever photo is framed now; a framing counts once
+	/// a save lands with its photo still on the timeline, a retry's included.
+	private var unsavedReframes: Set<UUID> = []
+	/// The framing being rendered into its photo's picture, which another commit waits for rather than rendering twice.
+	private var reframeCommit: Task<Void, Never>?
 	/// The identity of the photo `framing` belongs to; a reload of the same photo keeps it.
 	private var framedPhotoID: UUID?
 	/// The whole window, safe areas included: the canvas the photo fills, as on the viewer's page.
@@ -108,7 +114,7 @@ final class PersonEditModePresenter {
 
 	/// Done saves a changed draft with a name, a new framing counting as a change.
 	var canSave: Bool {
-		!isFinishing && (editor.canSave || (hasReframed && editor.isReadyToSave))
+		!isFinishing && !isTransitioningPhoto && (editor.canSave || (hasReframed && editor.isReadyToSave))
 	}
 
 	/// Cancel waits while a save is in flight.
@@ -142,20 +148,11 @@ final class PersonEditModePresenter {
 		guard canSave else { return false }
 		isFinishing = true
 		defer { isFinishing = false }
-		if hasReframed, let photo, let geometry = geometry(of: photo) {
-			let framed = await geometry.output(of: photo, scale: framing.scale, offset: framing.offset)
-			editor.reframeMainPhoto(framed)
-			hasUnsavedReframe = true
-			// The main picture now shows this framing.
-			savedFraming = framing
-			restingFraming = framing
-			framedPhotoID = editor.framingSource?.id
-		}
+		await commitPendingReframe()
 		guard await editor.save() else { return false }
-		if hasUnsavedReframe {
-			hasUnsavedReframe = false
-			editor.analytics.track(.photoReframed)
-		}
+		let stored = Set(editor.photos.map(\.id))
+		if !unsavedReframes.isDisjoint(with: stored) { editor.analytics.track(.photoReframed) }
+		unsavedReframes = []
 		return true
 	}
 
@@ -166,15 +163,23 @@ final class PersonEditModePresenter {
 		return await editor.remove()
 	}
 
+	/// Keeps the framing of the photo shown now before the photo flow opens to add another.
+	func prepareToAddPhoto() async {
+		await transition {}
+	}
+
 	/// Adds a newly picked photo from `source`, framed in the photo flow, to the timeline, and notes the capture date it
-	/// brought, or that it brought none.
-	func placePhoto(_ framed: FramedPhoto, from source: ImageCaptureSource) {
-		guard editor.canAddPhoto else { return }
-		editor.addPhoto(framed, from: source)
-		if let taken = editor.selectedPhoto?.exifDay {
-			statusMessage = String(localized: "Date from photo: \(TimeTravelFormat.date(taken, locale: locale, calendar: calendar))", locale: locale)
-		} else {
-			statusMessage = String(localized: "No capture date — tap to set", locale: locale)
+	/// brought, or that it brought none; a photo just taken with the camera is dated today and needs no note.
+	func placePhoto(_ framed: FramedPhoto, from source: ImageCaptureSource) async {
+		await transition { [self] in
+			guard editor.canAddPhoto else { return }
+			editor.addPhoto(framed, from: source)
+			guard let added = editor.selectedPhoto else { return }
+			if let taken = added.exifDay {
+				statusMessage = String(localized: "Date from photo: \(TimeTravelFormat.date(taken, locale: locale, calendar: calendar))", locale: locale)
+			} else {
+				statusMessage = added.isDated ? nil : String(localized: "No capture date — tap to set", locale: locale)
+			}
 		}
 	}
 
@@ -182,25 +187,66 @@ final class PersonEditModePresenter {
 	func clearStatusMessage() { statusMessage = nil }
 
 	/// Frames the photo with `id`, rendering a moved or zoomed photo into its picture first so its new framing is kept.
+	/// A tap while another photo is still being switched to is dropped.
 	func selectPhoto(_ id: UUID) async {
-		guard id != editor.selectedPhotoID else { return }
-		if hasReframed, let photo, let geometry = geometry(of: photo) {
-			let framed = await geometry.output(of: photo, scale: framing.scale, offset: framing.offset)
-			editor.reframeSelectedPhoto(framed)
-			hasUnsavedReframe = true
+		guard !isTransitioningPhoto, id != editor.selectedPhotoID else { return }
+		await transition { [self] in
+			editor.selectPhoto(id)
+			statusMessage = nil
 		}
-		editor.selectPhoto(id)
-		statusMessage = nil
 	}
 
-	/// The photo the widget's circle is framed from: always the primary photo, whichever one is selected.
+	/// Removes the photo being framed, from the photo menu, and the note about it.
+	func removeSelectedPhoto() {
+		clearStatusMessage()
+		editor.removeMainPhoto()
+	}
+
+	/// The photo the widget's circle is framed from: always the primary photo, whichever one is selected; nil while
+	/// another photo is being switched to.
 	func widgetFramingSource() async -> UIImage? {
+		guard !isTransitioningPhoto else { return nil }
+		await commitPendingReframe()
 		guard editor.selectedPhotoID != editor.primaryPhotoID else { return photo }
 		return await editor.loadPrimaryFramingSource()
 	}
 
-	/// Places a separately framed circle as the widget picture.
-	func placeWidgetPicture(_ framed: FramedPhoto) {
+	/// Runs `change` once the framing of the photo shown now is kept, with thumbnails, the circle and Done held meanwhile.
+	private func transition(_ change: () -> Void) async {
+		isTransitioningPhoto = true
+		defer { isTransitioningPhoto = false }
+		await commitPendingReframe()
+		change()
+	}
+
+	/// Renders a moved or zoomed photo into the picture of the photo it shows, which stays that photo's even when another
+	/// is selected or the photo removed meanwhile; a commit already rendering is waited for rather than repeated.
+	private func commitPendingReframe() async {
+		if let reframeCommit {
+			await reframeCommit.value
+			return
+		}
+		guard hasReframed, let photo, let geometry = geometry(of: photo), let targetID = editor.selectedPhotoID else { return }
+		let committed = framing
+		let task = Task { [self] in
+			let framed = await geometry.output(of: photo, scale: committed.scale, offset: committed.offset)
+			guard editor.reframePhoto(id: targetID, framed: framed) else { return }
+			unsavedReframes.insert(targetID)
+			guard editor.selectedPhotoID == targetID else { return }
+			// The main picture now shows this framing; a gesture since keeps moving from where it rests.
+			savedFraming = committed
+			if !isFraming, framing == committed { restingFraming = committed }
+			framedPhotoID = editor.framingSource?.id
+		}
+		reframeCommit = task
+		await task.value
+		reframeCommit = nil
+	}
+
+	/// Places a separately framed circle as the widget picture, framed from the primary photo with `primaryPhotoID`;
+	/// one framed from a photo that is no longer primary is dropped.
+	func placeWidgetPicture(_ framed: FramedPhoto, primaryPhotoID: UUID? = nil) {
+		if let primaryPhotoID, primaryPhotoID != editor.primaryPhotoID { return }
 		editor.setWidgetPhoto(framed)
 		editor.analytics.track(.widgetPictureFramed)
 	}
@@ -221,8 +267,6 @@ final class PersonEditModePresenter {
 		if photoID != framedPhotoID || loaded == nil {
 			savedFraming = loaded.flatMap(geometry(of:)).map(framingOfSavedPicture(in:)) ?? .identity
 			resetFraming()
-			// A new or removed photo leaves no framing of the old one to store.
-			hasUnsavedReframe = false
 		}
 		framedPhotoID = loaded == nil ? nil : photoID
 		guard loaded == nil else {

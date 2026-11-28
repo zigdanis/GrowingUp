@@ -58,8 +58,9 @@ struct PersonViewer: View {
 		.background(.black)
 		// Locks the zoom transition's swipe down while editing. Verified on iOS 18.6 and 27.0 with a drag-down UI test
 		// (NavigationTests): with this modifier the cover stays, without it the same drag closes the viewer; after Cancel or
-		// Done the swipe zooms back into the tile again. No UIKit hook into the presentation controller is needed.
-		.interactiveDismissDisabled(editMode != nil)
+		// Done the swipe zooms back into the tile again. No UIKit hook into the presentation controller is needed. The open
+		// dock and its calendar lock it too, so a drag down on the dock folds the dock instead of closing the viewer.
+		.interactiveDismissDisabled(editMode != nil || presenter.timeTravelDock == .open || isShowingTimeCalendar)
 	}
 
 	private func pager(
@@ -75,6 +76,7 @@ struct PersonViewer: View {
 							person: person, isSelected: presenter.selectedID == person.id, isEditing: isEditing, configurator: presenter.configurator,
 							safeAreaInsets: safeAreaInsets, layout: layout, pageSize: window, windowControlsWidth: windowControlsWidth,
 							referenceDay: presenter.referenceClock.day, today: presenter.referenceClock.today,
+							calendar: presenter.referenceClock.calendar,
 							isDockOpen: presenter.timeTravelDock == .open, isDockClosed: presenter.timeTravelDock == .closed,
 							onDismissDock: collapseTimeTravel,
 							onEdit: { presenter.edit(person) },
@@ -116,9 +118,10 @@ struct PersonViewer: View {
 					.frame(maxWidth: .infinity, alignment: .trailing)
 			case .compact:
 				if let day = clock.day {
+					// A launch always starts on the mosaic, whose capsule points the shifted day out; the viewer never repeats it.
 					TimeTravelCapsule(
-						day: day, today: clock.today, showsRelaunchReminder: clock.didLaunchShifted, onOpen: openTimeTravel,
-						onToday: returnToToday, onAcknowledgeRelaunch: clock.acknowledgeRelaunch
+						day: day, today: clock.today, showsRelaunchReminder: false, onOpen: openTimeTravel, onToday: returnToToday,
+						onAcknowledgeRelaunch: clock.acknowledgeRelaunch
 					)
 					.padding(.bottom, 8)
 					.frame(maxWidth: .infinity)
@@ -131,8 +134,9 @@ struct PersonViewer: View {
 						birthDay: person?.birthDay(in: clock.calendar),
 						marks: TimeRulerMark.marks(
 							for: person.map { [$0] } ?? [], in: range, today: clock.today, activePhotoID: active?.id, calendar: clock.calendar),
-						isShifted: clock.isShifted, onSelect: { presenter.setReferenceDay($0) }, onToday: returnToToday,
-						onPickDate: { isShowingTimeCalendar = true }, onCollapse: collapseTimeTravel
+						isShifted: clock.isShifted, onSelect: { presenter.setReferenceDay($0, persist: $1) },
+						onSettle: presenter.settleReferenceDay, onToday: returnToToday, onPickDate: { isShowingTimeCalendar = true },
+						onCollapse: collapseTimeTravel
 					)
 					.padding(.horizontal, 12)
 					.padding(.bottom, 8)

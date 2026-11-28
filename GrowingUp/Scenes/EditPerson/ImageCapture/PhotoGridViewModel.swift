@@ -7,6 +7,7 @@
 //  and live refresh on library changes (incl. full <-> limited transitions).
 //
 
+import Core
 import Photos
 import PhotosUI
 import SwiftUI
@@ -113,8 +114,8 @@ final class PhotoGridViewModel: NSObject {
 
 	// MARK: - Single selection -> working image
 
-	/// Prepares `asset`'s working image, with when it was taken: the date Photos keeps for it, which the person can
-	/// adjust there, or else the one its file records.
+	/// Prepares `asset`'s working image, with the day it was taken: the one its file records on the clock where it was
+	/// taken, or else the day of the date Photos keeps for it, in this device's time zone.
 	func select(_ asset: PhotoAsset, completion: @escaping (PickedPhoto) -> Void) {
 		guard !isPreparingSelection else { return }
 		if let previewImage = asset.previewImage {
@@ -129,10 +130,14 @@ final class PhotoGridViewModel: NSObject {
 			do {
 				let (data, orientation) = try await imageData(for: photoAsset)
 				let image = try await WorkingImage.decode(data, orientation: orientation)
-				let takenDate = photoAsset.creationDate ?? PhotoCaptureDate.extract(from: data)
+				let now = Date()
+				let today = CalendarDay.today(now: now)
+				let takenDay =
+					PhotoCaptureDate.extractDay(from: data, now: now)
+					?? photoAsset.creationDate.map { CalendarDay(date: $0) }.flatMap { $0 <= today ? $0 : nil }
 				try Task.checkCancellation()
 				resetSelection()
-				completion(PickedPhoto(image: image, takenDate: takenDate))
+				completion(PickedPhoto(image: image, takenDay: takenDay, dateSource: .exif))
 			} catch {
 				// A selection cancelled by the user was already reset by `cancelSelection`.
 				if !Task.isCancelled { failSelection() }

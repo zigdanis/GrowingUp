@@ -125,13 +125,18 @@ extension BackupCodecTests {
 		undatedDay.takenDay = nil
 		var negativeAge = timelinePhoto(.age, age: 1)
 		negativeAge.ageYears = -1
+		let overflowingAge = timelinePhoto(.age, age: Int.max)
+		let impossibleAge = timelinePhoto(.age, age: PersonPhoto.maximumAgeYears + 1)
+		let missingAge = timelinePhoto(.age)
 		var datedNone = timelinePhoto(.none)
 		datedNone.takenDay = CalendarDay(year: 2023, month: 1, day: 1)
 		var emptyCrop = dated
 		emptyCrop.id = UUID()
 		emptyCrop.appPicCrop = PhotoCrop(minX: 0, minY: 0, width: 0, height: 1)
 		let tooMany = (0...Constants.photosPerPersonLimit).map { _ in timelinePhoto(.none, original: false) }
-		for timeline in [[dated, dated], [undatedDay], [negativeAge], [datedNone], [emptyCrop], tooMany] {
+		XCTAssertNoThrow(try BackupCodec.decode(BackupCodec.encode(timelineDocument([timelinePhoto(.age, age: PersonPhoto.maximumAgeYears)]))))
+		let impossible = [[dated, dated], [undatedDay], [negativeAge], [overflowingAge], [impossibleAge], [missingAge], [datedNone], [emptyCrop], tooMany]
+		for timeline in impossible {
 			XCTAssertThrowsError(try BackupCodec.decode(BackupCodec.encode(timelineDocument(timeline)))) {
 				XCTAssertEqual($0 as? BackupError, .notABackup)
 			}

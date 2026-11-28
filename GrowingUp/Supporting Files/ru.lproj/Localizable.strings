@@ -185,7 +185,7 @@
 "Try Again" = "Повторить";
 
 /* Edit mode: the photo menu and the switches. */
-"Change photo" = "Изменить фото";
+"Add photo" = "Добавить фото";
 "Add a photo" = "Добавить фото";
 "On widget" = "В виджете";
 "Celebrate birthdays" = "Праздновать дни рождения";
@@ -504,20 +504,21 @@
 "Turns %@ 🎂" = "Исполнится %@ 🎂";
 
 /* The caption under a page on another day: when the photo was taken, or the day of birth. */
-"Photo · %@" = "Снимок · %@";
+"Photo · %@" = "Фото · %@";
 "Birthday · %@" = "День рождения · %@";
 
-/* A photo dated by age, such as "at 3 years", and a thumbnail's caption, such as "Age 3". */
+/* A photo dated by age, such as "at 3 years" or "as a newborn", and a thumbnail's caption for an age under a year. */
 "at %@" = "в %@";
-"Age %lld" = "Возраст %lld";
+"as a newborn" = "новорождённым";
+"Under 1" = "до года";
 
 /* Photo timeline in edit mode. */
-"Photo date" = "Дата снимка";
+"Photo date" = "Дата фото";
 "When was this taken?" = "Когда снято?";
 "Not dated" = "Без даты";
 "Latest" = "Самое новое";
 "Latest — Today & widget" = "Самое новое — на сегодня и в виджете";
-"Date from photo: %@" = "Дата из снимка: %@";
+"Date from photo: %@" = "Дата из фото: %@";
 "No capture date — tap to set" = "Нет даты съёмки — нажмите, чтобы указать";
 "Precision" = "Точность";
 "Day" = "День";
@@ -526,7 +527,8 @@
 "Age" = "Возраст";
 "Previous year" = "Предыдущий год";
 "Next year" = "Следующий год";
-"Use photo date" = "Взять дату из снимка";
-"Remove photo" = "Удалить снимок";
-"Remove this photo" = "Удалить этот снимок";
+"Use photo date" = "Взять дату из фото";
+"Clear date" = "Убрать дату";
+"Remove photo" = "Удалить фото";
+"Remove this photo" = "Удалить это фото";
 "Up to %lld photos per person" = "Не больше %lld фото на человека";

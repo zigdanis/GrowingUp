@@ -52,7 +52,8 @@ final class CachePersonsGatewayTests: XCTestCase {
 		let person = person(appPicID: oldAppID, widgetPicID: nil)
 		let newAppImage = PersonImage(uiImage: UIImage())
 		let parameters = parameters(appImage: newAppImage, widgetImage: nil)
-		coreDataGatewaySpy.editPersonResultToBeReturned = .success(person)
+		coreDataGatewaySpy.library = [person]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(edited(person, app: newAppImage.id))
 		var events = [String]()
 		imageStoreSpy.onSave = { events.append("save") }
 		coreDataGatewaySpy.onEdit = { events.append("database") }
@@ -117,6 +118,16 @@ final class CachePersonsGatewayTests: XCTestCase {
 			appImage: appImage, widgetImage: widgetImage, isOnWidget: false, originalImage: originalImage)
 	}
 
+	/// `person` as the store returns them once their main, widget and original pictures are these.
+	private func edited(_ person: Person, app: UUID?, widget: UUID?? = nil, original: UUID?? = nil) -> Person {
+		var edited = person
+		edited.appPicId = app
+		if let widget { edited.widgetPicId = widget }
+		if let original { edited.originalPicId = original }
+		edited.photos = []
+		return edited
+	}
+
 	private func person(appPicID: UUID?, widgetPicID: UUID?, originalPicID: UUID? = nil) -> Person {
 		Person(
 			id: UUID(), name: "John", birthday: Date(), appPicId: appPicID, widgetPicId: widgetPicID,
@@ -161,7 +172,8 @@ extension CachePersonsGatewayTests {
 		let widgetID = UUID()
 		let person = person(appPicID: legacyAppID, widgetPicID: widgetID)
 		let reframed = PersonImage(uiImage: UIImage(), crop: PhotoCrop(minX: 0.1, minY: 0.1, width: 0.5, height: 0.8))
-		coreDataGatewaySpy.editPersonResultToBeReturned = .success(person)
+		coreDataGatewaySpy.library = [person]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(edited(person, app: reframed.id, original: legacyAppID))
 
 		_ = try await sut.edit(
 			person: person,
@@ -176,8 +188,9 @@ extension CachePersonsGatewayTests {
 		let widgetID = UUID()
 		let originalID = UUID()
 		let person = person(appPicID: appID, widgetPicID: widgetID, originalPicID: originalID)
-		coreDataGatewaySpy.editPersonResultToBeReturned = .success(person)
+		coreDataGatewaySpy.library = [person]
 		let reframed = PersonImage(uiImage: UIImage(), crop: .whole)
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(edited(person, app: reframed.id))
 		_ = try await sut.edit(
 			person: person,
 			with: parameters(appImage: reframed, widgetImage: PersonImage(id: widgetID), originalImage: PersonImage(id: originalID)))
@@ -187,8 +200,11 @@ extension CachePersonsGatewayTests {
 		let replaced = parameters(
 			appImage: PersonImage(uiImage: UIImage()), widgetImage: PersonImage(uiImage: UIImage()),
 			originalImage: PersonImage(uiImage: UIImage()))
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(
+			edited(person, app: replaced.appImage?.id, widget: replaced.widgetImage?.id, original: replaced.originalImage?.id))
+		// The caller still holds the person as they were before the reframe; the stored person decides what goes.
 		_ = try await sut.edit(person: person, with: replaced)
-		XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [appID, widgetID, originalID], "A new photo replaces all three")
+		XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [reframed.id, widgetID, originalID], "A new photo replaces all three")
 	}
 
 	func testRemovalDeletesEveryStoredFileOnce() async throws {
@@ -260,7 +276,10 @@ extension CachePersonsGatewayTests {
 		let removed = photo(2)
 		let sharing = photo(3, original: shared)
 		let person = person(timeline: [kept, removed, sharing])
-		coreDataGatewaySpy.editPersonResultToBeReturned = .success(person)
+		coreDataGatewaySpy.library = [person]
+		var result = person
+		result.photos = [sharing]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(result)
 		var parameters = parameters(appImage: PersonImage(id: sharing.appPicId), widgetImage: PersonImage(id: person.widgetPicId))
 		parameters.photos = [PersonPhotoDraft(sharing)]
 
@@ -276,10 +295,17 @@ extension CachePersonsGatewayTests {
 		let older = photo(1)
 		let primary = photo(2)
 		let person = person(timeline: [older, primary])
-		coreDataGatewaySpy.editPersonResultToBeReturned = .success(person)
+		coreDataGatewaySpy.library = [person]
 		let replaced = parameters(
 			appImage: PersonImage(uiImage: UIImage()), widgetImage: PersonImage(id: person.widgetPicId),
 			originalImage: PersonImage(uiImage: UIImage()))
+		var newPrimary = primary
+		newPrimary.id = UUID()
+		newPrimary.appPicId = try XCTUnwrap(replaced.appImage?.id)
+		newPrimary.originalPicId = replaced.originalImage?.id
+		var result = edited(person, app: newPrimary.appPicId, original: newPrimary.originalPicId)
+		result.photos = [older, newPrimary]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(result)
 
 		_ = try await sut.edit(person: person, with: replaced)
 

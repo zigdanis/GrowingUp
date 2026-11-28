@@ -71,6 +71,33 @@ final class MosaicPicturesTimeTravelTests: XCTestCase {
 		XCTAssertEqual(requests, [earlier.appPicId, earlier.appPicId])
 	}
 
+	func testTheTilesCountDaysInTheReferenceClocksTimeZone() async throws {
+		// Born at 22:00 UTC on June 2, 2020, which is already June 3 in Moscow.
+		var person = Person.createPerson()
+		person.birthday = Date(timeIntervalSince1970: 1_591_135_200)
+		person.photos = []
+		func presenter(in timeZone: TimeZone) -> MosaicPicturesPresenter {
+			var calendar = Calendar(identifier: .gregorian)
+			calendar.timeZone = timeZone
+			return MosaicPicturesPresenter(
+				loadThumbnail: { _, _ in TileThumbnail(image: Self.picture(), isFromCache: false) }, calendar: calendar)
+		}
+		let day = CalendarDay(year: 2020, month: 6, day: 2)
+		let utc = presenter(in: TimeZone(secondsFromGMT: 0)!)
+		await utc.load([person], referenceDay: day, today: today)
+		XCTAssertNotNil(try XCTUnwrap(utc.picture(for: person)).pictureID, "In UTC the person was born that day")
+		let moscow = presenter(in: TimeZone(secondsFromGMT: 3 * 3600)!)
+		await moscow.load([person], referenceDay: day, today: today)
+		XCTAssertNil(try XCTUnwrap(moscow.picture(for: person)).pictureID, "In Moscow they were born the day after")
+	}
+
+	func testTheRequestChangesWhenMidnightMovesToday() {
+		let persons = [child]
+		let before = MosaicPicturesRequest(persons: persons, referenceDay: nil, today: today)
+		let after = MosaicPicturesRequest(persons: persons, referenceDay: nil, today: CalendarDay(year: 2026, month: 11, day: 29))
+		XCTAssertNotEqual(before, after, "A new today reloads the tiles, whose primary photo may change with it")
+	}
+
 	// MARK: - Helpers
 
 	private var child: Person {

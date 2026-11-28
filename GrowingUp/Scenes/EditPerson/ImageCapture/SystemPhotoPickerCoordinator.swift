@@ -1,3 +1,4 @@
+import Core
 import PhotosUI
 import UniformTypeIdentifiers
 
@@ -25,7 +26,7 @@ final class SystemPhotoPickerCoordinator: NSObject, PHPickerViewControllerDelega
 			Task { @MainActor in
 				var photo: PickedPhoto?
 				if let data, let image = try? await WorkingImage.decode(data) {
-					photo = PickedPhoto(image: image, takenDate: PhotoCaptureDate.extract(from: data))
+					photo = PickedPhoto(image: image, takenDay: PhotoCaptureDate.extractDay(from: data), dateSource: .exif)
 				}
 				self.finish(with: photo)
 			}

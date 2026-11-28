@@ -169,7 +169,7 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 			coreDataStack: CoreDataStackImplementation(makeContainer: { container }, loadStore: { _ in }))
 		let people = try await upgradedGateway.fetchPersons()
 		let person = try XCTUnwrap(people.first)
-		let legacy = PersonPhoto(id: picture, appPicId: picture, originalPicId: original, appPicCrop: crop, addedAt: createdDate)
+		let legacy = PersonPhoto.legacy(appPicId: picture, originalPicId: original, appPicCrop: crop, addedAt: createdDate)
 		XCTAssertEqual(person.photos, [legacy])
 		XCTAssertEqual(person.primaryPhoto(today: .today()), legacy)
 		XCTAssertEqual(try photoRecords(in: container), 0, "Nothing is written until a save")
@@ -188,5 +188,36 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 		XCTAssertNil(withoutPhoto.appPicId)
 		XCTAssertNil(withoutPhoto.originalPicId)
 		XCTAssertEqual(try photoRecords(in: container), 0)
+	}
+
+	func testATimelineBeyondTheLimitIsRefusedAndAPhotoListedTwiceIsKeptOnce() async throws {
+		let tooMany = (0...Constants.photosPerPersonLimit).map { draft(.none, added: TimeInterval($0)) }
+		do {
+			_ = try await gateway.add(parameters: parameters(photos: tooMany))
+			XCTFail("A 25th photo is refused")
+		} catch {
+			XCTAssertEqual(error as? CoreError, .photosLimitReached)
+		}
+		XCTAssertEqual(try photoRecords(), 0)
+		let nobody = try await gateway.fetchPersons()
+		XCTAssertTrue(nobody.isEmpty, "Nobody is added")
+
+		let first = draft(.day, on: CalendarDay(year: 2021, month: 1, day: 5), added: 1)
+		var twin = draft(.year, on: CalendarDay(year: 2022, month: 1, day: 1), added: 2)
+		twin.id = first.id
+		let full = [first, twin] + (1..<Constants.photosPerPersonLimit).map { draft(.none, added: TimeInterval(10 + $0)) }
+		let added = try await gateway.add(parameters: parameters(photos: full))
+		XCTAssertEqual(added.photos.count, Constants.photosPerPersonLimit, "Twenty-four photos, the twin not counted")
+		XCTAssertEqual(added.photos.first { $0.id == first.id }, first.photo, "The first photo of an identity is kept")
+		XCTAssertEqual(try photoRecords(), Constants.photosPerPersonLimit)
+
+		do {
+			_ = try await gateway.edit(person: added, with: parameters(photos: tooMany))
+			XCTFail("A 25th photo is refused")
+		} catch {
+			XCTAssertEqual(error as? CoreError, .photosLimitReached)
+		}
+		let unchanged = try await gateway.fetchPersons()
+		XCTAssertEqual(unchanged, [added], "The stored timeline stays as it was")
 	}
 }

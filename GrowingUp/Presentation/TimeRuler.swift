@@ -17,7 +17,10 @@ struct TimeRuler: View {
 	let birthDay: CalendarDay?
 	let marks: [TimeRulerMark]
 	let isShifted: Bool
-	let onSelect: (CalendarDay) -> Void
+	/// Moves to a day; `persist` is false while a scale is being dragged, whose day `onSettle` writes once it rests.
+	let onSelect: (_ day: CalendarDay, _ persist: Bool) -> Void
+	/// A drag along either scale has come to rest.
+	let onSettle: () -> Void
 	let onToday: () -> Void
 	let onPickDate: () -> Void
 	@State private var isMonthDriving = false
@@ -37,7 +40,8 @@ struct TimeRuler: View {
 
 	init(
 		scale: TimeRulerScale, currentDay: CalendarDay, today: CalendarDay, birthDay: CalendarDay?, marks: [TimeRulerMark],
-		isShifted: Bool, onSelect: @escaping (CalendarDay) -> Void, onToday: @escaping () -> Void, onPickDate: @escaping () -> Void
+		isShifted: Bool, onSelect: @escaping (_ day: CalendarDay, _ persist: Bool) -> Void, onSettle: @escaping () -> Void,
+		onToday: @escaping () -> Void, onPickDate: @escaping () -> Void
 	) {
 		self.scale = scale
 		self.currentDay = currentDay
@@ -46,6 +50,7 @@ struct TimeRuler: View {
 		self.marks = marks
 		self.isShifted = isShifted
 		self.onSelect = onSelect
+		self.onSettle = onSettle
 		self.onToday = onToday
 		self.onPickDate = onPickDate
 		_preservedDay = State(initialValue: currentDay.day)
@@ -57,11 +62,13 @@ struct TimeRuler: View {
 				VStack(spacing: 2) {
 					TimeRulerMonthTrack(
 						scale: scale, currentDay: currentDay, preservedDay: preservedDay, today: today, birthDay: birthDay, marks: marks,
-						followsInstantly: isDayDriving, isDriving: $isMonthDriving, onScrub: { select($0) }, onJump: { select($0) })
+						followsInstantly: isDayDriving, isDriving: $isMonthDriving, onScrub: { select($0, persist: false) },
+						onJump: { select($0) })
 					if !usesDayButtons {
 						TimeRulerDayTrack(
 							scale: scale, currentDay: currentDay, today: today, birthDay: birthDay, marks: marks, isShifted: isShifted,
-							followsInstantly: isMonthDriving, isDriving: $isDayDriving, onScrub: { select($0) }, onJump: { select($0) })
+							followsInstantly: isMonthDriving, isDriving: $isDayDriving, onScrub: { select($0, persist: false) },
+							onJump: { select($0) })
 					}
 				}
 				Capsule()
@@ -95,6 +102,10 @@ struct TimeRuler: View {
 			// A drag along the months keeps its day of the month; any other move starts from the day it lands on.
 			if !isMonthDriving { preservedDay = day.day }
 		}
+		// The day a drag moved through is written once, where it comes to rest.
+		.onChange(of: isMonthDriving || isDayDriving) { _, isDriving in
+			if !isDriving { onSettle() }
+		}
 	}
 
 	/// Whether the text is too large for the day scale's numbers, which give way to buttons.
@@ -120,17 +131,23 @@ struct TimeRuler: View {
 		Button("Pick date", action: onPickDate)
 	}
 
+	/// In place of the day scale at the largest text sizes: a day back and a day on, each off at its end of the range.
 	private var dayButtons: some View {
 		HStack {
 			Button("−1 day") { select(currentDay.adding(days: -1, calendar: calendar)) }
+				.disabled(currentDay <= scale.range.lowerBound)
 				.accessibilityIdentifier("timeTravel.previousDay")
 			Spacer(minLength: 12)
 			Button("+1 day") { select(currentDay.adding(days: 1, calendar: calendar)) }
+				.disabled(currentDay >= scale.range.upperBound)
 				.accessibilityIdentifier("timeTravel.nextDay")
 		}
 		.font(.headline)
 		.modifier(GlassCapsuleButtonChrome(prominent: false))
 		.lineLimit(1)
+		.minimumScaleFactor(0.75)
+		// Larger still, the two would no longer fit side by side in the dock.
+		.dynamicTypeSize(...DynamicTypeSize.accessibility2)
 	}
 
 	/// The days of the photos on the ruler, earliest first.
@@ -138,12 +155,13 @@ struct TimeRuler: View {
 		marks.filter { !$0.isBirthday }.map(\.day)
 	}
 
-	/// Moves to `day`, kept within the range, and plays what the move passed: today, a birthday, a photo or a step.
-	private func select(_ day: CalendarDay) {
+	/// Moves to `day`, kept within the range, and plays what the move passed: today, a birthday, a photo or a step. A drag
+	/// passes `persist` false, so its frames are not written one by one.
+	private func select(_ day: CalendarDay, persist: Bool = true) {
 		let target = scale.clamped(day)
 		guard target != currentDay else { return }
 		haptics.play(feedback(from: currentDay, to: target))
-		onSelect(target)
+		onSelect(target, persist)
 	}
 
 	private func feedback(from old: CalendarDay, to new: CalendarDay) -> HapticEvent {

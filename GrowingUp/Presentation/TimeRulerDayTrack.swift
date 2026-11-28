@@ -27,9 +27,9 @@ struct TimeRulerDayTrack: View {
 
 	var body: some View {
 		TimeRulerTrack(
-			length: scale.dayLength, target: scale.dayOffset(of: currentDay), followsInstantly: followsInstantly, isDriving: $isDriving,
-			settle: { [scale] in scale.settledDayOffset($0) }, onScrub: { onScrub(scale.day(atDayOffset: $0)) },
-			onTap: { onJump(scale.day(atDayOffset: $0)) },
+			length: scale.dayLength, target: scale.dayOffset(of: currentDay), day: currentDay, followsInstantly: followsInstantly,
+			isDriving: $isDriving, settle: { [scale] in scale.settledDayOffset($0) }, onScrub: { onScrub(scale.day(atDayOffset: $0)) },
+			onTap: { offset, _ in onJump(scale.day(atDayOffset: offset)) },
 			ticks: { offset in
 				Canvas { context, size in draw(in: &context, size: size, offset: offset) }
 			}
@@ -70,10 +70,8 @@ struct TimeRulerDayTrack: View {
 	private func label(for day: CalendarDay, opacity: Double, highlight: Color) -> Text? {
 		let isCurrent = day == currentDay
 		guard day.day == 1 || !(2...3).contains(day.day) || isCurrent else { return nil }
-		let text =
-			day.day == 1 && !isCurrent
-			? day.startOfDay(in: calendar).formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).month(.abbreviated))
-			: String(day.day)
+		// The ruler's days are Gregorian, so the month is named on the Gregorian calendar whatever the device's calendar.
+		let text = day.day == 1 && !isCurrent ? TimeTravelFormat.shortMonth(day, locale: locale, calendar: calendar) : String(day.day)
 		let color: Color = isCurrent ? highlight : day == today ? TimeTravelAccent.cyanInk(for: colorScheme) : ink.opacity(min(opacity + 0.3, 1))
 		return Text(verbatim: text)
 			.font(.system(size: 10, weight: isCurrent || day.day == 1 ? .bold : .medium).monospacedDigit())

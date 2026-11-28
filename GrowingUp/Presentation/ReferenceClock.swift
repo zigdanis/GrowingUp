@@ -7,7 +7,11 @@ import Observation
 ///
 /// The day is kept in the app's own `UserDefaults`, never the App Group the widget shares, so the widget always shows the
 /// present. It survives a relaunch, which `didLaunchShifted` reports once; a saved day that has become today, or a saved
-/// future day that has now arrived, returns the app to the present by itself.
+/// future day that has now arrived, returns the app to the present by itself, also when midnight passes while the app is
+/// open, once `refreshToday()` hears of it.
+///
+/// A drag along the ruler moves the day on every frame without writing it; the day is written once the drag settles,
+/// on a tap, or when the app leaves the foreground, through `flushPersistence()`.
 @MainActor
 @Observable
 final class ReferenceClock {
@@ -20,6 +24,9 @@ final class ReferenceClock {
 	private(set) var day: CalendarDay?
 	/// Whether the app launched on a day other than today, which the capsule points out once.
 	private(set) var didLaunchShifted: Bool
+	/// Today as the clock last read it: at launch, and again on `refreshToday()`, such as when midnight passes or the
+	/// time zone changes, so the views that show today redraw with it.
+	private(set) var observedToday: CalendarDay
 	@ObservationIgnored let calendar: Calendar
 	@ObservationIgnored private let defaults: UserDefaults
 	@ObservationIgnored private let realNow: () -> Date
@@ -27,6 +34,8 @@ final class ReferenceClock {
 	@ObservationIgnored private let ephemeralSuite: String?
 	/// Whether `day` was saved as a day in the future, kept in memory so arrival clears it even if defaults change.
 	@ObservationIgnored private var savedAsFuture = false
+	/// Whether `day` changed without being written yet, as during a drag along the ruler.
+	@ObservationIgnored private var hasUnsavedDay = false
 
 	convenience init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent) {
 		self.init(defaults: defaults, ephemeralSuite: nil, now: now, calendar: calendar)
@@ -38,6 +47,7 @@ final class ReferenceClock {
 		self.realNow = now
 		self.calendar = calendar
 		let today = CalendarDay.today(now: now(), calendar: calendar)
+		observedToday = today
 		let saved = defaults.string(forKey: Self.dayKey).flatMap(CalendarDay.init(isoString:))
 		let wasFuture = defaults.bool(forKey: Self.wasFutureKey)
 		if let saved, saved != today, !(wasFuture && saved <= today) {
@@ -68,8 +78,8 @@ final class ReferenceClock {
 
 	var isShifted: Bool { day != nil }
 
-	/// Today, from the real clock.
-	var today: CalendarDay { CalendarDay.today(now: realNow(), calendar: calendar) }
+	/// Today, as the clock last read it; see `observedToday`.
+	var today: CalendarDay { observedToday }
 
 	/// The day the app shows: the shifted day, else today.
 	var currentDay: CalendarDay { day ?? today }
@@ -87,6 +97,7 @@ final class ReferenceClock {
 	/// Keeps the saved day valid for `range`, as at launch and on every return to the app: without anyone it is gone, a day
 	/// that became today or a future day that has arrived returns to the present, and one past either end moves to it.
 	func normalize(range: ClosedRange<CalendarDay>?) {
+		refreshToday()
 		guard let range else {
 			resetToToday()
 			return
@@ -106,9 +117,18 @@ final class ReferenceClock {
 		store(clamped, today: today)
 	}
 
+	/// Reads today from the real clock again, as when midnight passed or the time zone changed while the app was open.
+	func refreshToday() {
+		let real = CalendarDay.today(now: realNow(), calendar: calendar)
+		if real != observedToday { observedToday = real }
+	}
+
 	/// Moves to `newDay`, kept within `range`; today, nil or no range at all returns to the present.
-	func set(_ newDay: CalendarDay?, range: ClosedRange<CalendarDay>?) {
+	///
+	/// With `persist` false, as on every frame of a drag, the day changes in memory only, and `flushPersistence()` writes it.
+	func set(_ newDay: CalendarDay?, range: ClosedRange<CalendarDay>?, persist: Bool = true) {
 		didLaunchShifted = false
+		refreshToday()
 		guard let newDay, let range else {
 			resetToToday()
 			return
@@ -119,7 +139,16 @@ final class ReferenceClock {
 			resetToToday()
 			return
 		}
-		store(clamped, today: today)
+		store(clamped, today: today, persist: persist)
+	}
+
+	/// Writes a day that changed in memory only, as once a drag along the ruler settles or the app leaves the foreground.
+	func flushPersistence() {
+		guard hasUnsavedDay else { return }
+		hasUnsavedDay = false
+		guard let day else { return }
+		defaults.set(day.isoString, forKey: Self.dayKey)
+		defaults.set(savedAsFuture, forKey: Self.wasFutureKey)
 	}
 
 	/// Returns to the present and forgets the saved day.
@@ -127,6 +156,7 @@ final class ReferenceClock {
 		day = nil
 		savedAsFuture = false
 		didLaunchShifted = false
+		hasUnsavedDay = false
 		defaults.removeObject(forKey: Self.dayKey)
 		defaults.removeObject(forKey: Self.wasFutureKey)
 	}
@@ -136,10 +166,10 @@ final class ReferenceClock {
 		didLaunchShifted = false
 	}
 
-	private func store(_ newDay: CalendarDay, today: CalendarDay) {
+	private func store(_ newDay: CalendarDay, today: CalendarDay, persist: Bool = true) {
 		if day != newDay { day = newDay }
 		savedAsFuture = newDay > today
-		defaults.set(newDay.isoString, forKey: Self.dayKey)
-		defaults.set(savedAsFuture, forKey: Self.wasFutureKey)
+		hasUnsavedDay = true
+		if persist { flushPersistence() }
 	}
 }

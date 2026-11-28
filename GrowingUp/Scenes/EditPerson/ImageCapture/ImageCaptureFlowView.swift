@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 struct ImageCaptureFlowView: View {
@@ -31,7 +32,8 @@ struct ImageCaptureFlowView: View {
 			case .camera:
 				CameraSourceView(
 					cameraModel: cameraModel, standIn: cameraStandIn,
-					onCapture: { coordinator.selectedPhoto(PickedPhoto(image: $0, takenDate: Date()), from: .camera) },
+					// A photo just taken is dated today by hand: the camera's file is never read for a date.
+					onCapture: { coordinator.selectedPhoto(PickedPhoto(image: $0, takenDay: .today(), dateSource: .manual), from: .camera) },
 					onBack: goBack)
 			case .photoPreview, .systemPhotoPicker:
 				LightweightPhotoPreviewView(

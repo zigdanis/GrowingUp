@@ -161,6 +161,7 @@ final class PersonEditorTimelineTests: XCTestCase {
 		person.photos = photos
 		person.appPicId = photos.last?.appPicId
 		person.originalPicId = photos.last?.originalPicId
+		person.widgetPicCrop = PhotoCrop(minX: 0.2, minY: 0.1, width: 0.5, height: 0.375)
 		return person
 	}
 
@@ -170,7 +171,7 @@ final class PersonEditorTimelineTests: XCTestCase {
 
 	private func framed(takenOn day: CalendarDay? = nil) -> FramedPhoto {
 		let photo = Self.image(width: 900, height: 1200)
-		return FramedPhoto(source: photo, crop: .whole, picture: photo, takenDate: day.map { $0.startOfDay().addingTimeInterval(43_200) })
+		return FramedPhoto(source: photo, crop: .whole, picture: photo, takenDay: day, dateSource: .exif)
 	}
 
 	private func day(_ year: Int, _ month: Int, _ day: Int) -> CalendarDay {

@@ -44,9 +44,10 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
 		String(format: "%04d-%02d-%02d", year, month, day)
 	}
 
-	/// Whether the Gregorian calendar has this day: month 1 to 12, and a day the month has.
+	/// Whether the Gregorian calendar has this day: a four-digit year from 1 to 9999, month 1 to 12, and a day the month
+	/// has.
 	public var isValid: Bool {
-		(1...12).contains(month) && day >= 1 && day <= Self.numberOfDays(inMonth: month, of: year) && year >= 1
+		(1...9999).contains(year) && (1...12).contains(month) && day >= 1 && day <= Self.numberOfDays(inMonth: month, of: year)
 	}
 
 	/// The first instant of the day in the time zone of `calendar`.
@@ -57,36 +58,41 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
 
 	/// The last whole second of the day in the time zone of `calendar`: an age counted up to it counts everything the
 	/// day brings, even a birthday whose hour comes late in the day.
+	///
+	/// The day's own interval decides it, not the start plus a day: where a daylight saving change skips midnight, as
+	/// in São Paulo on 2018-11-04, the day starts at 01:00 and adding a day to that start would reach into the next day.
 	public func endOfDay(in calendar: Calendar = .current) -> Date {
 		let gregorian = Self.gregorian(like: calendar)
-		let start = gregorian.startOfDay(for: midday(in: gregorian))
-		let nextStart = gregorian.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
-		return nextStart.addingTimeInterval(-1)
+		guard let interval = gregorian.dateInterval(of: .day, for: midday(in: gregorian)) else {
+			return gregorian.startOfDay(for: midday(in: gregorian)).addingTimeInterval(86_399)
+		}
+		return interval.end.addingTimeInterval(-1)
 	}
 
-	/// The day `days` after this one, or before it for a negative count.
-	public func adding(days: Int, calendar: Calendar = .current) -> CalendarDay {
-		let gregorian = Self.gregorian(like: calendar)
-		let moved = gregorian.date(byAdding: .day, value: days, to: midday(in: gregorian)) ?? midday(in: gregorian)
-		return CalendarDay(date: moved, calendar: gregorian)
+	/// The day `days` after this one, or before it for a negative count, counted like `days(to:calendar:)` on the
+	/// calendar itself, so the two always agree, even across a day a time zone skipped.
+	public func adding(days: Int, calendar _: Calendar = .current) -> CalendarDay {
+		CalendarDay(julianDayNumber: julianDayNumber + days)
 	}
 
 	/// The day `months` later, or earlier for a negative count, on the same day of the month, or on `targetDay` when
 	/// given; a day the month lacks becomes its last day, so January 31 moves to February 28 or 29, and with
 	/// `targetDay` 31 on to March 31.
-	public func adding(months: Int, preservingDay targetDay: Int? = nil, calendar: Calendar = .current) -> CalendarDay {
-		let gregorian = Self.gregorian(like: calendar)
-		let firstOfMonth = CalendarDay(year: year, month: month, day: 1)
-		let moved = gregorian.date(byAdding: .month, value: months, to: firstOfMonth.midday(in: gregorian))
-		let target = moved.map { CalendarDay(date: $0, calendar: gregorian) } ?? firstOfMonth
-		let lastDay = Self.numberOfDays(inMonth: target.month, of: target.year)
-		return CalendarDay(year: target.year, month: target.month, day: min(max(targetDay ?? day, 1), lastDay))
+	public func adding(months: Int, preservingDay targetDay: Int? = nil, calendar _: Calendar = .current) -> CalendarDay {
+		let (yearShift, monthIndex) = (month - 1 + months).quotientAndRemainder(dividingBy: 12)
+		let targetYear = year + yearShift + (monthIndex < 0 ? -1 : 0)
+		let targetMonth = (monthIndex + 12) % 12 + 1
+		let lastDay = Self.numberOfDays(inMonth: targetMonth, of: targetYear)
+		return CalendarDay(year: targetYear, month: targetMonth, day: min(max(targetDay ?? day, 1), lastDay))
 	}
 
 	/// How many days lie from this day to `other`: positive when `other` is later.
-	public func days(to other: CalendarDay, calendar: Calendar = .current) -> Int {
-		let gregorian = Self.gregorian(like: calendar)
-		return gregorian.dateComponents([.day], from: midday(in: gregorian), to: other.midday(in: gregorian)).day ?? 0
+	///
+	/// Counted on the calendar itself, by Julian Day Number, so a time zone that skipped a whole day, as Samoa skipped
+	/// 2011-12-30, still counts it; `calendar` is accepted for symmetry with the other methods and does not change the
+	/// count.
+	public func days(to other: CalendarDay, calendar _: Calendar = .current) -> Int {
+		other.julianDayNumber - julianDayNumber
 	}
 
 	public static func < (lhs: CalendarDay, rhs: CalendarDay) -> Bool {
@@ -94,6 +100,27 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
 	}
 
 	// MARK: - Calendar
+
+	/// The day of the proleptic Gregorian calendar with this Julian Day Number.
+	private init(julianDayNumber: Int) {
+		let shifted = julianDayNumber + 32044
+		let century = (4 * shifted + 3) / 146_097
+		let dayOfCentury = shifted - 146_097 * century / 4
+		let yearOfCentury = (4 * dayOfCentury + 3) / 1461
+		let dayOfYear = dayOfCentury - 1461 * yearOfCentury / 4
+		let shiftedMonth = (5 * dayOfYear + 2) / 153
+		self.init(
+			year: 100 * century + yearOfCentury - 4800 + shiftedMonth / 10, month: shiftedMonth + 3 - 12 * (shiftedMonth / 10),
+			day: dayOfYear - (153 * shiftedMonth + 2) / 5 + 1)
+	}
+
+	/// The proleptic Gregorian Julian Day Number of the day: a running count of days that needs no time zone.
+	private var julianDayNumber: Int {
+		let shift = (14 - month) / 12
+		let shiftedYear = year + 4800 - shift
+		let shiftedMonth = month + 12 * shift - 3
+		return day + (153 * shiftedMonth + 2) / 5 + 365 * shiftedYear + shiftedYear / 4 - shiftedYear / 100 + shiftedYear / 400 - 32045
+	}
 
 	/// Midday rather than midnight, which a daylight saving change skips in some time zones.
 	private func midday(in gregorian: Calendar) -> Date {

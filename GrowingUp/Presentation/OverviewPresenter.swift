@@ -29,6 +29,7 @@ final class OverviewPresenter {
 	private(set) var birthdayText = ""
 	/// The age and next birthday as one spoken phrase, such as "5 years and 3 months, Birthday in 12 days".
 	private(set) var accessibilityAge = ""
+	/// The next birthday in the present; nil on another day, which counts down to none.
 	private(set) var birthdayStatus: BirthdayStatus?
 	private(set) var celebrationID = 0
 	private var wasCelebrating = false
@@ -84,16 +85,18 @@ final class OverviewPresenter {
 
 	/// Derives the page's age at `now` in the present, or on `referenceDay` when the time ruler moved to another day.
 	func tick(person: Person, now: Date, referenceDay: CalendarDay? = nil, today: CalendarDay = .today(), isSelected: Bool = false) {
-		let status = BirthdayStatus(birthday: person.birthday, now: now, calendar: calendar)
-		birthdayStatus = status
 		guard let referenceDay else {
+			let status = BirthdayStatus(birthday: person.birthday, now: now, calendar: calendar)
+			birthdayStatus = status
 			isShifted = false
 			isUnborn = false
 			footerText = ""
 			tickLive(person: person, now: now, status: status, isSelected: isSelected)
 			return
 		}
-		// Another day celebrates nothing; returning to a birthday today starts the confetti afresh.
+		// Another day celebrates nothing and counts down to no birthday; returning to a birthday today starts the confetti
+		// afresh.
+		birthdayStatus = nil
 		isShifted = true
 		wasCelebrating = false
 		if referenceDay < person.birthDay(in: calendar) {
@@ -163,22 +166,29 @@ final class OverviewPresenter {
 		birthdayText = ""
 		let date = TimeTravelFormat.onDate(day, locale: locale, calendar: calendar)
 		let years = day.year - birth.year
+		footerText = photoCaption(person: person, on: day, today: today)
 		if day == birth {
-			secondaryText = String(localized: "Day of birth 🎂", locale: locale)
+			let phrase = String(localized: "Day of birth 🎂", locale: locale)
+			secondaryText = phrase
 			tickerText = date
+			// The phrase says it all; "0 days" before it would only repeat it.
+			accessibilityAge = "\(phrase), \(date)"
 		} else if years > 0, birth.adding(months: years * 12, calendar: calendar) == day {
 			let age = AgeUnitValue(value: years, unit: .years).localizedString(locale: locale)
-			secondaryText = day < today ? String(localized: "Turned \(age) 🎂", locale: locale) : String(localized: "Turns \(age) 🎂", locale: locale)
+			let phrase = day < today ? String(localized: "Turned \(age) 🎂", locale: locale) : String(localized: "Turns \(age) 🎂", locale: locale)
+			secondaryText = phrase
 			tickerText = date
+			// The anniversary names the age once, rather than "3 years Turned 3 years old".
+			accessibilityAge = "\(phrase), \(date)"
 		} else {
 			secondaryText = summary.localizedSecondary(locale: locale).map { String(localized: "and \($0)", locale: locale) }
 			let finestShown = summary.secondary?.unit ?? summary.primary.unit
 			let remaining = AgeCalculator.ageComponents(from: person.birthday, to: end, calendar: calendar).day ?? 0
 			let days = finestShown > .days ? AgeUnitValue(value: max(0, remaining), unit: .days).localizedString(locale: locale) : nil
 			tickerText = [days, date].compactMap { $0 }.joined(separator: " · ")
+			let age = [summary.primary.localizedString(locale: locale), secondaryText].compactMap { $0 }.joined(separator: " ")
+			accessibilityAge = "\(age), \(date)"
 		}
-		footerText = photoCaption(person: person, on: day, today: today)
-		accessibilityAge = [summary.primary.localizedString(locale: locale), secondaryText].compactMap { $0 }.joined(separator: " ") + ", \(date)"
 	}
 
 	/// When the photo shown on `day` was taken, such as "Photo · June 2021"; empty for an undated photo or none.

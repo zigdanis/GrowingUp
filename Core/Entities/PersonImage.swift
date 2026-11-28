@@ -15,6 +15,9 @@ public struct PersonImage: @unchecked Sendable, Equatable {
 	/// The region of the person's original photo this picture shows; nil for the original itself, and for a picture
 	/// framed before originals were kept, whose region is unknown.
 	public var crop: PhotoCrop?
+	/// A new original written to a temporary file while the editor is open, rather than held in memory as `uiImage`;
+	/// saving it moves the file's contents into the image store. See `OriginalPhotoFile`.
+	public var stagedOriginalURL: URL?
 	public var cachingKey: String {
 		return id.uuidString + ".png"
 	}
@@ -34,10 +37,16 @@ public struct PersonImage: @unchecked Sendable, Equatable {
 		[cachingKey, originalCachingKey, legacyCachingKey]
 	}
 
-	public init(id: UUID? = nil, uiImage: UIImage? = nil, crop: PhotoCrop? = nil) {
+	public init(id: UUID? = nil, uiImage: UIImage? = nil, crop: PhotoCrop? = nil, stagedOriginalURL: URL? = nil) {
 		self.id = id ?? UUID()
 		self.uiImage = uiImage
 		self.crop = crop
+		self.stagedOriginalURL = stagedOriginalURL
+	}
+
+	/// Whether the picture is new, held in memory or staged in a temporary file rather than already in the image store.
+	public var isHeldOutsideStore: Bool {
+		uiImage != nil || stagedOriginalURL != nil
 	}
 
 	public init?(id: UUID?, crop: PhotoCrop? = nil) {

@@ -37,7 +37,11 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 
 	/// The person with only the pictures in `stored`, the others gone, and so the photos whose portrait picture is gone.
 	/// A framing that refers to a missing original goes with it, as for a picture picked before originals were kept.
-	public func keepingPictures(_ stored: Set<UUID>) -> BackupPerson {
+	///
+	/// When the primary photo is among those gone, the photo that stands for the person on `today` among the others
+	/// takes its place as their main picture, and as their widget picture too, in place of the one framed from the photo
+	/// that is gone, so the app and the widget never show two different photos.
+	public func keepingPictures(_ stored: Set<UUID>, today: CalendarDay, calendar: Calendar = .current) -> BackupPerson {
 		let kept = { (id: UUID?) in id.flatMap { stored.contains($0) ? $0 : nil } }
 		var person = self
 		person.appPicId = kept(appPicId)
@@ -52,7 +56,40 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 			if photo.originalPicId != nil && kept.originalPicId == nil { kept.appPicCrop = nil }
 			return kept
 		}
+		if let photos = person.photos, !photos.contains(where: { $0.appPicId == appPicId }) {
+			let primary = PersonPhoto.primary(
+				of: photos.map(\.photo), birthday: CalendarDay(date: birthday, calendar: calendar), today: today, calendar: calendar)
+			person.mirror(primary, replacing: appPicId)
+		}
 		return person
+	}
+
+	/// Makes `primary` the main picture, as the store keeps it. When it is another photo than the one of
+	/// `previousAppPicId`, the widget picture, framed from that one, gives way to `primary`'s picture, which the widget
+	/// fills its circle with until someone frames a new one.
+	mutating func mirror(_ primary: PersonPhoto?, replacing previousAppPicId: UUID?) {
+		appPicId = primary?.appPicId
+		originalPicId = primary?.originalPicId
+		appPicCrop = primary?.appPicCrop
+		guard primary?.appPicId != previousAppPicId else { return }
+		widgetPicId = primary?.appPicId
+		widgetPicCrop = nil
+	}
+
+	/// The person as a restore adds them: each photo of the timeline once, and the main and widget pictures those of the
+	/// primary photo on `today` when the backup's main picture is not one of the timeline's. Throws for a timeline no
+	/// version of the app could have saved, before any of its files is written.
+	public func restorable(today: CalendarDay, calendar: Calendar = .current) throws -> BackupPerson {
+		var person = self
+		if let photos {
+			var seen = Set<UUID>()
+			let unique = photos.filter { seen.insert($0.id).inserted }
+			guard unique.count <= Constants.photosPerPersonLimit, unique.allSatisfy(\.hasConsistentDate) else {
+				throw BackupError.notABackup
+			}
+			person.photos = unique
+		}
+		return person.keepingPictures(Set(person.pictureIds), today: today, calendar: calendar)
 	}
 
 	/// Every picture the person refers to, each once, whichever roles and photos share it.

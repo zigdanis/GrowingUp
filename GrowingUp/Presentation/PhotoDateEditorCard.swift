@@ -3,8 +3,10 @@ import SwiftUI
 
 /// When a photo was taken, as closely as anyone knows: a day on the calendar, a month of a year, a year, or an age for a
 /// photo only known as "about three". Every choice applies at once, the summary under it shows where the photo now
-/// stands and whether it is the latest, and the capture day the photo records can be restored. Removal sits apart at
-/// the bottom.
+/// stands and whether it is the latest, the capture day the photo records can be restored, and a date set by mistake
+/// can be cleared. Removal sits apart at the bottom.
+///
+/// Day, month and year reach back to ten months before birth, so an ultrasound can be dated the same way on each.
 struct PhotoDateEditorCard: View {
 	let mode: PersonEditModePresenter
 	let photoID: UUID
@@ -50,6 +52,12 @@ struct PhotoDateEditorCard: View {
 			}
 			.pickerStyle(.segmented)
 			.accessibilityIdentifier("editor.photoDate.precision")
+			// The age wheel shows an age at once, so choosing Age dates the photo at it: a newborn's only age, 0, needs no
+			// scroll that could not happen.
+			.onChange(of: precision) { _, newValue in
+				guard newValue == .age, draft.precision != .age else { return }
+				mode.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: mode.startingAge(of: draft))
+			}
 			Group {
 				switch precision {
 				case .month: months(draft)
@@ -64,14 +72,7 @@ struct PhotoDateEditorCard: View {
 				.foregroundStyle(.secondary)
 				.padding(.horizontal, 8)
 				.accessibilityIdentifier("editor.photoDate.summary")
-			if let recorded = draft.exifDay, !(draft.precision == .day && draft.takenDay == recorded) {
-				Button("Use photo date") {
-					haptics.play(.selectionChanged)
-					mode.usePhotoDate(id: photoID)
-				}
-				.padding(.horizontal, 8)
-				.accessibilityIdentifier("editor.photoDate.useExif")
-			}
+			dateActions(draft)
 			Divider()
 			Button("Remove photo", systemImage: "trash", role: .destructive) {
 				haptics.play(.photoRemoved)
@@ -83,6 +84,30 @@ struct PhotoDateEditorCard: View {
 		.tint(Color(uiColor: .appColor))
 	}
 
+	/// Restoring the capture day the photo records, and clearing a date set by mistake.
+	private func dateActions(_ draft: PersonPhotoDraft) -> some View {
+		HStack(spacing: 16) {
+			if let recorded = draft.exifDay, !(draft.precision == .day && draft.takenDay == recorded) {
+				Button("Use photo date") {
+					haptics.play(.selectionChanged)
+					mode.usePhotoDate(id: photoID)
+					precision = .day
+					monthGridYear = recorded.year
+				}
+				.accessibilityIdentifier("editor.photoDate.useExif")
+			}
+			if draft.isDated {
+				Button("Clear date") {
+					haptics.play(.selectionChanged)
+					mode.clearPhotoDate(id: photoID)
+				}
+				.foregroundStyle(.secondary)
+				.accessibilityIdentifier("editor.photoDate.clear")
+			}
+		}
+		.padding(.horizontal, 8)
+	}
+
 	// MARK: - Day
 
 	private func days(_ draft: PersonPhotoDraft) -> some View {
@@ -91,19 +116,36 @@ struct PhotoDateEditorCard: View {
 		let selection = Binding<Date>(
 			get: { ((draft.precision == .day ? draft.takenDay : nil) ?? draft.exifDay ?? today).startOfDay(in: calendar) },
 			set: { mode.setPhotoDate(id: photoID, precision: .day, takenDay: CalendarDay(date: $0, calendar: calendar), ageYears: nil) })
-		// A photo may predate the birth, as an ultrasound does, but never today.
-		return DatePicker("Day", selection: selection, in: ...today.startOfDay(in: calendar), displayedComponents: .date)
-			.datePickerStyle(.graphical)
-			.labelsHidden()
-			.accessibilityIdentifier("editor.photoDate.day")
+		// A photo may predate the birth, as an ultrasound does, but never today. Today reaches to its last second, so a
+		// day whose midnight a daylight saving change skips is still within it.
+		let range = mode.earliestPhotoDay.startOfDay(in: calendar)...today.endOfDay(in: calendar)
+		return VStack(spacing: 8) {
+			DatePicker("Day", selection: selection, in: range, displayedComponents: .date)
+				.datePickerStyle(.graphical)
+				.labelsHidden()
+				.accessibilityIdentifier("editor.photoDate.day")
+			// The calendar opens on today, which a tap on it would not change: an undated photo is dated today here.
+			if !draft.isDated {
+				Button("Today") {
+					haptics.play(.selectionChanged)
+					mode.setPhotoDate(id: photoID, precision: .day, takenDay: today, ageYears: nil)
+				}
+				.buttonStyle(.bordered)
+				.buttonBorderShape(.capsule)
+				.accessibilityIdentifier("editor.photoDate.today")
+			}
+		}
 	}
 
 	// MARK: - Month
 
 	private func months(_ draft: PersonPhotoDraft) -> some View {
 		let today = mode.editor.photoToday
+		let earliest = mode.earliestPhotoDay
 		let years = mode.photoYears
 		let formatter = DateFormatter()
+		// Gregorian months, whatever calendar the device shows: the grid's months are the photo's Gregorian ones.
+		formatter.calendar = Calendar(identifier: .gregorian)
 		formatter.locale = locale
 		let symbols = formatter.shortStandaloneMonthSymbols ?? []
 		return VStack(spacing: 10) {
@@ -127,7 +169,7 @@ struct PhotoDateEditorCard: View {
 					choice(symbols.indices.contains(month - 1) ? symbols[month - 1] : String(month), isSelected: isSelected) {
 						mode.setPhotoDate(id: photoID, precision: .month, takenDay: day, ageYears: nil)
 					}
-					.disabled(day > today)
+					.disabled(day > today || CalendarDay(year: earliest.year, month: earliest.month, day: 1) > day)
 				}
 			}
 		}
@@ -161,7 +203,7 @@ struct PhotoDateEditorCard: View {
 
 	private func ages(_ draft: PersonPhotoDraft) -> some View {
 		let selection = Binding<Int>(
-			get: { draft.ageYears ?? 0 },
+			get: { draft.ageYears ?? mode.startingAge(of: draft) },
 			set: { mode.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: $0) })
 		return Picker("Age", selection: selection) {
 			ForEach(Array(mode.photoAges), id: \.self) { years in

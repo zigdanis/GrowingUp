@@ -49,8 +49,11 @@ struct TimeRulerScale: Equatable {
 	func monthStart(at index: Int) -> CGFloat { CGFloat(index) * Self.monthWidth }
 
 	/// The day the month scale points at from `offset`: the month there, on `preservedDay` of it or its last day when it
-	/// is shorter, kept within the range.
+	/// is shorter, kept within the range. At or past either end's own place, as when the scale is scrolled as far as it
+	/// goes, it is that end itself, so the first and the last day are always reachable whatever day a drag keeps.
 	func day(atMonthOffset offset: CGFloat, preservingDay preservedDay: Int) -> CalendarDay {
+		if offset <= monthOffset(of: range.lowerBound) { return range.lowerBound }
+		if offset >= monthOffset(of: range.upperBound) { return range.upperBound }
 		let index = min(max(Int((offset / Self.monthWidth).rounded(.down)), 0), monthCount - 1)
 		let (year, month) = month(at: index)
 		let day = CalendarDay(year: year, month: month, day: min(max(preservedDay, 1), Self.numberOfDays(year: year, month: month)))
@@ -79,8 +82,10 @@ struct TimeRulerScale: Equatable {
 	/// Where `day`'s tick is on the day scale.
 	func dayOffset(of day: CalendarDay) -> CGFloat { CGFloat(dayIndex(of: day)) * Self.dayWidth }
 
-	/// The day whose tick is nearest to `offset` on the day scale, kept within the range.
+	/// The day whose tick is nearest to `offset` on the day scale, kept within the range: at or past either end, that end.
 	func day(atDayOffset offset: CGFloat) -> CalendarDay {
+		if offset <= 0 { return range.lowerBound }
+		if offset >= dayLength { return range.upperBound }
 		let index = min(max(Int((offset / Self.dayWidth).rounded()), 0), dayCount - 1)
 		return day(atIndex: index)
 	}

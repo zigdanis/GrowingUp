@@ -137,6 +137,56 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		XCTAssertEqual(presenter.activePhotoID, later.appPicId, "Today shows the latest photo")
 	}
 
+	func testAnotherDayCountsDownToNoBirthday() {
+		let presenter = makePresenter()
+		presenter.tick(person: child, now: now)
+		XCTAssertNotNil(presenter.birthdayStatus)
+		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2025, month: 9, day: 15), today: today)
+		XCTAssertNil(presenter.birthdayStatus, "Another day has no next birthday to count down to")
+		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2019, month: 3, day: 1), today: today)
+		XCTAssertNil(presenter.birthdayStatus)
+		presenter.tick(person: child, now: now)
+		XCTAssertNotNil(presenter.birthdayStatus, "Back in the present, the countdown returns")
+	}
+
+	func testVoiceOverNamesTheAgeOnceOnADayOfBirthOrAnAnniversary() {
+		let presenter = makePresenter()
+		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2023, month: 6, day: 3), today: today)
+		XCTAssertEqual(presenter.accessibilityAge, "Turned 3 years old 🎂, on June 3, 2023")
+		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2027, month: 6, day: 3), today: today)
+		XCTAssertEqual(presenter.accessibilityAge, "Turns 7 years old 🎂, on June 3, 2027")
+		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2020, month: 6, day: 3), today: today)
+		XCTAssertEqual(presenter.accessibilityAge, "Day of birth 🎂, on June 3, 2020")
+	}
+
+	func testAPhotoAtAgeZeroIsANewbornsAndThumbnailsNameTheAge() {
+		let presenter = makePresenter()
+		var person = child
+		person.photos = [photo(precision: .age, ageYears: 0)]
+		presenter.tick(person: person, now: now, referenceDay: CalendarDay(year: 2020, month: 9, day: 1), today: today)
+		XCTAssertEqual(presenter.footerText, "Photo · as a newborn")
+		let english = Locale(identifier: "en")
+		func short(_ years: Int, _ locale: Locale) -> String {
+			TimeTravelFormat.shortPhotoDate(precision: .age, takenDay: nil, ageYears: years, locale: locale, calendar: calendar)
+		}
+		XCTAssertEqual(short(0, english), "Under 1")
+		XCTAssertEqual(short(1, english), "1 year")
+		XCTAssertEqual(short(3, english), "3 years")
+		XCTAssertEqual(short(3, Locale(identifier: "ru")), "3 года")
+		XCTAssertEqual(short(5, Locale(identifier: "ru")), "5 лет")
+	}
+
+	func testDatesStayGregorianWhateverTheDevicesCalendar() {
+		var buddhist = Calendar(identifier: .buddhist)
+		buddhist.timeZone = TimeZone(secondsFromGMT: 0)!
+		let day = CalendarDay(year: 2021, month: 11, day: 5)
+		let english = Locale(identifier: "en")
+		XCTAssertEqual(TimeTravelFormat.longDate(day, locale: english, calendar: buddhist), "November 5, 2021")
+		XCTAssertEqual(TimeTravelFormat.monthYear(day, locale: english, calendar: buddhist), "November 2021")
+		XCTAssertEqual(TimeTravelFormat.shortMonth(day, locale: english, calendar: buddhist), "Nov")
+		XCTAssertEqual(TimeTravelFormat.date(day, locale: english, calendar: buddhist), "Nov 5, 2021")
+	}
+
 	// MARK: - Helpers
 
 	private var now: Date { date(2026, 11, 28, 15) }

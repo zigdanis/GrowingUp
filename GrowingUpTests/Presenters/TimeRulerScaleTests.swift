@@ -43,4 +43,35 @@ final class TimeRulerScaleTests: XCTestCase {
 		XCTAssertEqual(scale.day(atMonthOffset: 0, preservingDay: 1), scale.range.lowerBound, "The first month starts at the day of birth")
 		XCTAssertEqual(scale.monthCount, 9 * 12 + 6)
 	}
+
+	func testBothEndsOfAPartialFirstAndLastMonthAreReachable() {
+		// The range starts on June 3 and ends on November 28; a drag that keeps the 28th or the 1st must still land on them.
+		XCTAssertEqual(scale.day(atMonthOffset: 0, preservingDay: 28), CalendarDay(year: 2020, month: 6, day: 3), "Not June 28")
+		XCTAssertEqual(scale.day(atMonthOffset: -40, preservingDay: 28), scale.range.lowerBound, "The rubber band past the start")
+		XCTAssertEqual(scale.day(atMonthOffset: scale.monthLength, preservingDay: 1), CalendarDay(year: 2029, month: 11, day: 28), "Not November 1")
+		XCTAssertEqual(scale.day(atMonthOffset: scale.monthLength + 40, preservingDay: 1), scale.range.upperBound)
+		XCTAssertEqual(scale.settledMonthOffset(0, preservingDay: 28), scale.monthOffset(of: scale.range.lowerBound))
+		XCTAssertEqual(scale.settledMonthOffset(scale.monthLength, preservingDay: 1), scale.monthOffset(of: scale.range.upperBound))
+		// Inside the first and last months, the kept day of the month still counts.
+		let firstMonthEnd = scale.monthStart(at: 1) - 1
+		XCTAssertEqual(scale.day(atMonthOffset: firstMonthEnd, preservingDay: 28), CalendarDay(year: 2020, month: 6, day: 28))
+		XCTAssertEqual(scale.day(atMonthOffset: scale.monthStart(at: scale.monthCount - 1) + 0.5, preservingDay: 1), CalendarDay(year: 2029, month: 11, day: 1))
+		XCTAssertEqual(scale.day(atDayOffset: 0), scale.range.lowerBound)
+		XCTAssertEqual(scale.day(atDayOffset: scale.dayLength), scale.range.upperBound)
+	}
+
+	func testARangeOfOneDayPointsAtThatDayEverywhere() {
+		let day = CalendarDay(year: 2026, month: 11, day: 28)
+		let single = TimeRulerScale(range: day...day)
+		XCTAssertEqual(single.dayCount, 1)
+		XCTAssertEqual(single.dayLength, 0)
+		XCTAssertEqual(single.monthCount, 1)
+		for offset: CGFloat in [-100, 0, 3, 5, 10, 100] {
+			XCTAssertEqual(single.day(atDayOffset: offset), day)
+			XCTAssertEqual(single.day(atMonthOffset: offset, preservingDay: 1), day)
+			XCTAssertEqual(single.day(atMonthOffset: offset, preservingDay: 31), day)
+		}
+		XCTAssertEqual(single.settledDayOffset(40), 0)
+		XCTAssertEqual(single.settledMonthOffset(0, preservingDay: 1), single.monthOffset(of: day))
+	}
 }

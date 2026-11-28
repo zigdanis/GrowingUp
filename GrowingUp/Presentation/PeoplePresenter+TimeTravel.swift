@@ -10,10 +10,23 @@ extension PeoplePresenter {
 		ReferenceClock.range(for: storedPersons, today: referenceClock.today, calendar: referenceClock.calendar)
 	}
 
-	/// Moves the whole app to `day`, kept within the range; today returns to the present.
-	func setReferenceDay(_ day: CalendarDay?) {
-		referenceClock.set(day, range: referenceRange)
+	/// Moves the whole app to `day`, kept within the range; today returns to the present. With `persist` false, as on
+	/// every frame of a drag along the ruler, the day is written only by `settleReferenceDay()`.
+	func setReferenceDay(_ day: CalendarDay?, persist: Bool = true) {
+		referenceClock.set(day, range: referenceRange, persist: persist)
 		if !referenceClock.isShifted, timeTravelDock == .compact { timeTravelDock = .closed }
+	}
+
+	/// Writes the day a drag along the ruler left in memory, once the drag settles or the app leaves the foreground.
+	func settleReferenceDay() {
+		referenceClock.flushPersistence()
+	}
+
+	/// Midnight passed, or the clock or time zone changed, while the app was open: today moves on, and a saved day that has
+	/// now arrived returns the app to the present.
+	func handleDayChange() {
+		referenceClock.refreshToday()
+		normalizeReferenceDay()
 	}
 
 	/// Returns to the present, and the ruler goes away with the shifted day.
@@ -42,8 +55,10 @@ extension PeoplePresenter {
 	}
 
 	/// Keeps the saved day valid for the people now stored, as at launch, on return to the app and after every change;
-	/// the dock follows a day that returned to the present.
+	/// the dock follows a day that returned to the present. Until the people are read there is nothing to keep it valid
+	/// for: an unread or unreadable library is not an empty one, so the saved day waits for a read that succeeds.
 	func normalizeReferenceDay() {
+		guard library.state == .loaded else { return }
 		referenceClock.normalize(range: referenceRange)
 		if storedPersons.isEmpty {
 			timeTravelDock = .closed

@@ -14,7 +14,7 @@ struct PersonEditModeScene: View {
 	let window: CGSize
 	let safeAreaInsets: EdgeInsets
 	@State private var photoRequest: PhotoRequest?
-	@State private var widgetPictureSource: IdentifiableImage?
+	@State private var widgetCropRequest: WidgetCropRequest?
 	@FocusState private var isNameFocused: Bool
 	@Environment(\.haptics)
 	private var haptics
@@ -46,7 +46,7 @@ struct PersonEditModeScene: View {
 			// While the name field has no keyboard, Escape closes a picker or else cancels, and Command-Return saves; the
 			// field answers Command-Return itself while it has the keyboard. A sheet, cover or confirmation shown over
 			// edit mode keeps its own keys, so the anchor leaves until it closes.
-			if !isNameFocused, photoRequest == nil, widgetPictureSource == nil, !mode.isConfirmingRemoval {
+			if !isNameFocused, photoRequest == nil, widgetCropRequest == nil, !mode.isConfirmingRemoval {
 				KeyboardFocusAnchor(commands: keyboardCommands).frame(width: 0, height: 0)
 			}
 		}
@@ -59,6 +59,9 @@ struct PersonEditModeScene: View {
 		}
 		// Removing a widget picture shown alone changes no main photo, yet it leaves the monogram in its place.
 		.task(id: [editor.appImage?.id, editor.widgetImage?.id]) { await mode.loadPhoto() }
+		// A stored photo that becomes primary, as when a later one is removed or redated, gives the circle its picture now,
+		// not only when Done saves.
+		.task(id: editor.primaryPhotoID) { await editor.deriveWidgetPictureForPrimaryIfNeeded() }
 		.onChange(of: window, initial: true) { _, size in mode.updateCanvas(size, safeAreaInsets: safeAreaInsets) }
 		.modifier(RemovalConfirmation(mode: mode, isOnButton: false))
 		.onChange(of: mode.isConfirmingRemoval) { _, isConfirming in
@@ -70,19 +73,19 @@ struct PersonEditModeScene: View {
 			ImageCaptureFlowView(
 				source: request.source, previewImages: editor.photoFixtures, cropShape: .rectangle,
 				onComplete: { framed in
-					mode.placePhoto(framed, from: request.source)
 					photoRequest = nil
+					Task { await mode.placePhoto(framed, from: request.source) }
 				}, onCancel: { photoRequest = nil }
 			)
 		}
-		// The circle opens on the region its picture shows, framed from the same photo as the main picture.
-		.fullScreenCover(item: $widgetPictureSource) { item in
+		// The circle opens on the region its picture shows, or the centred square a new one would be, of the primary photo.
+		.fullScreenCover(item: $widgetCropRequest) { request in
 			CropStep(
-				image: item.image, shape: .circle, initialCrop: editor.widgetImage?.crop,
+				image: request.image, shape: .circle, initialCrop: request.initialCrop,
 				onComplete: { framed in
-					mode.placeWidgetPicture(framed)
-					widgetPictureSource = nil
-				}, onCancel: { widgetPictureSource = nil }
+					mode.placeWidgetPicture(framed, primaryPhotoID: request.primaryPhotoID)
+					widgetCropRequest = nil
+				}, onCancel: { widgetCropRequest = nil }
 			)
 		}
 	}
@@ -221,9 +224,12 @@ struct PersonEditModeScene: View {
 
 	/// Opens the circle on the primary photo, which the widget shows, whichever photo is framed.
 	private func frameWidgetPicture() {
+		guard !mode.isTransitioningPhoto, let primaryID = mode.editor.primaryPhotoID else { return }
 		Task {
-			guard let photo = await mode.widgetFramingSource() else { return }
-			widgetPictureSource = IdentifiableImage(image: photo)
+			guard let photo = await mode.widgetFramingSource(), mode.editor.primaryPhotoID == primaryID else { return }
+			widgetCropRequest = WidgetCropRequest(
+				primaryPhotoID: primaryID, image: photo,
+				initialCrop: mode.editor.widgetCropStart(photoSize: CropGeometry.pixelSize(of: photo)))
 		}
 	}
 }

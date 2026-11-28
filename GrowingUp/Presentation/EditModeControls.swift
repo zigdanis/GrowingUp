@@ -78,7 +78,7 @@ struct EditModeControls: View {
 		}
 		.accessibilityHidden(true)
 		.overlay {
-			PersonPhotoMenu(presenter: mode.editor, photoRequest: $photoRequest) {
+			PersonPhotoMenu(mode: mode, photoRequest: $photoRequest) {
 				Color.clear.contentShape(.rect)
 			}
 			.buttonStyle(.plain)
@@ -103,7 +103,7 @@ struct EditModeControls: View {
 			}
 		}
 		.buttonStyle(.plain)
-		.disabled(mode.photo == nil)
+		.disabled(mode.editor.primaryPhoto == nil || mode.isTransitioningPhoto)
 		.accessibilityLabel(Text("Widget picture"))
 		.accessibilityIdentifier("editor.widgetPhoto.reframe")
 	}

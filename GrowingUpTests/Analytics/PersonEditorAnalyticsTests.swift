@@ -11,7 +11,7 @@ final class PersonEditorAnalyticsTests: XCTestCase {
 		let (mode, analytics) = makeMode(person: Person.createPerson())
 		mode.show(.date)
 		mode.show(.time)
-		mode.placePhoto(.whole(image()), from: .camera)
+		await mode.placePhoto(.whole(image()), from: .camera)
 		mode.placeWidgetPicture(.whole(image()))
 		mode.editor.removeMainPhoto()
 		XCTAssertEqual(

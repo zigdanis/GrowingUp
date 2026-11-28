@@ -6,7 +6,8 @@ import SwiftUI
 /// frames that photo; a badge marks the latest one, which stands for the person today and on the widget.
 ///
 /// An undated photo's pill asks when it was taken, in amber. After a photo is added, a brief note says which date it
-/// brought.
+/// brought. A single photo has nothing to choose from, so it shows its pill without a strip, which leaves the controls
+/// room at the largest text sizes.
 struct EditModePhotoTimeline: View {
 	static let thumbnailSize = CGSize(width: 44, height: 56)
 
@@ -19,7 +20,9 @@ struct EditModePhotoTimeline: View {
 			if let selected = mode.editor.selectedPhoto {
 				row(selected)
 			}
-			strip
+			if mode.editor.photos.count > 1 {
+				strip
+			}
 			if let status = mode.statusMessage {
 				Text(status)
 					.font(.caption.weight(.semibold))
@@ -93,7 +96,7 @@ struct EditModePhotoTimeline: View {
 		let isSelected = draft.id == mode.editor.selectedPhotoID
 		let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
 		return Button {
-			guard !isSelected else { return }
+			guard !isSelected, !mode.isTransitioningPhoto else { return }
 			haptics.play(.selectionChanged)
 			Task { await mode.selectPhoto(draft.id) }
 		} label: {
@@ -127,6 +130,7 @@ struct EditModePhotoTimeline: View {
 			}
 		}
 		.buttonStyle(.plain)
+		.disabled(mode.isTransitioningPhoto && !isSelected)
 		.accessibilityElement(children: .ignore)
 		.accessibilityLabel(Text("Photo"))
 		.accessibilityValue(Text(mode.summaryText(of: draft)))

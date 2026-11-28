@@ -28,7 +28,8 @@ struct PersonPagePhoto: View {
 		}
 	}
 
-	/// The photo whole on the leading half; on the trailing half, the same photo blurred and dimmed behind the age and controls.
+	/// The photo whole on the leading half; on the trailing half, the same photo blurred and dimmed behind the age and
+	/// controls.
 	private var panes: some View {
 		HStack(spacing: 0) {
 			ZStack {
@@ -38,11 +39,18 @@ struct PersonPagePhoto: View {
 			.frame(width: pageSize.width / 2)
 			ZStack {
 				Color.black
-				if let image = presenter.image {
-					filling(image).blur(radius: 60, opaque: true)
-				} else if presenter.showsMonogram {
-					PersonMonogram(id: person.id, name: person.name).blur(radius: 60, opaque: true)
+				// Crossfades with the leading pane, so both halves change photo together.
+				ZStack {
+					if let image = presenter.image {
+						filling(image).blur(radius: 60, opaque: true)
+							.id(presenter.activePhotoID)
+							.transition(.opacity)
+					} else if presenter.showsMonogram {
+						PersonMonogram(id: person.id, name: person.name).blur(radius: 60, opaque: true)
+							.transition(.opacity)
+					}
 				}
+				.animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: presenter.activePhotoID)
 				Color.black.opacity(0.45)
 				scrim
 			}

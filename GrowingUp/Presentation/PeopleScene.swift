@@ -1,3 +1,4 @@
+import Combine
 import Core
 import StoreKit
 import SwiftUI
@@ -41,7 +42,8 @@ struct PeopleScene: View {
 		self.preferredColorScheme = preferredColorScheme
 		_pictures = State(
 			initialValue: MosaicPicturesPresenter(
-				loadThumbnail: presenter.configurator.loadThumbnail, analytics: presenter.configurator.analytics))
+				loadThumbnail: presenter.configurator.loadThumbnail, analytics: presenter.configurator.analytics,
+				calendar: presenter.referenceClock.calendar))
 		_preserved = State(
 			initialValue: PreservedDataPresenter(gateway: presenter.configurator.preservedStores, analytics: presenter.configurator.analytics))
 		_backup = State(
@@ -105,10 +107,15 @@ struct PeopleScene: View {
 			await preserved.refresh()
 			await backup.lookForBackupToRestore(libraryIsEmpty: presenter.persons.isEmpty)
 		}
-		.task(id: MosaicPicturesRequest(persons: presenter.persons, referenceDay: presenter.referenceClock.day)) {
+		.task(
+			id: MosaicPicturesRequest(persons: presenter.persons, referenceDay: presenter.referenceClock.day, today: presenter.referenceClock.today)
+		) {
 			let clock = presenter.referenceClock
 			await pictures.load(presenter.persons, referenceDay: clock.day, today: clock.today)
 		}
+		// Midnight, or a change of clock or time zone, while the app is open moves today on; a saved day that arrives with
+		// it returns the app to the present.
+		.onReceive(Self.dayChanges) { _ in presenter.handleDayChange() }
 		// Back in the app, whatever could not be read before gets another try, such as after the device was unlocked.
 		.task(id: scenePhase) {
 			guard scenePhase == .active else { return }
@@ -153,10 +160,14 @@ struct PeopleScene: View {
 				hinter?.appBecameActive()
 				presenter.configurator.iCloudBackup?.appBecameActive()
 			case .background:
+				presenter.settleReferenceDay()
 				prompter?.appEnteredBackground()
 				hinter?.appEnteredBackground()
 				presenter.configurator.iCloudBackup?.flushPendingBackup()
-			default: prompter?.appResignedActive()
+			default:
+				// A day a drag left in memory is written before the app may be suspended.
+				presenter.settleReferenceDay()
+				prompter?.appResignedActive()
 			}
 		}
 		// The widget hint takes its place while the viewer covers the mosaic, once the cover has grown over it.
@@ -304,9 +315,20 @@ struct PeopleScene: View {
 		// The mosaic shows again, with the strip if it took its place under the viewer: now the launch counts.
 		presenter.noteWidgetHintSeen()
 	}
+}
+
+extension PeopleScene {
+	/// Midnight passing and significant clock or time-zone changes, on the main thread whichever thread posts them.
+	fileprivate static var dayChanges: AnyPublisher<Void, Never> {
+		NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+			.merge(with: NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification))
+			.map { _ in () }
+			.receive(on: DispatchQueue.main)
+			.eraseToAnyPublisher()
+	}
 
 	/// The whole window, safe areas included, whose shape picks the layout like the viewer's pages.
-	private func windowSize(of geometry: GeometryProxy) -> CGSize {
+	fileprivate func windowSize(of geometry: GeometryProxy) -> CGSize {
 		let insets = geometry.safeAreaInsets
 		return CGSize(
 			width: geometry.size.width + insets.leading + insets.trailing, height: geometry.size.height + insets.top + insets.bottom)

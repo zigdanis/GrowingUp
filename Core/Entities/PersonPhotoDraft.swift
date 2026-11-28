@@ -51,6 +51,8 @@ public struct PersonPhotoDraft: Equatable, Sendable, Identifiable {
 			takenDay: takenDay, ageYears: ageYears, source: source, exifDay: exifDay, addedAt: addedAt)
 	}
 
+	public var isDated: Bool { precision != .none }
+
 	/// Every picture of the photo: the portrait picture and the original, when there is one.
 	public var images: [PersonImage] {
 		[appImage] + (originalImage.map { [$0] } ?? [])

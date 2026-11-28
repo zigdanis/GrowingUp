@@ -12,6 +12,8 @@ struct PersonOverviewScene: View {
 	/// The day the viewer looks at; nil for the present, which ticks every second.
 	let referenceDay: CalendarDay?
 	let today: CalendarDay
+	/// The reference clock's calendar, whose time zone decides the day of a birth or a photo, as on the mosaic.
+	let calendar: Calendar
 	/// Whether the time ruler's dock is open over the page, which a tap on the page folds instead of editing.
 	let isDockOpen: Bool
 	/// Whether the time ruler shows only its clock button, which leaves the birthday line its place.
@@ -39,6 +41,9 @@ struct PersonOverviewScene: View {
 	@State private var isPlayingCelebration = false
 	/// VoiceOver lands on the age of a page the pager arrives at, such as after its "Next person" action.
 	@AccessibilityFocusState private var isAgeFocused: Bool
+	/// How far the caption keeps above the amber capsule, which grows with the text up to its own largest size.
+	@ScaledMetric(relativeTo: .headline)
+	private var captionClearance: CGFloat = 72
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.haptics)
@@ -49,7 +54,7 @@ struct PersonOverviewScene: View {
 	init(
 		person: Person, isSelected: Bool, isEditing: Bool, configurator: SceneConfigurator, safeAreaInsets: EdgeInsets,
 		layout: PersonPageLayout, pageSize: CGSize, windowControlsWidth: CGFloat, referenceDay: CalendarDay?, today: CalendarDay,
-		isDockOpen: Bool, isDockClosed: Bool, onDismissDock: @escaping () -> Void, onEdit: @escaping () -> Void,
+		calendar: Calendar, isDockOpen: Bool, isDockClosed: Bool, onDismissDock: @escaping () -> Void, onEdit: @escaping () -> Void,
 		onClose: @escaping () -> Void, onNext: (() -> Void)?,
 		onPrevious: (() -> Void)?
 	) {
@@ -57,6 +62,7 @@ struct PersonOverviewScene: View {
 		self.isSelected = isSelected
 		self.referenceDay = referenceDay
 		self.today = today
+		self.calendar = calendar
 		self.isDockOpen = isDockOpen
 		self.isDockClosed = isDockClosed
 		self.onDismissDock = onDismissDock
@@ -70,7 +76,7 @@ struct PersonOverviewScene: View {
 		self.pageSize = pageSize
 		self.windowControlsWidth = windowControlsWidth
 		now = configurator.now
-		_presenter = State(initialValue: OverviewPresenter(loadImage: configurator.loadImage))
+		_presenter = State(initialValue: OverviewPresenter(loadImage: configurator.loadImage, calendar: calendar))
 	}
 
 	var body: some View {
@@ -133,7 +139,7 @@ struct PersonOverviewScene: View {
 			burstStarted = nil
 			stopCelebrating()
 		}
-		.task(id: PersonPictureCandidates.ids(of: person, on: referenceDay, today: today)) {
+		.task(id: PersonPictureCandidates.ids(of: person, on: referenceDay, today: today, calendar: calendar)) {
 			await presenter.load(person: person, referenceDay: referenceDay, today: today)
 		}
 		.onChange(of: isSelected) { _, selected in
@@ -175,6 +181,13 @@ struct PersonOverviewScene: View {
 
 	private var ticksLive: Bool { isSelected && referenceDay == nil }
 
+	/// Whether the caption shows: never over the open dock, and when it names a photo, only once that photo is on screen,
+	/// so a photo that failed to load never gets a date under the monogram. Before birth it names the day of birth.
+	private var showsCaption: Bool {
+		guard !isDockOpen, !presenter.footerText.isEmpty else { return false }
+		return presenter.isUnborn || (presenter.activePhotoID != nil && !presenter.showsMonogram)
+	}
+
 	private func tick(_ person: Person) {
 		presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: today, isSelected: isSelected)
 	}
@@ -213,15 +226,16 @@ struct PersonOverviewScene: View {
 					.padding(.bottom, 16)
 					// The line gets its full height first, ahead of the age above it.
 					.layoutPriority(2)
-			} else if referenceDay != nil, !isDockOpen, !presenter.footerText.isEmpty {
+			} else if referenceDay != nil, showsCaption {
 				// Above the amber capsule, which takes the birthday line's place.
 				Text(presenter.footerText)
 					.font(.subheadline.weight(.medium))
 					.foregroundStyle(.white.opacity(0.85))
 					.shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+					.multilineTextAlignment(.center)
 					.frame(maxWidth: .infinity)
 					.padding(.horizontal, 24)
-					.padding(.bottom, 72)
+					.padding(.bottom, min(captionClearance, 96))
 					.accessibilityIdentifier(isSelected ? "person.photoCaption" : "")
 			}
 		}

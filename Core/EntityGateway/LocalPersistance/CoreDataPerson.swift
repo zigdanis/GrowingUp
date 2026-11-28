@@ -78,9 +78,10 @@ extension CoreDataPerson {
 	}
 
 	/// Saves `parameters`, with the photo timeline they give over the photos stored so far; the main picture, its
-	/// original and its region are those of the primary photo, which the widget and older readers show.
-	public func populate(with parameters: AddPersonParameters, now: Date = Date(), calendar: Calendar = .current) {
-		let timeline = Self.unique(parameters.timelineDrafts(replacing: storedPhotos, now: now, calendar: calendar).map(\.photo))
+	/// original and its region are those of the primary photo, which the widget and older readers show. A timeline beyond
+	/// `Constants.photosPerPersonLimit` photos throws before anything changes.
+	public func populate(with parameters: AddPersonParameters, now: Date = Date(), calendar: Calendar = .current) throws {
+		let timeline = try parameters.savedTimeline(replacing: storedPhotos, now: now, calendar: calendar).map(\.photo)
 		name = parameters.name
 		birthdate = parameters.combinedDate()
 		widgetPicId = parameters.widgetImage?.id.uuidString
@@ -109,12 +110,6 @@ extension CoreDataPerson {
 		for record in unused {
 			context.delete(record)
 		}
-	}
-
-	/// `photos` with each identity once, the first kept.
-	private static func unique(_ photos: [PersonPhoto]) -> [PersonPhoto] {
-		var seen = Set<UUID>()
-		return photos.filter { seen.insert($0.id).inserted }
 	}
 
 }

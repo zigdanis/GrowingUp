@@ -18,7 +18,9 @@ struct TimeTravelDock: View {
 	let birthDay: CalendarDay?
 	let marks: [TimeRulerMark]
 	let isShifted: Bool
-	let onSelect: (CalendarDay) -> Void
+	/// Moves to a day; `persist` is false while the ruler is dragged, whose day `onSettle` writes once it rests.
+	let onSelect: (_ day: CalendarDay, _ persist: Bool) -> Void
+	let onSettle: () -> Void
 	let onToday: () -> Void
 	let onPickDate: () -> Void
 	let onCollapse: () -> Void
@@ -31,11 +33,15 @@ struct TimeTravelDock: View {
 
 	var body: some View {
 		VStack(spacing: 6) {
-			grabber
-			header
+			VStack(spacing: 6) {
+				grabber
+				header
+			}
+			// A drag down from the grabber or the header folds the panel too, alongside their own taps.
+			.simultaneousGesture(collapseDrag)
 			TimeRuler(
 				scale: scale, currentDay: currentDay, today: today, birthDay: birthDay, marks: marks, isShifted: isShifted,
-				onSelect: onSelect, onToday: onToday, onPickDate: onPickDate)
+				onSelect: onSelect, onSettle: onSettle, onToday: onToday, onPickDate: onPickDate)
 		}
 		.padding(.horizontal, 14)
 		.padding(.bottom, 14)
@@ -113,9 +119,13 @@ struct TimeTravelDock: View {
 		TimeTravelGlass(shape: Self.shape)
 			.contentShape(Self.shape)
 			.onTapGesture {}
-			.highPriorityGesture(
-				DragGesture(minimumDistance: 12).onEnded { drag in
-					if drag.translation.height > 30, drag.translation.height > abs(drag.translation.width) { onCollapse() }
-				})
+			.highPriorityGesture(collapseDrag)
+	}
+
+	/// A mostly downward drag of more than 30 points, which folds the panel.
+	private var collapseDrag: some Gesture {
+		DragGesture(minimumDistance: 12).onEnded { drag in
+			if drag.translation.height > 30, drag.translation.height > abs(drag.translation.width) { onCollapse() }
+		}
 	}
 }
