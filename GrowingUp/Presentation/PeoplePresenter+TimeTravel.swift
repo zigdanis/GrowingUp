@@ -44,6 +44,8 @@ extension PeoplePresenter {
 	/// Folds the dock: away in the present, into the amber capsule on another day.
 	func collapseTimeTravel() {
 		guard timeTravelDock == .open else { return }
+		// A fling still settling as the ruler goes keeps the day it reached.
+		referenceClock.flushPersistence()
 		timeTravelDock = referenceClock.isShifted ? .compact : .closed
 	}
 
@@ -56,9 +58,9 @@ extension PeoplePresenter {
 
 	/// Keeps the saved day valid for the people now stored, as at launch, on return to the app and after every change;
 	/// the dock follows a day that returned to the present. Until the people are read there is nothing to keep it valid
-	/// for: an unread or unreadable library is not an empty one, so the saved day waits for a read that succeeds.
+	/// for: an unread or unreadable library is not an empty one, so the saved day waits until the people read are in.
 	func normalizeReferenceDay() {
-		guard library.state == .loaded else { return }
+		guard hasLoadedPeople else { return }
 		referenceClock.normalize(range: referenceRange)
 		if storedPersons.isEmpty {
 			timeTravelDock = .closed

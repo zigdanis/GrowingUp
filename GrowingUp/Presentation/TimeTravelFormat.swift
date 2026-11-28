@@ -51,8 +51,8 @@ enum TimeTravelFormat {
 		AgeSummary(birthday: start.startOfDay(in: calendar), now: end.startOfDay(in: calendar), finestUnit: .days, calendar: calendar)
 	}
 
-	/// When a photo was taken, as closely as it is known: "Jun 3, 2021", "June 2021", "2021", "at 3 years" or "as a
-	/// newborn"; nil for an undated photo.
+	/// When a photo was taken, as closely as it is known: "Jun 3, 2021", "June 2021", "2021", "at 3 years" or "under a
+	/// year old"; nil for an undated photo.
 	static func photoDate(
 		precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?, locale: Locale, calendar: Calendar
 	) -> String? {
@@ -62,7 +62,7 @@ enum TimeTravelFormat {
 		case .year: return takenDay.map { String($0.year) }
 		case .age:
 			return ageYears.map { years in
-				guard years > 0 else { return String(localized: "as a newborn", locale: locale) }
+				guard years > 0 else { return String(localized: "under a year old", locale: locale) }
 				return String(localized: "at \(AgeUnitValue(value: years, unit: .years).localizedString(locale: locale))", locale: locale)
 			}
 		case .none: return nil

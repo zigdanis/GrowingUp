@@ -78,19 +78,22 @@ extension CoreDataPerson {
 	}
 
 	/// Saves `parameters`, with the photo timeline they give over the photos stored so far; the main picture, its
-	/// original and its region are those of the primary photo, which the widget and older readers show. A timeline beyond
-	/// `Constants.photosPerPersonLimit` photos throws before anything changes.
+	/// original and its region are those of the primary photo, which the widget and older readers show. A `.legacy` photo
+	/// another photo took over from is saved as an ordinary undated one, so it never reclaims its place on a later day;
+	/// see `PersonPhoto.settlingLegacy`. A timeline beyond `Constants.photosPerPersonLimit` photos, or with a date no
+	/// photo can have, throws before anything changes.
 	public func populate(with parameters: AddPersonParameters, now: Date = Date(), calendar: Calendar = .current) throws {
-		let timeline = try parameters.savedTimeline(replacing: storedPhotos, now: now, calendar: calendar).map(\.photo)
+		let drafts = try parameters.savedTimeline(replacing: storedPhotos, now: now, calendar: calendar).map(\.photo)
+		let birthday = CalendarDay(date: parameters.combinedDate(), calendar: calendar)
+		let today = CalendarDay.today(now: now, calendar: calendar)
+		let timeline = PersonPhoto.settlingLegacy(drafts, birthday: birthday, today: today, calendar: calendar)
 		name = parameters.name
 		birthdate = parameters.combinedDate()
 		widgetPicId = parameters.widgetImage?.id.uuidString
 		widgetPicCrop = parameters.widgetImage?.crop?.storedValue
 		celebratesBirthdays = parameters.celebratesBirthdays
 		replacePhotos(with: timeline)
-		let primary = PersonPhoto.primary(
-			of: timeline, birthday: CalendarDay(date: birthdate, calendar: calendar), today: .today(now: now, calendar: calendar),
-			calendar: calendar)
+		let primary = PersonPhoto.primary(of: timeline, birthday: birthday, today: today, calendar: calendar)
 		appPicId = primary?.appPicId.uuidString
 		originalPicId = primary?.originalPicId?.uuidString
 		appPicCrop = primary?.appPicCrop?.storedValue

@@ -31,6 +31,11 @@ final class PeoplePresenter {
 	}
 	/// Whether the people are read yet; until then the mosaic offers no first person, as the library may not be empty.
 	let library: PeopleLibrary
+	/// Whether `persons` holds the people the library read, which `library` may say are loaded a moment before; the time
+	/// ruler's saved day is kept valid only for people that are here.
+	private(set) var hasLoadedPeople = false
+	/// The load under way, which a call that comes meanwhile waits for rather than returning before its people are in.
+	@ObservationIgnored private var loadTask: Task<Void, Never>?
 	/// Whether a long press put the mosaic in reordering, where tiles drag to new places instead of opening the viewer.
 	private(set) var isReordering = false
 	/// How much of the time ruler shows, shared by the mosaic and the viewer so a tile opens with the ruler as it was. A
@@ -60,39 +65,6 @@ final class PeoplePresenter {
 	var editMode: PersonEditModePresenter? {
 		guard let inPlaceEditMode, inPlaceEditMode.editor === editor, isViewing else { return nil }
 		return inPlaceEditMode
-	}
-
-	/// Reads the people until a read succeeds, such as at launch, from Retry or on return to the app; once they are
-	/// loaded, the presenter keeps them itself and a later call changes nothing, whatever is open.
-	func load() async {
-		guard let result = await library.read() else { return }
-		switch result {
-		case .success(let loaded):
-			persons = loaded.sorted()
-			storedOrders = Dictionary(persons.map { ($0.id, $0.displayOrder) }, uniquingKeysWith: { first, _ in first })
-			configurator.analytics.update(AnalyticsContext(people: persons))
-			selectWidgetPerson()
-			if pendingAdd { addFromWidget() }
-		case .failure:
-			// The mosaic shows the people as unavailable, with Retry, instead of an alert over an empty library.
-			configurator.noteSetback()
-			// A link that came before a failed read must not open the editor or a person after a later successful one.
-			pendingAdd = false
-			pendingWidgetIndex = nil
-			pendingWidgetID = nil
-		}
-	}
-
-	/// Reads the people again after a restore added some to the store. A restore only adds, so whoever is shown stays.
-	func reloadAfterRestore() async {
-		defer { reloadWidgets() }
-		guard library.state == .loaded, let stored = try? await configurator.fetchUseCase.fetchPersons() else { return }
-		let shown = Set(persons.map(\.id))
-		let added = stored.filter { !shown.contains($0.id) }
-		guard !added.isEmpty else { return }
-		persons = (persons + added).sorted()
-		for person in added { storedOrders[person.id] = person.displayOrder }
-		configurator.analytics.update(AnalyticsContext(people: persons.filter { $0.id != leavingID }))
 	}
 
 	/// Opens a new person's empty edit mode in the cover, grown out of the "Add" button; Done adds them to the end of the
@@ -284,7 +256,8 @@ final class PeoplePresenter {
 		self.editor = editor
 		// The edit mode opens on the photo the viewer shows on its day.
 		inPlaceEditMode = PersonEditModePresenter(
-			editor: editor, now: configurator.now, referenceDay: referenceClock.day, onCancel: { [weak self, weak editor] in self?.cancelEditing(editor) })
+			editor: editor, now: configurator.now, referenceDay: referenceClock.day, calendar: referenceClock.calendar,
+			onCancel: { [weak self, weak editor] in self?.cancelEditing(editor) })
 		configurator.analytics.track(.personEditorOpened(isNewPerson: person == nil, source: source))
 	}
 
@@ -350,5 +323,59 @@ final class PeoplePresenter {
 		configurator.analytics.track(mutation.analyticsEvent(previous: previous, people: stored))
 		if ownsNavigation { endEditing(mutation.editorOutcome) }
 		reloadWidgets()
+	}
+}
+
+// MARK: - Loading
+
+extension PeoplePresenter {
+	/// Reads the people until a read succeeds, such as at launch, from Retry or on return to the app; once they are
+	/// loaded, the presenter keeps them itself and a later call changes nothing, whatever is open.
+	///
+	/// Calls that overlap, as at launch and on becoming active, share one load and all return once its people are in
+	/// `persons`, so whatever a caller does next sees them.
+	func load() async {
+		if let loadTask {
+			await loadTask.value
+			return
+		}
+		let task = Task { await performLoad() }
+		loadTask = task
+		await task.value
+		if loadTask == task { loadTask = nil }
+	}
+
+	private func performLoad() async {
+		guard let result = await library.read() else { return }
+		switch result {
+		case .success(let loaded):
+			persons = loaded.sorted()
+			hasLoadedPeople = true
+			normalizeReferenceDay()
+			storedOrders = Dictionary(persons.map { ($0.id, $0.displayOrder) }, uniquingKeysWith: { first, _ in first })
+			configurator.analytics.update(AnalyticsContext(people: persons))
+			selectWidgetPerson()
+			if pendingAdd { addFromWidget() }
+		case .failure:
+			// The mosaic shows the people as unavailable, with Retry, instead of an alert over an empty library.
+			configurator.noteSetback()
+			// A link that came before a failed read must not open the editor or a person after a later successful one.
+			pendingAdd = false
+			pendingWidgetIndex = nil
+			pendingWidgetID = nil
+		}
+	}
+
+	/// Reads the people again after a restore added some to the store. A restore only adds, so whoever is shown stays.
+	func reloadAfterRestore() async {
+		defer { reloadWidgets() }
+		guard library.state == .loaded, let stored = try? await configurator.fetchUseCase.fetchPersons() else { return }
+		let shown = Set(persons.map(\.id))
+		let added = stored.filter { !shown.contains($0.id) }
+		guard !added.isEmpty else { return }
+		persons = (persons + added).sorted()
+		hasLoadedPeople = true
+		for person in added { storedOrders[person.id] = person.displayOrder }
+		configurator.analytics.update(AnalyticsContext(people: persons.filter { $0.id != leavingID }))
 	}
 }

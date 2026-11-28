@@ -165,7 +165,8 @@ struct PersonViewer: View {
 	}
 
 	/// A hardware keyboard's keys for the shown page: the arrows page through people, Return edits the shown person and
-	/// Escape returns to the mosaic. Edit mode takes the keys over while it is open.
+	/// Escape returns to the mosaic, or first closes the time ruler's calendar over the page. Edit mode takes the keys
+	/// over while it is open.
 	@ViewBuilder private var keyboardCommands: some View {
 		if presenter.editMode == nil, !presenter.isAddingPerson,
 			let person = presenter.persons.first(where: { $0.id == presenter.selectedID })
@@ -180,7 +181,14 @@ struct PersonViewer: View {
 						// As a tap on the page does.
 						haptics.play(.editEntered)
 						presenter.edit(person)
-					}, close: presenter.closeViewer)
+					},
+					close: {
+						guard !isShowingTimeCalendar else {
+							isShowingTimeCalendar = false
+							return
+						}
+						presenter.closeViewer()
+					})
 			)
 			.frame(width: 0, height: 0)
 		}

@@ -2,8 +2,9 @@ import Core
 import SwiftUI
 
 /// The dock's two-scale ruler under a fixed needle: months and years above, to fly through years, and days below, to land
-/// on one. Both scales show the same day; the one being dragged sets it and the other follows. The needle is cyan in the
-/// present and amber on any other day.
+/// on one. Both scales show the same day; the one being dragged sets it and the other follows. Touching one while the
+/// other still flings hands the day to the one touched; see `TimeRulerDriver`. The needle is cyan in the present and
+/// amber on any other day.
 ///
 /// Passing a month or a day ticks, a photo knocks softly, a birthday firmly and today with a detent, yet nothing pulls
 /// the ruler back to today: the "Today" button returns there at once. VoiceOver adjusts the day a month at a time, with
@@ -23,8 +24,8 @@ struct TimeRuler: View {
 	let onSettle: () -> Void
 	let onToday: () -> Void
 	let onPickDate: () -> Void
-	@State private var isMonthDriving = false
-	@State private var isDayDriving = false
+	/// The scale setting the day; nil while neither moves.
+	@State private var driver: TimeRulerDriver?
 	/// The day of the month the month scale keeps, even through shorter months.
 	@State private var preservedDay: Int
 	@Environment(\.haptics)
@@ -62,12 +63,12 @@ struct TimeRuler: View {
 				VStack(spacing: 2) {
 					TimeRulerMonthTrack(
 						scale: scale, currentDay: currentDay, preservedDay: preservedDay, today: today, birthDay: birthDay, marks: marks,
-						followsInstantly: isDayDriving, isDriving: $isMonthDriving, onScrub: { select($0, persist: false) },
+						followsInstantly: driver == .day, isDriving: isDriving(.month), onScrub: { select($0, persist: false) },
 						onJump: { select($0) })
 					if !usesDayButtons {
 						TimeRulerDayTrack(
 							scale: scale, currentDay: currentDay, today: today, birthDay: birthDay, marks: marks, isShifted: isShifted,
-							followsInstantly: isMonthDriving, isDriving: $isDayDriving, onScrub: { select($0, persist: false) },
+							followsInstantly: driver == .month, isDriving: isDriving(.day), onScrub: { select($0, persist: false) },
 							onJump: { select($0) })
 					}
 				}
@@ -100,12 +101,28 @@ struct TimeRuler: View {
 		}
 		.onChange(of: currentDay) { _, day in
 			// A drag along the months keeps its day of the month; any other move starts from the day it lands on.
-			if !isMonthDriving { preservedDay = day.day }
+			if driver != .month { preservedDay = day.day }
 		}
-		// The day a drag moved through is written once, where it comes to rest.
-		.onChange(of: isMonthDriving || isDayDriving) { _, isDriving in
+		// The day a drag moved through is written once, where it comes to rest; a hand-over keeps it moving.
+		.onChange(of: driver != nil) { _, isDriving in
 			if !isDriving { onSettle() }
 		}
+		// A ruler folded away mid-fling keeps the day it reached.
+		.onDisappear { onSettle() }
+	}
+
+	/// Whether `scale` sets the day: setting it true hands the day to `scale`, and false lets go only while it holds it,
+	/// so a scale that lost the day to the other one cannot take it from it again.
+	private func isDriving(_ scale: TimeRulerDriver) -> Binding<Bool> {
+		Binding(
+			get: { driver == scale },
+			set: { driving in
+				if driving {
+					driver = scale
+				} else if driver == scale {
+					driver = nil
+				}
+			})
 	}
 
 	/// Whether the text is too large for the day scale's numbers, which give way to buttons.

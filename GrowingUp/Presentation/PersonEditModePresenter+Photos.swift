@@ -16,11 +16,10 @@ extension PersonEditModePresenter {
 			precision: draft.precision, takenDay: draft.takenDay, ageYears: draft.ageYears, locale: locale, calendar: calendar)
 	}
 
-	/// How old the person was in the photo, such as "1 month", or "Before birth"; nil while undated.
+	/// How old the person was in the photo, such as "1 month", or "Before birth"; nil while undated, and for a photo
+	/// dated by age, whose date already says it.
 	func ageText(of draft: PersonPhotoDraft) -> String? {
-		if draft.precision == .age, let years = draft.ageYears {
-			return AgeUnitValue(value: max(years, 0), unit: .years).localizedString(locale: locale)
-		}
+		guard draft.precision != .age else { return nil }
 		let birth = editor.birthDay
 		guard let anchor = draft.photo.anchorDay(birthday: birth, today: editor.photoToday, calendar: calendar) else { return nil }
 		guard anchor >= birth else { return String(localized: "Before birth", locale: locale) }
@@ -47,9 +46,16 @@ extension PersonEditModePresenter {
 		return parts.joined(separator: " · ")
 	}
 
-	/// The ages a photo can be dated at, up to the person's age today, however old they are.
+	/// An age on the date card's wheel, such as "3 years", or "Under 1" for a baby not a year old yet.
+	func ageChoice(_ years: Int) -> String {
+		TimeTravelFormat.shortPhotoDate(precision: .age, takenDay: nil, ageYears: years, locale: locale, calendar: calendar)
+	}
+
+	/// The ages a photo can be dated at: up to the person's age today, which moves on at midnight while edit mode stays
+	/// open, and never beyond `PersonPhoto.maximumAgeYears`, which no save accepts.
 	var photoAges: ClosedRange<Int> {
-		0...max(0, calendar.dateComponents([.year], from: editor.birthday, to: editor.maximumBirthday).year ?? 0)
+		let years = calendar.dateComponents([.year], from: editor.birthday, to: editor.photoToday.endOfDay(in: calendar)).year ?? 0
+		return 0...min(max(0, years), PersonPhoto.maximumAgeYears)
 	}
 
 	/// The earliest day a photo can be dated on, ten months before birth, as for an ultrasound.

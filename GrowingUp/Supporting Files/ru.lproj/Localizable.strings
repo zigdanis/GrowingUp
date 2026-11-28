@@ -507,9 +507,9 @@
 "Photo · %@" = "Фото · %@";
 "Birthday · %@" = "День рождения · %@";
 
-/* A photo dated by age, such as "at 3 years" or "as a newborn", and a thumbnail's caption for an age under a year. */
+/* A photo dated by age, such as "at 3 years" or "under a year old", and a thumbnail's caption for an age under a year. */
 "at %@" = "в %@";
-"as a newborn" = "новорождённым";
+"under a year old" = "до года";
 "Under 1" = "до года";
 
 /* Photo timeline in edit mode. */
@@ -529,6 +529,7 @@
 "Next year" = "Следующий год";
 "Use photo date" = "Взять дату из фото";
 "Clear date" = "Убрать дату";
+"Set age" = "Указать возраст";
 "Remove photo" = "Удалить фото";
 "Remove this photo" = "Удалить это фото";
 "Up to %lld photos per person" = "Не больше %lld фото на человека";

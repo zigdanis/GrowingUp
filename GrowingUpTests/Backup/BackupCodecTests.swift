@@ -156,4 +156,46 @@ extension BackupCodecTests {
 			) { XCTAssertEqual($0 as? BackupError, .notABackup) }
 		}
 	}
+
+	// MARK: - Pictures kept
+
+	func testAWidgetPictureThatOutlivedEveryPortraitStays() throws {
+		let widget = UUID()
+		let crop = PhotoCrop(minX: 0.2, minY: 0.1, width: 0.5, height: 0.375)
+		let portrait = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .day, takenDay: CalendarDay(year: 2024, month: 1, day: 10), source: .manual,
+			addedAt: Date(timeIntervalSince1970: 1))
+		let person = BackupPerson(
+			Person(
+				id: UUID(), name: "Mia", birthday: Date(timeIntervalSince1970: 1_600_000_000), appPicId: portrait.appPicId,
+				widgetPicId: widget, isOnWidget: true, createdDate: Date(timeIntervalSince1970: 1_600_000_000), widgetPicCrop: crop,
+				photos: [portrait]))
+
+		let kept = person.keepingPictures([widget], today: CalendarDay(year: 2026, month: 11, day: 28))
+
+		XCTAssertEqual(kept.photos, [])
+		XCTAssertNil(kept.appPicId)
+		XCTAssertEqual(kept.widgetPicId, widget, "The widget picture alone still shows the person")
+		XCTAssertEqual(kept.widgetPicCrop, crop)
+	}
+
+	func testALegacyPhotoTakenOverBeforeTheBackupStaysUndatedOnceRestored() throws {
+		let today = CalendarDay(year: 2026, month: 11, day: 28)
+		let createdDate = Date(timeIntervalSince1970: 1_600_000_000)
+		let legacy = PersonPhoto.legacy(appPicId: UUID(), originalPicId: nil, appPicCrop: nil, addedAt: createdDate)
+		let fresh = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .day, takenDay: today, source: .manual, addedAt: Date(timeIntervalSince1970: 1_795_867_200))
+		let person = BackupPerson(
+			Person(
+				id: UUID(), name: "Mia", birthday: createdDate, appPicId: fresh.appPicId, widgetPicId: nil, isOnWidget: false,
+				createdDate: createdDate, photos: [legacy, fresh]))
+
+		let restored = try person.restorable(today: today)
+
+		XCTAssertEqual(restored.photos?.first { $0.id == legacy.id }?.source, .unspecified)
+		XCTAssertEqual(restored.appPicId, fresh.appPicId)
+		let photos = try XCTUnwrap(restored.photos).map(\.photo)
+		let birthDay = CalendarDay(date: createdDate)
+		XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: birthDay, today: today.adding(days: 1))?.id, fresh.id)
+	}
 }

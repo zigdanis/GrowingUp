@@ -78,18 +78,55 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		XCTAssertEqual(presenter.celebrationID, 2, "Back in the present on a birthday, the confetti plays again")
 	}
 
-	func testTheCaptionSaysWhenThePhotoShownWasTaken() {
+	func testTheCaptionSaysWhenThePhotoShownWasTaken() async {
 		let presenter = makePresenter()
 		var person = child
 		person.photos = [photo(precision: .month, takenDay: CalendarDay(year: 2021, month: 6, day: 1)), photo(precision: .none, takenDay: nil)]
-		presenter.tick(person: person, now: now, referenceDay: CalendarDay(year: 2021, month: 8, day: 1), today: today)
+		await show(person, on: CalendarDay(year: 2021, month: 8, day: 1), in: presenter)
 		XCTAssertEqual(presenter.footerText, "Photo · June 2021")
 		person.photos = [photo(precision: .age, ageYears: 3)]
-		presenter.tick(person: person, now: now, referenceDay: CalendarDay(year: 2024, month: 1, day: 1), today: today)
+		await show(person, on: CalendarDay(year: 2024, month: 1, day: 1), in: presenter)
 		XCTAssertEqual(presenter.footerText, "Photo · at 3 years")
 		person.photos = [photo(precision: .none, takenDay: nil)]
-		presenter.tick(person: person, now: now, referenceDay: CalendarDay(year: 2024, month: 1, day: 1), today: today)
+		await show(person, on: CalendarDay(year: 2024, month: 1, day: 1), in: presenter)
 		XCTAssertEqual(presenter.footerText, "", "An undated photo has no date to show")
+	}
+
+	func testTheCaptionNamesThePhotoOnScreenWhileTheNextOneLoads() async {
+		let earlier = photo(precision: .month, takenDay: CalendarDay(year: 2021, month: 6, day: 1))
+		let later = photo(precision: .day, takenDay: CalendarDay(year: 2024, month: 1, day: 10))
+		var person = child
+		person.photos = [earlier, later]
+		let started = AsyncStream.makeStream(of: Void.self)
+		let gate = AsyncStream.makeStream(of: Void.self)
+		var isGated = false
+		let presenter = OverviewPresenter(
+			loadImage: { _ in
+				if isGated {
+					started.continuation.yield()
+					for await _ in gate.stream { break }
+				}
+				return UIImage()
+			}, calendar: calendar, locale: Locale(identifier: "en"))
+		await show(person, on: CalendarDay(year: 2022, month: 1, day: 1), in: presenter)
+		XCTAssertEqual(presenter.footerText, "Photo · June 2021")
+
+		isGated = true
+		let day = CalendarDay(year: 2024, month: 5, day: 1)
+		let loading = Task { await presenter.load(person: person, referenceDay: day, today: today) }
+		for await _ in started.stream { break }
+		presenter.tick(person: person, now: now, referenceDay: day, today: today)
+		XCTAssertEqual(presenter.activePhotoID, earlier.appPicId)
+		XCTAssertEqual(presenter.footerText, "Photo · June 2021", "The photo still on screen, not the one loading")
+
+		gate.continuation.yield()
+		await loading.value
+		XCTAssertEqual(presenter.activePhotoID, later.appPicId)
+		XCTAssertEqual(presenter.footerText, "Photo · Jan 10, 2024", "Named once it shows")
+
+		await presenter.load(person: person, referenceDay: CalendarDay(year: 2019, month: 1, day: 1), today: today)
+		presenter.tick(person: person, now: now, referenceDay: CalendarDay(year: 2019, month: 1, day: 1), today: today)
+		XCTAssertEqual(presenter.footerText, "Birthday · Jun 3, 2020", "Before birth the caption is the birthday")
 	}
 
 	func testThePhotoOfTheDayReplacesTheOneShownOnlyOnceItHasLoaded() async {
@@ -159,12 +196,12 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		XCTAssertEqual(presenter.accessibilityAge, "Day of birth 🎂, on June 3, 2020")
 	}
 
-	func testAPhotoAtAgeZeroIsANewbornsAndThumbnailsNameTheAge() {
+	func testAPhotoAtAgeZeroIsUnderAYearOldAndThumbnailsNameTheAge() async {
 		let presenter = makePresenter()
 		var person = child
 		person.photos = [photo(precision: .age, ageYears: 0)]
-		presenter.tick(person: person, now: now, referenceDay: CalendarDay(year: 2020, month: 9, day: 1), today: today)
-		XCTAssertEqual(presenter.footerText, "Photo · as a newborn")
+		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
+		XCTAssertEqual(presenter.footerText, "Photo · under a year old")
 		let english = Locale(identifier: "en")
 		func short(_ years: Int, _ locale: Locale) -> String {
 			TimeTravelFormat.shortPhotoDate(precision: .age, takenDay: nil, ageYears: years, locale: locale, calendar: calendar)
@@ -192,6 +229,12 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 	private var now: Date { date(2026, 11, 28, 15) }
 
 	private var child: Person { person(born: date(2020, 6, 3, 8)) }
+
+	/// The page on `day`, with the photo of that day loaded, as the person's page shows it.
+	private func show(_ person: Person, on day: CalendarDay, in presenter: OverviewPresenter) async {
+		presenter.tick(person: person, now: now, referenceDay: day, today: today)
+		await presenter.load(person: person, referenceDay: day, today: today)
+	}
 
 	private func makePresenter() -> OverviewPresenter {
 		OverviewPresenter(loadImage: { _ in UIImage() }, calendar: calendar, locale: Locale(identifier: "en"))

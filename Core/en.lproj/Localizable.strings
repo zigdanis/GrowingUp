@@ -25,6 +25,7 @@
 "Unable to add more than 6 persons" = "You can pin up to 6 people to the widget.";
 "Unable to add more than 20 people" = "The app keeps up to 20 people.";
 "Unable to keep more than 24 photos of one person" = "A person keeps up to 24 photos.";
+"Unable to save a photo dated at an age beyond 200 years" = "A photo can be dated at an age from 0 to 200 years.";
 "Failed initializing Core Data stack" = "Failed initializing Core Data stack";
 "Failed to get App Group URL" = "Failed to get App Group URL";
 

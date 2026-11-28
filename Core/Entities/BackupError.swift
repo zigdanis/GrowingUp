@@ -8,4 +8,6 @@ public enum BackupError: Error, Equatable, Sendable {
 	/// again may succeed; restoring without the photo would lose it for good, since a later restore skips people already
 	/// here.
 	case photoUnavailable
+	/// The library is larger than a backup may unpack to, so an export would write a file no import could open.
+	case tooLarge
 }

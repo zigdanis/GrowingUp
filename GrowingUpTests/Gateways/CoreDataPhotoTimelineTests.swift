@@ -190,6 +190,66 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 		XCTAssertEqual(try photoRecords(in: container), 0)
 	}
 
+	/// A newer photo saved on the day it was taken over an upgraded person's photo stays their photo on the days after:
+	/// the save makes the legacy photo an ordinary undated one.
+	func testAPhotoThatTookOverFromTheLegacyPhotoStaysPrimaryOnLaterDays() throws {
+		var utc = Calendar(identifier: .gregorian)
+		utc.timeZone = .gmt
+		// 2026-11-28 at noon.
+		let now = Date(timeIntervalSince1970: 1_795_867_200)
+		let dayN = CalendarDay.today(now: now, calendar: utc)
+		let legacyPicture = UUID()
+		let createdDate = Date(timeIntervalSince1970: 1_600_000_000)
+		let context = stack.persistentContainer.viewContext
+		let personID = try context.performAndWait {
+			let record = CoreDataPerson(context: context)
+			record.name = "Ada"
+			record.birthdate = birthday
+			record.createdDate = createdDate
+			record.appPicId = legacyPicture.uuidString
+			try context.save()
+			return try XCTUnwrap(record.id)
+		}
+		let legacy = PersonPhoto.legacy(appPicId: legacyPicture, originalPicId: nil, appPicCrop: nil, addedAt: createdDate)
+		let fresh = PersonPhotoDraft(
+			id: UUID(), appImage: PersonImage(id: UUID(), crop: .whole), originalImage: PersonImage(id: UUID(), uiImage: nil),
+			precision: .day, takenDay: dayN, source: .manual, addedAt: now)
+
+		try context.performAndWait {
+			let request = CoreDataPerson.fetchRequest()
+			let record = try XCTUnwrap(context.fetch(request).first { $0.id == personID })
+			XCTAssertEqual(record.person.photos, [legacy])
+			try record.populate(with: parameters(photos: [PersonPhotoDraft(legacy), fresh]), now: now, calendar: utc)
+			try context.save()
+		}
+
+		let reloaded = try XCTUnwrap(
+			try stack.persistentContainer.newBackgroundContext().performAndWait {
+				try CoreDataPerson.fetchRequest().execute().first?.person
+			})
+		XCTAssertEqual(reloaded.appPicId, fresh.appImage.id, "The widget shows the new photo")
+		XCTAssertEqual(reloaded.photos.first { $0.id == legacy.id }?.source, .unspecified, "The legacy photo is an ordinary one now")
+		for later in [dayN.adding(days: 1), dayN.adding(days: 30)] {
+			XCTAssertEqual(reloaded.primaryPhoto(today: later, calendar: utc)?.id, fresh.id, "Still the new photo on \(later)")
+		}
+	}
+
+	func testAnAgeNoPhotoCanHaveIsRefusedBeforeAnythingChanges() async throws {
+		let added = try await gateway.add(parameters: parameters(photos: [draft(.none, added: 1)]))
+		for years in [PersonPhoto.maximumAgeYears + 1, -1] {
+			let impossible = draft(.age, age: years, added: 2)
+			do {
+				_ = try await gateway.edit(person: added, with: parameters(photos: [impossible]))
+				XCTFail("An age of \(years) is refused")
+			} catch {
+				XCTAssertEqual(error as? CoreError, .invalidPhotoDate)
+			}
+		}
+		let unchanged = try await gateway.fetchPersons()
+		XCTAssertEqual(unchanged, [added], "The stored timeline stays as it was")
+		XCTAssertEqual(try photoRecords(), 1)
+	}
+
 	func testATimelineBeyondTheLimitIsRefusedAndAPhotoListedTwiceIsKeptOnce() async throws {
 		let tooMany = (0...Constants.photosPerPersonLimit).map { draft(.none, added: TimeInterval($0)) }
 		do {

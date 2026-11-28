@@ -49,9 +49,10 @@ struct TimeTravelCalendarCard: View {
 		.accessibilityIdentifier("timeTravel.calendar")
 	}
 
-	/// The ruler's range as instants the picker understands.
+	/// The ruler's range as instants the picker understands; the last day reaches to its last second, so a day whose
+	/// midnight a daylight saving change skips is still within it.
 	private var dates: ClosedRange<Date> {
-		range.lowerBound.startOfDay(in: calendar)...range.upperBound.startOfDay(in: calendar)
+		range.lowerBound.startOfDay(in: calendar)...range.upperBound.endOfDay(in: calendar)
 	}
 
 	private var selection: Binding<Date> {

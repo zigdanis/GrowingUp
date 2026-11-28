@@ -35,20 +35,30 @@ enum PhotoCaptureDate {
 		wallClock(exif: text).flatMap { day(of: $0, offset: offset, now: now, calendar: calendar) }
 	}
 
-	/// The seconds east of UTC of an EXIF offset: `Z`, or `±HH:MM` in ASCII digits up to 14 hours; nil for anything else.
+	/// The seconds east of UTC of an EXIF offset: `Z`, or `±HH:MM` in ASCII digits up to 14 hours, `±14:00` the
+	/// farthest any zone reaches; nil for anything else.
 	static func secondsFromGMT(offset: String) -> Int? {
 		if offset == "Z" { return 0 }
 		let characters = Array(offset)
 		guard characters.count == 6, characters[3] == ":",
 			[1, 2, 4, 5].allSatisfy({ characters[$0].isASCII && characters[$0].isNumber }),
 			let hours = Int(String(characters[1...2])), let minutes = Int(String(characters[4...5])),
-			(0...14).contains(hours), (0...59).contains(minutes)
+			(0...59).contains(minutes), hours * 60 + minutes <= 14 * 60
 		else { return nil }
 		switch characters[0] {
 		case "+": return hours * 3600 + minutes * 60
 		case "-": return -(hours * 3600 + minutes * 60)
 		default: return nil
 		}
+	}
+
+	/// The day a Photos library asset without a capture date in its metadata is dated by: the day it was added to the
+	/// library, unless that is later than today. A screenshot gets none, as the day it was taken says nothing about when
+	/// anyone in it looked like that, and dating it would make it the person's latest photo.
+	static func fallbackDay(assetCreationDate: Date?, isScreenshot: Bool, now: Date = Date(), calendar: Calendar = .current) -> CalendarDay? {
+		guard !isScreenshot, let assetCreationDate else { return nil }
+		let day = CalendarDay(date: assetCreationDate, calendar: calendar)
+		return day <= CalendarDay.today(now: now, calendar: calendar) ? day : nil
 	}
 
 	// MARK: - Reading

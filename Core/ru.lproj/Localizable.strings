@@ -25,6 +25,7 @@
 "Unable to add more than 6 persons" = "В виджет можно добавить не больше 6 человек.";
 "Unable to add more than 20 people" = "В приложении помещается не больше 20 человек.";
 "Unable to keep more than 24 photos of one person" = "У одного человека может быть не больше 24 фото.";
+"Unable to save a photo dated at an age beyond 200 years" = "Возраст на фото может быть от 0 до 200 лет.";
 "Failed initializing Core Data stack" = "Не удалось открыть хранилище данных";
 "Failed to get App Group URL" = "Не удалось открыть общее хранилище приложения и виджета";
 

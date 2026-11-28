@@ -251,6 +251,26 @@ extension CachePersonsGatewayTests {
 		XCTAssertEqual(imageStoreSpy.savedOriginals.map(\.id), [first, second].compactMap(\.originalImage?.id))
 	}
 
+	func testAnAgeNoPhotoCanHaveIsRefusedBeforeAnyFileIsWritten() async {
+		for years in [PersonPhoto.maximumAgeYears + 1, -1] {
+			let impossible = PersonPhotoDraft(
+				id: UUID(), appImage: PersonImage(uiImage: UIImage()), originalImage: PersonImage(uiImage: UIImage()), precision: .age,
+				ageYears: years, source: .manual, addedAt: Date())
+			var parameters = parameters(appImage: impossible.appImage, widgetImage: PersonImage(uiImage: UIImage()))
+			parameters.photos = [impossible]
+
+			do {
+				_ = try await sut.add(parameters: parameters)
+				XCTFail("An age of \(years) is refused")
+			} catch {
+				XCTAssertEqual(error as? CoreError, .invalidPhotoDate)
+			}
+		}
+		XCTAssertTrue(imageStoreSpy.savedImages.isEmpty, "No picture is written")
+		XCTAssertTrue(imageStoreSpy.savedOriginals.isEmpty, "No original is written")
+		XCTAssertFalse(coreDataGatewaySpy.addPersonCalled)
+	}
+
 	func testAFailedTimelineSaveRollsBackEveryFileItStored() async {
 		let photos = (0..<3).map { _ in
 			PersonPhotoDraft(id: UUID(), appImage: PersonImage(uiImage: UIImage()), originalImage: PersonImage(uiImage: UIImage()), addedAt: Date())

@@ -507,9 +507,9 @@
 "Photo · %@" = "Photo · %@";
 "Birthday · %@" = "Birthday · %@";
 
-/* A photo dated by age, such as "at 3 years" or "as a newborn", and a thumbnail's caption for an age under a year. */
+/* A photo dated by age, such as "at 3 years" or "under a year old", and a thumbnail's caption for an age under a year. */
 "at %@" = "at %@";
-"as a newborn" = "as a newborn";
+"under a year old" = "under a year old";
 "Under 1" = "Under 1";
 
 /* Photo timeline in edit mode. */
@@ -529,6 +529,7 @@
 "Next year" = "Next year";
 "Use photo date" = "Use photo date";
 "Clear date" = "Clear date";
+"Set age" = "Set age";
 "Remove photo" = "Remove photo";
 "Remove this photo" = "Remove this photo";
 "Up to %lld photos per person" = "Up to %lld photos per person";

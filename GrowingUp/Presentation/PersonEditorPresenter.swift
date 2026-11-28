@@ -47,6 +47,9 @@ final class PersonEditorPresenter {
 	}
 	private(set) var isBusy = false
 	private(set) var isLoading = true
+	/// Today as last observed: refreshed at midnight or when the clock or time zone changes while the session stays
+	/// open, so whatever shows `photoToday` updates with it; see `refreshToday()`.
+	private(set) var observedToday: CalendarDay
 	/// Whether the widget picture is the one derived from the primary photo in this session, so a reframed primary photo
 	/// can take it along. A widget picture framed separately, or one saved earlier, is never re-derived.
 	var widgetPictureIsDerived: Bool { timeline.widgetIsDerived }
@@ -84,6 +87,7 @@ final class PersonEditorPresenter {
 		isOnWidget = person?.isOnWidget ?? false
 		celebratesBirthdays = person?.celebratesBirthdays ?? true
 		timeline = PhotoTimelineDraft(person: person, now: now, calendar: calendar)
+		observedToday = CalendarDay.today(now: now, calendar: calendar)
 		widgetImage = PersonImage(id: person?.widgetPicId, crop: person?.widgetPicCrop)
 		self.addUseCase = addUseCase
 		self.editUseCase = editUseCase
@@ -208,13 +212,20 @@ final class PersonEditorPresenter {
 		} catch is CancellationError {
 		} catch {
 			self.error = SceneError(error)
-			// A seventh pinned person, a 21st person after a restore filled the last place, or a 25th photo, is a rule the
-			// alert explains, not a failure.
-			if ![CoreError.widgetPeopleLimitReached, .peopleLimitReached, .photosLimitReached].contains(where: { $0 == error as? CoreError }) {
+			// A seventh pinned person, a 21st person after a restore filled the last place, a 25th photo, or an age beyond
+			// any real one, is a rule the alert explains, not a failure.
+			if ![CoreError.widgetPeopleLimitReached, .peopleLimitReached, .photosLimitReached, .invalidPhotoDate].contains(where: { $0 == error as? CoreError })
+			{
 				analytics.report(AnalyticsFailure(operation: "save_person", error: error))
 			}
 		}
 		return false
+	}
+
+	/// Midnight passed, or the clock or time zone changed, while the session stayed open: today moves on, and with it the
+	/// latest day a photo can be dated on.
+	func refreshToday() {
+		observedToday = CalendarDay.today(now: clock(), calendar: calendar)
 	}
 
 	/// Removes the person; true when the removal landed.

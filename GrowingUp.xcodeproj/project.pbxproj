@@ -394,6 +394,7 @@
 		A836FA28249D03BCF8FBD996 /* PageColumn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DDADC5C6D4459CBB430C0B3 /* PageColumn.swift */; };
 		B7B7D9BC23822DC9A4D27E88 /* TimeTravelCalendarOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2846FBCE3659D6ACB8631D0D /* TimeTravelCalendarOverlay.swift */; };
 		30E7E4872613B09855AD3A62 /* TimeTravelGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31EE58AB719F6D6E7311C9EF /* TimeTravelGlass.swift */; };
+		06FA745945E68D756BF24F1A /* CalendarDayChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C5E1FC3278B17525615A8ED /* CalendarDayChanges.swift */; };
 		1A00404BD818FE34D33A6F93 /* TimeTravelFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53EACD5DE288073E51D206D8 /* TimeTravelFormat.swift */; };
 		6F853191F855C03BDCA74619 /* TimeTravelDockState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF8764380B0965B0F118364A /* TimeTravelDockState.swift */; };
 		CD2698FA228C3283C22CD42C /* TimeTravelDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */; };
@@ -403,6 +404,7 @@
 		609D62EE5C8D07B5A5DD5D6E /* TimeTravelAccent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */; };
 		52E0E06B4D7F823F5ED2006A /* TimeRulerTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */; };
 		61DA59882226741EDC80C408 /* TimeRulerSnapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40292B60BF4EBCF2FD4814F /* TimeRulerSnapping.swift */; };
+		1C75509D188DB581EB8A3B22 /* TimeRulerDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67063FE18001F18B8386BD9C /* TimeRulerDriver.swift */; };
 		12DA499786D8BEEFFE7596A8 /* TimeRulerScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D693C76CE45B23136E8898 /* TimeRulerScale.swift */; };
 		2B7832D2E66BF95FAA7E1A50 /* TimeRulerMonthTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457B588BE3AF851FA6440DDC /* TimeRulerMonthTrack.swift */; };
 		B01A47CF52BCEB35E4548DB0 /* TimeRulerMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 658D651BF31DC9E81A09F8CC /* TimeRulerMark.swift */; };
@@ -982,6 +984,7 @@
 		8DDADC5C6D4459CBB430C0B3 /* PageColumn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageColumn.swift; sourceTree = "<group>"; };
 		2846FBCE3659D6ACB8631D0D /* TimeTravelCalendarOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelCalendarOverlay.swift; sourceTree = "<group>"; };
 		31EE58AB719F6D6E7311C9EF /* TimeTravelGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelGlass.swift; sourceTree = "<group>"; };
+		7C5E1FC3278B17525615A8ED /* CalendarDayChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarDayChanges.swift; sourceTree = "<group>"; };
 		53EACD5DE288073E51D206D8 /* TimeTravelFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelFormat.swift; sourceTree = "<group>"; };
 		AF8764380B0965B0F118364A /* TimeTravelDockState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelDockState.swift; sourceTree = "<group>"; };
 		9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelDock.swift; sourceTree = "<group>"; };
@@ -991,6 +994,7 @@
 		7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelAccent.swift; sourceTree = "<group>"; };
 		B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerTrack.swift; sourceTree = "<group>"; };
 		F40292B60BF4EBCF2FD4814F /* TimeRulerSnapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerSnapping.swift; sourceTree = "<group>"; };
+		67063FE18001F18B8386BD9C /* TimeRulerDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerDriver.swift; sourceTree = "<group>"; };
 		D9D693C76CE45B23136E8898 /* TimeRulerScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerScale.swift; sourceTree = "<group>"; };
 		457B588BE3AF851FA6440DDC /* TimeRulerMonthTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerMonthTrack.swift; sourceTree = "<group>"; };
 		658D651BF31DC9E81A09F8CC /* TimeRulerMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerMark.swift; sourceTree = "<group>"; };
@@ -1922,6 +1926,7 @@
 				8DDADC5C6D4459CBB430C0B3 /* PageColumn.swift */,
 				2846FBCE3659D6ACB8631D0D /* TimeTravelCalendarOverlay.swift */,
 				31EE58AB719F6D6E7311C9EF /* TimeTravelGlass.swift */,
+				7C5E1FC3278B17525615A8ED /* CalendarDayChanges.swift */,
 				53EACD5DE288073E51D206D8 /* TimeTravelFormat.swift */,
 				AF8764380B0965B0F118364A /* TimeTravelDockState.swift */,
 				9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */,
@@ -1931,6 +1936,7 @@
 				7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */,
 				B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */,
 				F40292B60BF4EBCF2FD4814F /* TimeRulerSnapping.swift */,
+				67063FE18001F18B8386BD9C /* TimeRulerDriver.swift */,
 				D9D693C76CE45B23136E8898 /* TimeRulerScale.swift */,
 				457B588BE3AF851FA6440DDC /* TimeRulerMonthTrack.swift */,
 				658D651BF31DC9E81A09F8CC /* TimeRulerMark.swift */,
@@ -2803,6 +2809,7 @@
 				A836FA28249D03BCF8FBD996 /* PageColumn.swift in Sources */,
 				B7B7D9BC23822DC9A4D27E88 /* TimeTravelCalendarOverlay.swift in Sources */,
 				30E7E4872613B09855AD3A62 /* TimeTravelGlass.swift in Sources */,
+				06FA745945E68D756BF24F1A /* CalendarDayChanges.swift in Sources */,
 				1A00404BD818FE34D33A6F93 /* TimeTravelFormat.swift in Sources */,
 				6F853191F855C03BDCA74619 /* TimeTravelDockState.swift in Sources */,
 				CD2698FA228C3283C22CD42C /* TimeTravelDock.swift in Sources */,
@@ -2812,6 +2819,7 @@
 				609D62EE5C8D07B5A5DD5D6E /* TimeTravelAccent.swift in Sources */,
 				52E0E06B4D7F823F5ED2006A /* TimeRulerTrack.swift in Sources */,
 				61DA59882226741EDC80C408 /* TimeRulerSnapping.swift in Sources */,
+				1C75509D188DB581EB8A3B22 /* TimeRulerDriver.swift in Sources */,
 				12DA499786D8BEEFFE7596A8 /* TimeRulerScale.swift in Sources */,
 				2B7832D2E66BF95FAA7E1A50 /* TimeRulerMonthTrack.swift in Sources */,
 				B01A47CF52BCEB35E4548DB0 /* TimeRulerMark.swift in Sources */,

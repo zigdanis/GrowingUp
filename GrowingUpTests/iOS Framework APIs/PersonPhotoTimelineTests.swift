@@ -86,6 +86,38 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		XCTAssertEqual(person([dated, baby]).primaryPhoto(today: today, calendar: calendar), baby, "Once dated, the usual rules apply")
 	}
 
+	func testALegacyPhotoTakenOverOnOneDayStaysUndatedOnTheNext() {
+		let legacy = PersonPhoto.legacy(appPicId: UUID(), originalPicId: nil, appPicCrop: nil, addedAt: Date(timeIntervalSince1970: 1))
+		let fresh = photo(.day, on: today, added: 100)
+		let tomorrow = today.adding(days: 1)
+		XCTAssertEqual(
+			person([legacy, fresh]).primaryPhoto(today: tomorrow, calendar: calendar), legacy,
+			"Unsettled, the legacy photo counts as taken on every new day")
+
+		let settled = PersonPhoto.settlingLegacy([legacy, fresh], birthday: birthday, today: today, calendar: calendar)
+
+		XCTAssertEqual(settled.map(\.id), [legacy.id, fresh.id])
+		XCTAssertEqual(settled.first?.source, .unspecified)
+		XCTAssertEqual(settled.last, fresh)
+		for later in [tomorrow, today.adding(days: 30)] {
+			XCTAssertEqual(person(settled).primaryPhoto(today: later, calendar: calendar), fresh, "The newer photo stays primary on \(later)")
+		}
+		let baby = photo(.day, on: day(2021, 6, 1), added: 100)
+		XCTAssertEqual(
+			PersonPhoto.settlingLegacy([legacy, baby], birthday: birthday, today: today, calendar: calendar), [legacy, baby],
+			"While the legacy photo still stands for the person, it stays as it is")
+	}
+
+	func testOnlyARealAgeIsAConsistentDate() {
+		XCTAssertTrue(photo(.age, age: 0).hasConsistentDate)
+		XCTAssertTrue(photo(.age, age: PersonPhoto.maximumAgeYears).hasConsistentDate)
+		XCTAssertFalse(photo(.age, age: PersonPhoto.maximumAgeYears + 1).hasConsistentDate)
+		XCTAssertFalse(photo(.age, age: -1).hasConsistentDate)
+		XCTAssertFalse(photo(.age).hasConsistentDate)
+		XCTAssertFalse(photo(.day).hasConsistentDate)
+		XCTAssertTrue(photo(.none).hasConsistentDate)
+	}
+
 	func testAnAgeBeyondAnyLifetimeStaysOnTheTimelineWithoutOverflowing() {
 		let ancient = photo(.age, age: Int.max)
 		XCTAssertEqual(ancient.anchorDay(birthday: birthday, today: today, calendar: calendar), today)

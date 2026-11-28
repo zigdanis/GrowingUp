@@ -131,10 +131,10 @@ final class PhotoGridViewModel: NSObject {
 				let (data, orientation) = try await imageData(for: photoAsset)
 				let image = try await WorkingImage.decode(data, orientation: orientation)
 				let now = Date()
-				let today = CalendarDay.today(now: now)
 				let takenDay =
 					PhotoCaptureDate.extractDay(from: data, now: now)
-					?? photoAsset.creationDate.map { CalendarDay(date: $0) }.flatMap { $0 <= today ? $0 : nil }
+					?? PhotoCaptureDate.fallbackDay(
+						assetCreationDate: photoAsset.creationDate, isScreenshot: photoAsset.mediaSubtypes.contains(.photoScreenshot), now: now)
 				try Task.checkCancellation()
 				resetSelection()
 				completion(PickedPhoto(image: image, takenDay: takenDay, dateSource: .exif))

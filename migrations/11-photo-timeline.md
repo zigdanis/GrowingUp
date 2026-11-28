@@ -25,7 +25,9 @@
   and restored under new names like the main picture. Version 1 backups still restore; a version 2
   backup asks an older app for an update. A backup whose primary photo lost its file names the next
   primary photo, on the backup's day, as the main and widget picture, and a restore checks every
-  timeline (24 photos, each identity once, ages 0 to 200) before writing any file.
+  timeline (24 photos, each identity once, ages 0 to 200) before writing any file. Saves check the
+  same dates: a photo whose date does not fit its precision, such as an age outside 0 to 200, throws
+  `CoreError.invalidPhotoDate` before any file or record is written.
 
 ## Why lightweight migration is enough
 
@@ -43,8 +45,14 @@ The `legacy` photo is what the person's page and widget showed before this versi
 standing for them today: `PersonPhoto.primary` treats it as taken today, when it was added. A photo
 dated earlier, such as a baby photo added after the upgrade, never replaces it or the widget circle
 framed from it, though it shows when the time ruler scrolls back to its day; an undated photo added
-later never replaces it either. A photo dated today and added after it does, and once the person
-dates or clears the legacy photo's date it follows the ordinary rules.
+later never replaces it either. A photo dated today and added after it does: the save in which a
+newer photo becomes primary (`CoreDataPerson.populate`, and a backup's export or restore through
+`BackupPerson.keepingPictures`) writes the legacy photo with `source` `unspecified`
+(`PersonPhoto.settlingLegacy`), so it stays an ordinary undated photo and the newer one stays primary
+on every later day and across backups. While the editor is open it stays `legacy`, so removing the
+new photo before Done brings back exactly what was there. Once the person dates the legacy photo,
+or dates it and clears the date again, its `source` is `manual`, `exif` or `unspecified` too, and it
+follows the ordinary rules.
 
 A save that passes no timeline (`AddPersonParameters.photos == nil`) replaces only the primary photo:
 framing it again keeps its identity and date, a new photo starts undated, and no picture removes it.
@@ -54,7 +62,8 @@ framing it again keeps its identity and date, a new photo starts undated, and no
 - Unit tests: `CoreDataPersonsGatewayTests.test_PhotoTimelineUpgradePreservesPeople` migrates a
   `GrowingUpOriginalPhotos` store; `CoreDataPhotoTimelineTests` covers the first save of an upgraded
   person, timeline round trips, the primary-photo mirror and cascade delete; `CachePersonsGatewayTests`
-  covers timeline files; `BackupCodecTests` and `CoreDataPeopleBackupGatewayTests` cover version 2
+  covers timeline files; `PersonPhotoTimelineTests` and `CoreDataPhotoTimelineTests` cover a legacy
+  photo superseded on one day staying superseded on the next; `BackupCodecTests` and `CoreDataPeopleBackupGatewayTests` cover version 2
   round trips, version 1 restores and malformed timelines.
 - Upgraded install: with people saved by the previous build, install this build over it. Pictures,
   widgets and the mosaic are unchanged; editing a person and saving keeps their photo.

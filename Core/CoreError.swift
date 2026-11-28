@@ -53,6 +53,7 @@ public struct CoreError: Error, Equatable {
 	public static let widgetPeopleLimitReached = CoreError(message: "Unable to add more than 6 persons")
 	public static let peopleLimitReached = CoreError(message: "Unable to add more than 20 people")
 	public static let photosLimitReached = CoreError(message: "Unable to keep more than 24 photos of one person")
+	public static let invalidPhotoDate = CoreError(message: "Unable to save a photo dated at an age beyond 200 years")
 	public static let noNameValue = CoreError(message: "Can't save person without specified name")
 	public static let noDayValue = CoreError(message: "Can't save person without specified day of birth")
 	public static let noTimeValue = CoreError(message: "Can't save person without specified time of birth")

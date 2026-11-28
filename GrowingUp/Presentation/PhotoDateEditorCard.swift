@@ -4,7 +4,7 @@ import SwiftUI
 /// When a photo was taken, as closely as anyone knows: a day on the calendar, a month of a year, a year, or an age for a
 /// photo only known as "about three". Every choice applies at once, the summary under it shows where the photo now
 /// stands and whether it is the latest, the capture day the photo records can be restored, and a date set by mistake
-/// can be cleared. Removal sits apart at the bottom.
+/// can be cleared. Switching between the ways of dating changes nothing by itself. Removal sits apart at the bottom.
 ///
 /// Day, month and year reach back to ten months before birth, so an ultrasound can be dated the same way on each.
 struct PhotoDateEditorCard: View {
@@ -14,6 +14,8 @@ struct PhotoDateEditorCard: View {
 	@State private var precision: PhotoDatePrecision
 	/// The year whose months the month grid shows.
 	@State private var monthGridYear: Int
+	/// The age the wheel shows, which dates the photo only once it is turned or "Set age" confirms it.
+	@State private var selectedAge: Int
 	@Environment(\.locale)
 	private var locale
 	@Environment(\.haptics)
@@ -25,7 +27,10 @@ struct PhotoDateEditorCard: View {
 		let draft = mode.editor.photos.first { $0.id == photoID }
 		let dated = draft?.precision ?? .none
 		_precision = State(initialValue: dated == .none ? .day : dated)
-		_monthGridYear = State(initialValue: draft?.takenDay?.year ?? mode.editor.photoToday.year)
+		let years = mode.photoYears
+		let gridYear = draft?.takenDay?.year ?? mode.editor.photoToday.year
+		_monthGridYear = State(initialValue: min(max(gridYear, years.lowerBound), years.upperBound))
+		_selectedAge = State(initialValue: draft.map { $0.ageYears ?? mode.startingAge(of: $0) } ?? 0)
 	}
 
 	var body: some View {
@@ -52,11 +57,10 @@ struct PhotoDateEditorCard: View {
 			}
 			.pickerStyle(.segmented)
 			.accessibilityIdentifier("editor.photoDate.precision")
-			// The age wheel shows an age at once, so choosing Age dates the photo at it: a newborn's only age, 0, needs no
-			// scroll that could not happen.
+			// Switching to Age dates nothing yet: the wheel opens on the age the photo's date gives, which "Set age" confirms.
 			.onChange(of: precision) { _, newValue in
 				guard newValue == .age, draft.precision != .age else { return }
-				mode.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: mode.startingAge(of: draft))
+				selectedAge = mode.startingAge(of: draft)
 			}
 			Group {
 				switch precision {
@@ -100,6 +104,8 @@ struct PhotoDateEditorCard: View {
 				Button("Clear date") {
 					haptics.play(.selectionChanged)
 					mode.clearPhotoDate(id: photoID)
+					// The age wheel would show an age the photo no longer has.
+					if precision == .age { precision = .day }
 				}
 				.foregroundStyle(.secondary)
 				.accessibilityIdentifier("editor.photoDate.clear")
@@ -113,19 +119,26 @@ struct PhotoDateEditorCard: View {
 	private func days(_ draft: PersonPhotoDraft) -> some View {
 		let calendar = mode.calendar
 		let today = mode.editor.photoToday
+		let earliest = mode.earliestPhotoDay
+		// A capture day taken east of here may be a day or two ahead of today here; it stays within reach.
+		let latest = max(today, draft.precision == .day ? (draft.takenDay ?? today) : today)
 		let selection = Binding<Date>(
-			get: { ((draft.precision == .day ? draft.takenDay : nil) ?? draft.exifDay ?? today).startOfDay(in: calendar) },
+			get: {
+				// A capture day earlier than any the calendar offers shows at its first day, the photo's date untouched.
+				let shown = (draft.precision == .day ? draft.takenDay : nil) ?? draft.exifDay ?? today
+				return min(max(shown, earliest), latest).startOfDay(in: calendar)
+			},
 			set: { mode.setPhotoDate(id: photoID, precision: .day, takenDay: CalendarDay(date: $0, calendar: calendar), ageYears: nil) })
-		// A photo may predate the birth, as an ultrasound does, but never today. Today reaches to its last second, so a
-		// day whose midnight a daylight saving change skips is still within it.
-		let range = mode.earliestPhotoDay.startOfDay(in: calendar)...today.endOfDay(in: calendar)
+		// A photo may predate the birth, as an ultrasound does, but never today. The last day reaches to its last second,
+		// so a day whose midnight a daylight saving change skips is still within it.
+		let range = earliest.startOfDay(in: calendar)...latest.endOfDay(in: calendar)
 		return VStack(spacing: 8) {
 			DatePicker("Day", selection: selection, in: range, displayedComponents: .date)
 				.datePickerStyle(.graphical)
 				.labelsHidden()
 				.accessibilityIdentifier("editor.photoDate.day")
-			// The calendar opens on today, which a tap on it would not change: an undated photo is dated today here.
-			if !draft.isDated {
+			// A tap on the day the calendar shows changes nothing, so today has its own button unless it is the date.
+			if !(draft.precision == .day && draft.takenDay == today) {
 				Button("Today") {
 					haptics.play(.selectionChanged)
 					mode.setPhotoDate(id: photoID, precision: .day, takenDay: today, ageYears: nil)
@@ -203,16 +216,31 @@ struct PhotoDateEditorCard: View {
 
 	private func ages(_ draft: PersonPhotoDraft) -> some View {
 		let selection = Binding<Int>(
-			get: { draft.ageYears ?? mode.startingAge(of: draft) },
-			set: { mode.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: $0) })
-		return Picker("Age", selection: selection) {
-			ForEach(Array(mode.photoAges), id: \.self) { years in
-				Text(AgeUnitValue(value: years, unit: .years).localizedString(locale: locale)).tag(years)
+			get: { draft.precision == .age ? draft.ageYears ?? selectedAge : selectedAge },
+			set: { years in
+				selectedAge = years
+				mode.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: years)
+			})
+		return VStack(spacing: 8) {
+			Picker("Age", selection: selection) {
+				ForEach(Array(mode.photoAges), id: \.self) { years in
+					Text(mode.ageChoice(years)).tag(years)
+				}
+			}
+			.pickerStyle(.wheel)
+			.frame(maxHeight: 160)
+			.accessibilityIdentifier("editor.photoDate.age")
+			// The wheel already shows an age, which turning it to would not change, as for a newborn's only one.
+			if draft.precision != .age {
+				Button("Set age") {
+					haptics.play(.selectionChanged)
+					mode.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: selectedAge)
+				}
+				.buttonStyle(.bordered)
+				.buttonBorderShape(.capsule)
+				.accessibilityIdentifier("editor.photoDate.setAge")
 			}
 		}
-		.pickerStyle(.wheel)
-		.frame(maxHeight: 160)
-		.accessibilityIdentifier("editor.photoDate.age")
 	}
 
 	/// A cell of the month or year grid, filled while it is the photo's date.

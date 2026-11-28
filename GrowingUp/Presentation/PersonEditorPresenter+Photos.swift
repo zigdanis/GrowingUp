@@ -26,9 +26,10 @@ extension PersonEditorPresenter {
 	var canAddPhoto: Bool { photos.count < Constants.photosPerPersonLimit }
 
 	/// Today: the day the session started on, or a later one once midnight passed while it stayed open, so a photo taken
-	/// after midnight is not one from the future. No photo may be dated later.
+	/// after midnight is not one from the future. No photo may be dated later. It reads `observedToday`, so a view
+	/// showing it redraws at midnight.
 	var photoToday: CalendarDay {
-		max(CalendarDay(date: maximumBirthday, calendar: calendar), CalendarDay.today(now: clock(), calendar: calendar))
+		max(CalendarDay(date: maximumBirthday, calendar: calendar), observedToday, CalendarDay.today(now: clock(), calendar: calendar))
 	}
 
 	/// The edited day of birth, which dates a photo taken at an age.
@@ -74,12 +75,14 @@ extension PersonEditorPresenter {
 		timeline.select(id)
 	}
 
-	/// Dates the photo with `id`; the primary photo, and the widget picture with it, may move to another photo.
+	/// Dates the photo with `id`; the primary photo, and the widget picture with it, may move to another photo. An age
+	/// is kept within 0 to `PersonPhoto.maximumAgeYears`, and an age without a number of years changes nothing.
 	func updatePhotoDate(id: UUID, precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?, source: PhotoDateSource) {
+		guard precision != .age || ageYears != nil else { return }
 		timeline.update(id) { draft in
 			draft.precision = precision
 			draft.takenDay = precision == .day || precision == .month || precision == .year ? takenDay : nil
-			draft.ageYears = precision == .age ? ageYears : nil
+			draft.ageYears = precision == .age ? ageYears.map { min(max($0, 0), PersonPhoto.maximumAgeYears) } : nil
 			draft.source = precision == .none ? .unspecified : source
 		}
 		syncWidgetPicture()
@@ -98,7 +101,8 @@ extension PersonEditorPresenter {
 	func reframeSelectedPhoto(_ framed: FramedPhoto) {
 		keepMainPictureAsOriginal()
 		appImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
-		if widgetPictureIsDerived, selectedPhotoID == primaryPhotoID { deriveWidgetPicture(from: framed) }
+		guard let id = selectedPhotoID else { return }
+		followReframe(of: id, framed)
 	}
 
 	/// Replaces the main picture of the photo with `id`, selected or not, with a new framing of its source; false when the
@@ -114,39 +118,91 @@ extension PersonEditorPresenter {
 			if draft.originalImage == nil { draft.originalImage = PersonImage(id: draft.appImage.id, uiImage: draft.appImage.uiImage) }
 			draft.appImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
 		}
-		if widgetPictureIsDerived, id == primaryPhotoID { deriveWidgetPicture(from: framed) }
+		followReframe(of: id, framed)
 		return true
 	}
 
-	/// Gives the widget its picture from a stored or staged photo that became primary, once its original has loaded.
+	/// A widget picture derived from the photo with `id` follows its new framing: at once while the photo is primary, else
+	/// it is derived again should the photo become primary later. One framed by hand, or saved earlier, stays as it is.
+	private func followReframe(of id: UUID, _ framed: FramedPhoto) {
+		if id == primaryPhotoID {
+			if widgetPictureIsDerived { deriveWidgetPicture(from: framed, for: id) }
+		} else if timeline.widgetPicture(of: id)?.isDerived == true {
+			timeline.forgetWidgetPicture(of: id)
+		}
+	}
+
+	/// Gives the widget its picture from a stored or staged photo that became primary: the circle it had earlier in the
+	/// session, else one derived once its original has loaded, else, when the original does not load, from its main
+	/// picture whole.
 	///
-	/// A picture that does not load leaves the widget picture as it was while its photo is still on the timeline; once
-	/// that photo is gone, the widget picture goes too, as it would show a photo the person removed.
+	/// When neither picture loads, the widget is left without a picture rather than with another photo's circle beside
+	/// this one's portrait; a later call, such as the save's, tries again.
 	func deriveWidgetPictureForPrimaryIfNeeded() async {
 		guard let primary = primaryPhoto, primary.id != timeline.widgetPhotoID else { return }
-		let source = primary.originalImage ?? primary.appImage
-		var loaded = source.uiImage
-		if loaded == nil {
+		guard !restoreWidgetPicture(of: primary.id) else { return }
+		let framed: FramedPhoto?
+		do {
+			framed = try await widgetSource(of: primary)
+		} catch {
+			return
+		}
+		guard primaryPhotoID == primary.id, timeline.widgetPhotoID != primary.id else { return }
+		guard let framed else {
+			widgetImage = nil
+			timeline.setWidgetPicture(nil, of: nil, isDerived: false)
+			return
+		}
+		deriveWidgetPicture(from: framed, for: primary.id)
+	}
+
+	/// `primary` as the widget picture is derived from it: its original with the main picture's region, else, when that
+	/// does not load, its main picture whole; nil when neither loads. Throws only `CancellationError`.
+	private func widgetSource(of primary: PersonPhotoDraft) async throws -> FramedPhoto? {
+		if let original = primary.originalImage {
 			do {
-				loaded = try await loadOriginalPixels(source)
+				let pixels: UIImage
+				if let inMemory = original.uiImage {
+					pixels = inMemory
+				} else {
+					pixels = try await loadOriginalPixels(original)
+				}
+				return FramedPhoto(source: pixels, crop: primary.appImage.crop ?? .whole, picture: pixels)
 			} catch is CancellationError {
-				return
+				throw CancellationError()
 			} catch {
 				Logging.logError(CoreError(error: error))
 			}
+			// A main picture that is its own original failed just now.
+			guard original.id != primary.appImage.id else { return nil }
 		}
-		guard primaryPhotoID == primary.id, timeline.widgetPhotoID != primary.id else { return }
-		guard let image = loaded else {
-			if let widgetPhotoID = timeline.widgetPhotoID, !photos.contains(where: { $0.id == widgetPhotoID }) {
-				widgetImage = nil
-				timeline.widgetPhotoID = nil
-				timeline.widgetIsDerived = false
+		do {
+			let picture = primary.appImage
+			let pixels: UIImage
+			if let inMemory = picture.uiImage {
+				pixels = inMemory
+			} else if primary.originalImage == nil {
+				// Without an original, the main picture is read as one, under any name it was ever stored by.
+				pixels = try await loadOriginalPixels(picture)
+			} else {
+				pixels = try await loadImage(picture)
 			}
-			return
+			return FramedPhoto(source: pixels, crop: .whole, picture: pixels)
+		} catch is CancellationError {
+			throw CancellationError()
+		} catch {
+			Logging.logError(CoreError(error: error))
+			return nil
 		}
-		let crop = primary.originalImage == nil ? PhotoCrop.whole : primary.appImage.crop ?? .whole
-		deriveWidgetPicture(from: FramedPhoto(source: image, crop: crop, picture: image))
-		timeline.widgetPhotoID = primary.id
+	}
+
+	/// Gives the widget back the picture it had from the photo with `id` earlier in the session, framed by hand or
+	/// derived; false without one.
+	private func restoreWidgetPicture(of id: UUID) -> Bool {
+		guard let kept = timeline.widgetPicture(of: id) else { return false }
+		widgetImage = kept.image
+		timeline.setWidgetPicture(kept.image, of: id, isDerived: kept.isDerived)
+		return true
 	}
 
 	/// The region of the primary photo's framing source the widget's circle opens on: the circle's own while it was framed
@@ -213,8 +269,7 @@ extension PersonEditorPresenter {
 		}
 		guard photos.isEmpty else { return }
 		widgetImage = nil
-		timeline.widgetPhotoID = nil
-		timeline.widgetIsDerived = false
+		timeline.setWidgetPicture(nil, of: nil, isDerived: false)
 	}
 
 	/// Replaces only the widget picture with a new framing of the primary photo's `framingSource`.
@@ -228,9 +283,9 @@ extension PersonEditorPresenter {
 		} else {
 			keepMainPictureAsOriginal()
 		}
-		widgetImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
-		timeline.widgetPhotoID = primaryPhotoID
-		timeline.widgetIsDerived = false
+		let picture = PersonImage(uiImage: framed.picture, crop: framed.crop)
+		widgetImage = picture
+		timeline.setWidgetPicture(picture, of: primaryPhotoID, isDerived: false)
 	}
 
 	/// The photo both pictures are framed from at its full size, loaded from storage when it was saved earlier; `nil`
@@ -265,8 +320,12 @@ extension PersonEditorPresenter {
 	/// A newly picked photo: kept whole as the original, dated by the day it was taken unless that is later than today,
 	/// and added after every photo so far, so an undated one becomes the latest. A day the photo itself records is kept
 	/// as its capture day, to restore later; the day a photo was just taken with the camera is a day set by hand.
+	///
+	/// A capture day is the one on the camera's clock where the photo was taken, already checked to be no later than now:
+	/// taken east of here, it can be up to two days ahead of today here, from UTC-12 to UTC+14, and stays that day.
 	private func newDraft(of framed: FramedPhoto) -> PersonPhotoDraft {
-		let taken = framed.takenDay.flatMap { $0 <= photoToday ? $0 : nil }
+		let latestDay = framed.dateSource == .exif ? photoToday.adding(days: 2, calendar: calendar) : photoToday
+		let taken = framed.takenDay.flatMap { $0 <= latestDay ? $0 : nil }
 		let source: PhotoDateSource = taken == nil ? .unspecified : framed.dateSource == .exif ? .exif : .manual
 		let latest = photos.map(\.addedAt).max().map { $0.addingTimeInterval(1) } ?? maximumBirthday
 		return PersonPhotoDraft(
@@ -275,21 +334,20 @@ extension PersonEditorPresenter {
 			addedAt: max(maximumBirthday, latest))
 	}
 
-	/// Moves the widget picture to the primary photo when another photo became primary: at once from `picked` or a photo
-	/// held in memory, else once a stored one has loaded; see `deriveWidgetPictureForPrimaryIfNeeded()`. Without any
-	/// photo, the widget picture goes.
+	/// Moves the widget picture to the primary photo when another photo became primary: back to the circle it had earlier
+	/// in the session, else derived at once from `picked` or a photo held in memory, else once a stored one has loaded;
+	/// see `deriveWidgetPictureForPrimaryIfNeeded()`. Without any photo, the widget picture goes.
 	private func syncWidgetPicture(picked: (id: UUID, framed: FramedPhoto)? = nil) {
 		let primary = primaryPhoto
 		guard primary?.id != timeline.widgetPhotoID else { return }
 		guard let primary else {
 			widgetImage = nil
-			timeline.widgetPhotoID = nil
-			timeline.widgetIsDerived = false
+			timeline.setWidgetPicture(nil, of: nil, isDerived: false)
 			return
 		}
+		guard !restoreWidgetPicture(of: primary.id) else { return }
 		guard let framed = picked?.id == primary.id ? picked?.framed : framedInMemory(primary) else { return }
-		deriveWidgetPicture(from: framed)
-		timeline.widgetPhotoID = primary.id
+		deriveWidgetPicture(from: framed, for: primary.id)
 	}
 
 	/// `draft` as a framing of its source, when its pictures are still in memory.
@@ -308,11 +366,13 @@ extension PersonEditorPresenter {
 		originalImage = PersonImage(id: appImage.id, uiImage: appImage.uiImage)
 	}
 
-	/// Renders the widget picture from the original: the centred square of the main picture's region.
-	private func deriveWidgetPicture(from framed: FramedPhoto) {
+	/// Renders the widget picture of the photo with `id` from its original: the centred square of the main picture's
+	/// region.
+	private func deriveWidgetPicture(from framed: FramedPhoto, for id: UUID) {
 		let crop = WidgetPictureDeriver.crop(centredIn: framed.crop, ofPhotoSized: CropGeometry.pixelSize(of: framed.source))
-		let picture = framed.source.cropped(to: crop).downsized(maxPixelSide: WidgetPictureDeriver.maxPixelSide)
-		widgetImage = PersonImage(uiImage: picture, crop: crop)
-		timeline.widgetIsDerived = true
+		let picture = PersonImage(
+			uiImage: framed.source.cropped(to: crop).downsized(maxPixelSide: WidgetPictureDeriver.maxPixelSide), crop: crop)
+		widgetImage = picture
+		timeline.setWidgetPicture(picture, of: id, isDerived: true)
 	}
 }

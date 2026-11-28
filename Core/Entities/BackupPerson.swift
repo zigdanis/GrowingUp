@@ -40,7 +40,8 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 	///
 	/// When the primary photo is among those gone, the photo that stands for the person on `today` among the others
 	/// takes its place as their main picture, and as their widget picture too, in place of the one framed from the photo
-	/// that is gone, so the app and the widget never show two different photos.
+	/// that is gone, so the app and the widget never show two different photos. A `.legacy` photo another photo took
+	/// over from on `today` becomes an ordinary undated one, as a save makes it; see `PersonPhoto.settlingLegacy`.
 	public func keepingPictures(_ stored: Set<UUID>, today: CalendarDay, calendar: Calendar = .current) -> BackupPerson {
 		let kept = { (id: UUID?) in id.flatMap { stored.contains($0) ? $0 : nil } }
 		var person = self
@@ -56,23 +57,30 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 			if photo.originalPicId != nil && kept.originalPicId == nil { kept.appPicCrop = nil }
 			return kept
 		}
-		if let photos = person.photos, !photos.contains(where: { $0.appPicId == appPicId }) {
-			let primary = PersonPhoto.primary(
-				of: photos.map(\.photo), birthday: CalendarDay(date: birthday, calendar: calendar), today: today, calendar: calendar)
-			person.mirror(primary, replacing: appPicId)
+		guard let photos = person.photos else { return person }
+		let birthDay = CalendarDay(date: birthday, calendar: calendar)
+		let settled = PersonPhoto.settlingLegacy(photos.map(\.photo), birthday: birthDay, today: today, calendar: calendar)
+		person.photos = zip(photos, settled).map { photo, settled in
+			var kept = photo
+			kept.source = settled.source
+			return kept
+		}
+		if !photos.contains(where: { $0.appPicId == appPicId }) {
+			person.mirror(PersonPhoto.primary(of: settled, birthday: birthDay, today: today, calendar: calendar), replacing: appPicId)
 		}
 		return person
 	}
 
 	/// Makes `primary` the main picture, as the store keeps it. When it is another photo than the one of
 	/// `previousAppPicId`, the widget picture, framed from that one, gives way to `primary`'s picture, which the widget
-	/// fills its circle with until someone frames a new one.
+	/// fills its circle with until someone frames a new one. Without any photo left, a widget picture that survived stays,
+	/// as the person's page shows it alone.
 	mutating func mirror(_ primary: PersonPhoto?, replacing previousAppPicId: UUID?) {
 		appPicId = primary?.appPicId
 		originalPicId = primary?.originalPicId
 		appPicCrop = primary?.appPicCrop
-		guard primary?.appPicId != previousAppPicId else { return }
-		widgetPicId = primary?.appPicId
+		guard let primary, primary.appPicId != previousAppPicId else { return }
+		widgetPicId = primary.appPicId
 		widgetPicCrop = nil
 	}
 

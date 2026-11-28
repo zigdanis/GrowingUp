@@ -93,11 +93,13 @@ public extension AddPersonParameters {
 
 	/// The timeline these parameters save over `current` as the stores keep it: `timelineDrafts(replacing:now:calendar:)`
 	/// with each photo once, the first of an identity kept. Beyond `Constants.photosPerPersonLimit` photos it throws
-	/// `CoreError.photosLimitReached`, so nothing is written.
+	/// `CoreError.photosLimitReached`, and for a date that makes no sense for its precision, such as an age beyond
+	/// `PersonPhoto.maximumAgeYears`, `CoreError.invalidPhotoDate`, so nothing is written.
 	func savedTimeline(replacing current: [PersonPhoto], now: Date = Date(), calendar: Calendar = .current) throws -> [PersonPhotoDraft] {
 		var seen = Set<UUID>()
 		let timeline = timelineDrafts(replacing: current, now: now, calendar: calendar).filter { seen.insert($0.id).inserted }
 		guard timeline.count <= Constants.photosPerPersonLimit else { throw CoreError.photosLimitReached }
+		guard timeline.allSatisfy(\.photo.hasConsistentDate) else { throw CoreError.invalidPhotoDate }
 		return timeline
 	}
 

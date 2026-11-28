@@ -158,6 +158,8 @@ struct PersonOverviewScene: View {
 			}
 			tick(person)
 		}
+		// Midnight moves today on: another day's anniversary wording, "Turns" or "Turned", follows it.
+		.onChange(of: today) { _, _ in tick(person) }
 		.onChange(of: isEditing) { _, editing in
 			if editing { stopCelebrating() }
 		}

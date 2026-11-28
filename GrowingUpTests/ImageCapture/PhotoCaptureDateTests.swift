@@ -93,6 +93,31 @@ final class PhotoCaptureDateTests: XCTestCase {
 		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "+05:45"), 20_700)
 	}
 
+	func testAnOffsetReachesFourteenHoursAndNoFurther() {
+		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "+14:00"), 14 * 3600)
+		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "-14:00"), -14 * 3600)
+		XCTAssertEqual(PhotoCaptureDate.secondsFromGMT(offset: "+13:59"), 13 * 3600 + 59 * 60)
+		for offset in ["+14:01", "-14:01", "+14:59", "-14:30", "+15:00"] {
+			XCTAssertNil(PhotoCaptureDate.secondsFromGMT(offset: offset), offset)
+		}
+	}
+
+	func testALibraryPhotoWithoutACaptureDateIsDatedByItsAssetUnlessItIsAScreenshot() {
+		let utc = calendar("UTC")
+		// 2024-07-01 09:30:15 UTC.
+		let added = Date(timeIntervalSince1970: 1_719_826_215)
+		let july = CalendarDay(year: 2024, month: 7, day: 1)
+		XCTAssertEqual(PhotoCaptureDate.fallbackDay(assetCreationDate: added, isScreenshot: false, now: now, calendar: utc), july)
+		XCTAssertNil(
+			PhotoCaptureDate.fallbackDay(assetCreationDate: added, isScreenshot: true, now: now, calendar: utc),
+			"A screenshot made today must not become the latest photo")
+		XCTAssertNil(PhotoCaptureDate.fallbackDay(assetCreationDate: nil, isScreenshot: false, now: now, calendar: utc))
+		XCTAssertNil(
+			PhotoCaptureDate.fallbackDay(assetCreationDate: added.addingTimeInterval(86_400), isScreenshot: false, now: added, calendar: utc),
+			"An asset dated after today dates nothing")
+		XCTAssertEqual(PhotoCaptureDate.fallbackDay(assetCreationDate: added, isScreenshot: false, now: added, calendar: utc), july)
+	}
+
 	func testAFutureDateDatesNothing() {
 		let utc = calendar("UTC")
 		// 2024-07-01 09:30:15 UTC.

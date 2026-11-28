@@ -14,7 +14,8 @@ final class OverviewPresenter {
 	/// Whether the person is not yet born on the day the page looks at; the age then counts down to the day of birth.
 	private(set) var isUnborn = false
 	/// The quiet caption on another day: when the photo shown was taken, such as "Photo · June 2021", or before birth the
-	/// day of birth; empty in the present and for an undated photo.
+	/// day of birth; empty in the present and for an undated photo. It names the photo on screen, `activePhotoID`, so
+	/// while the next day's photo loads it still names the one shown.
 	private(set) var footerText = ""
 	/// Whether no photo of the person loads, so the page shows their monogram, as their tile does.
 	private(set) var showsMonogram = false
@@ -33,6 +34,9 @@ final class OverviewPresenter {
 	private(set) var birthdayStatus: BirthdayStatus?
 	private(set) var celebrationID = 0
 	private var wasCelebrating = false
+	/// The person whose shown photo the caption names, while the page looks at another day after their birth; nil
+	/// otherwise, when the caption names no photo.
+	private var captionedPerson: Person?
 	private let loadImage: (PersonImage) async throws -> UIImage
 	private let calendar: Calendar
 	private let locale: Locale
@@ -60,6 +64,7 @@ final class OverviewPresenter {
 			image = nil
 			activePhotoID = nil
 			showsMonogram = true
+			updatePhotoCaption(person: person)
 			return
 		}
 		if image != nil, activePhotoID == candidates.first { return }
@@ -70,6 +75,7 @@ final class OverviewPresenter {
 				image = loaded
 				activePhotoID = id
 				showsMonogram = false
+				updatePhotoCaption(person: person)
 				return
 			} catch is CancellationError {
 				return
@@ -81,6 +87,7 @@ final class OverviewPresenter {
 		image = nil
 		activePhotoID = nil
 		showsMonogram = true
+		updatePhotoCaption(person: person)
 	}
 
 	/// Derives the page's age at `now` in the present, or on `referenceDay` when the time ruler moved to another day.
@@ -90,6 +97,7 @@ final class OverviewPresenter {
 			birthdayStatus = status
 			isShifted = false
 			isUnborn = false
+			captionedPerson = nil
 			footerText = ""
 			tickLive(person: person, now: now, status: status, isSelected: isSelected)
 			return
@@ -145,6 +153,7 @@ final class OverviewPresenter {
 	/// Before the day of birth: the time left until it, counted in whole days, over the day looked at.
 	private func updateBeforeBirth(person: Person, on day: CalendarDay) {
 		isUnborn = true
+		captionedPerson = nil
 		let birth = person.birthDay(in: calendar)
 		let summary = TimeTravelFormat.span(from: day, to: birth, calendar: calendar)
 		self.summary = summary
@@ -166,7 +175,8 @@ final class OverviewPresenter {
 		birthdayText = ""
 		let date = TimeTravelFormat.onDate(day, locale: locale, calendar: calendar)
 		let years = day.year - birth.year
-		footerText = photoCaption(person: person, on: day, today: today)
+		captionedPerson = person
+		footerText = photoCaption(person: person)
 		if day == birth {
 			let phrase = String(localized: "Day of birth 🎂", locale: locale)
 			secondaryText = phrase
@@ -191,9 +201,17 @@ final class OverviewPresenter {
 		}
 	}
 
-	/// When the photo shown on `day` was taken, such as "Photo · June 2021"; empty for an undated photo or none.
-	private func photoCaption(person: Person, on day: CalendarDay, today: CalendarDay) -> String {
-		guard let photo = person.photo(for: day, today: today, calendar: calendar),
+	/// Names the photo just put on screen, while the caption names one; see `footerText`.
+	private func updatePhotoCaption(person: Person) {
+		guard captionedPerson != nil else { return }
+		captionedPerson = person
+		footerText = photoCaption(person: person)
+	}
+
+	/// When the photo on screen was taken, such as "Photo · June 2021"; empty for an undated photo, a picture that is no
+	/// photo of the timeline, or none.
+	private func photoCaption(person: Person) -> String {
+		guard let activePhotoID, let photo = person.photos.first(where: { $0.appPicId == activePhotoID }),
 			let taken = TimeTravelFormat.photoDate(
 				precision: photo.precision, takenDay: photo.takenDay, ageYears: photo.ageYears, locale: locale, calendar: calendar)
 		else { return "" }

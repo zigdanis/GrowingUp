@@ -144,6 +144,60 @@ final class PersonEditorTimelineTests: XCTestCase {
 		XCTAssertEqual(dated?.ageYears, 3)
 	}
 
+	func testAPhotoTakenInTokyoAfterMidnightKeepsItsDayWhenImportedInNewYork() async throws {
+		var newYork = Calendar(identifier: .gregorian)
+		newYork.timeZone = TimeZone(identifier: "America/New_York") ?? .gmt
+		// 11:20 on May 9, 2025 in New York, five minutes after the photo was taken at 00:15 on May 10 in Tokyo.
+		let importedAt = Date(timeIntervalSince1970: 1_746_803_700 + 300)
+		let gateway = PersonsGatewaySpy()
+		gateway.fetchPersonsResultToBeReturned = .success([])
+		gateway.addPersonResultToBeReturned = .success(.createPerson())
+		let configurator = SceneConfigurator(gateway: gateway, now: { importedAt })
+		let editor = PersonEditorPresenter(
+			person: nil, addUseCase: configurator.addUseCase, editUseCase: configurator.editUseCase, removeUseCase: configurator.removeUseCase,
+			fetchUseCase: configurator.fetchUseCase, now: importedAt, clock: { importedAt }, calendar: newYork, onMutation: { _ in })
+		await editor.load()
+		editor.name = "Ada"
+		editor.dayOfBirth = Calendar.current.date(from: DateComponents(year: 2018, month: 3, day: 2))!
+		let may10 = day(2025, 5, 10)
+		XCTAssertEqual(editor.photoToday, day(2025, 5, 9))
+
+		editor.addPhoto(framed(takenOn: may10), from: .photos)
+
+		let added = try XCTUnwrap(editor.selectedPhoto)
+		XCTAssertEqual(added.precision, .day)
+		XCTAssertEqual(added.takenDay, may10, "The day on the camera's clock where it was taken")
+		XCTAssertEqual(added.exifDay, may10)
+		XCTAssertEqual(added.source, .exif)
+		XCTAssertEqual(editor.primaryPhotoID, added.id)
+		let photo = Self.image(width: 900, height: 1200)
+		editor.addPhoto(FramedPhoto(source: photo, crop: .whole, picture: photo, takenDay: may10, dateSource: .manual), from: .camera)
+		XCTAssertFalse(try XCTUnwrap(editor.selectedPhoto).isDated, "A day set by hand is never later than today here")
+
+		let saved = await editor.save()
+
+		XCTAssertTrue(saved)
+		let stored = try XCTUnwrap(gateway.addPersonParameters.photos?.first { $0.id == added.id })
+		XCTAssertEqual(stored.takenDay, may10)
+		XCTAssertEqual(stored.exifDay, may10)
+		XCTAssertEqual(stored.source, .exif)
+		XCTAssertEqual(
+			stored.photo.anchorDay(birthday: editor.birthDay, today: editor.photoToday, calendar: newYork), editor.photoToday,
+			"On the timeline it stands at today here until today catches up")
+	}
+
+	func testAnAgeIsKeptWithinAnyRealOne() async throws {
+		let editor = await newPersonEditor()
+		editor.addPhoto(framed(), from: .photos)
+		let id = try XCTUnwrap(editor.selectedPhotoID)
+		editor.updatePhotoDate(id: id, precision: .age, takenDay: nil, ageYears: 250, source: .manual)
+		XCTAssertEqual(editor.selectedPhoto?.ageYears, PersonPhoto.maximumAgeYears)
+		editor.updatePhotoDate(id: id, precision: .age, takenDay: nil, ageYears: -3, source: .manual)
+		XCTAssertEqual(editor.selectedPhoto?.ageYears, 0)
+		editor.updatePhotoDate(id: id, precision: .age, takenDay: nil, ageYears: nil, source: .manual)
+		XCTAssertEqual(editor.selectedPhoto?.ageYears, 0, "An age without years changes nothing")
+	}
+
 	// MARK: - Helpers
 
 	private func newPersonEditor() async -> PersonEditorPresenter {

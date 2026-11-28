@@ -9,9 +9,10 @@ struct BackupArchive: Sendable {
 	static let readmeName = "README.txt"
 
 	let directory: URL
-	/// The most a backup may unpack to: far beyond 20 people with three photos each, so a larger one is not one the app
-	/// wrote.
-	var maximumSize: UInt64 = 2 << 30
+	/// The most a backup may unpack to, its document and photos together: room for 20 people with 24 photos each, every
+	/// one a portrait and its original, with headroom, while a zip that unpacks to more is refused as it is unpacked. An
+	/// export never writes more, so every backup the app writes opens again.
+	var maximumSize: UInt64 = 8 << 30
 
 	static let temporary = BackupArchive(
 		directory: FileManager.default.temporaryDirectory.appendingPathComponent("BackupArchives", isDirectory: true))
@@ -19,16 +20,23 @@ struct BackupArchive: Sendable {
 	private var exportsDirectory: URL { directory.appendingPathComponent("Export", isDirectory: true) }
 	private var importsDirectory: URL { directory.appendingPathComponent("Import", isDirectory: true) }
 
-	/// Writes `snapshot` as `GrowingUp-backup-<date>.zip` and returns it; the export before it goes.
+	/// Writes `snapshot` as `GrowingUp-backup-<date>.zip` and returns it; the export before it goes. A library that would
+	/// unpack to more than `maximumSize`, which `open(_:)` refuses, throws `BackupError.tooLarge` and leaves no file.
 	func export(_ snapshot: LibrarySnapshot) throws -> URL {
 		try reset(exportsDirectory)
 		let url = exportsDirectory.appendingPathComponent(Self.fileName(for: snapshot.document.createdAt))
 		do {
+			let document = try BackupCodec.encode(snapshot.document)
+			// Counted as `open(_:)` counts what it unpacks: the document and each photo file once.
+			var total = UInt64(document.count)
+			guard document.count <= BackupCodec.maximumDocumentSize, total <= maximumSize else { throw BackupError.tooLarge }
 			let archive = try Archive(url: url, accessMode: .create)
-			try add(BackupCodec.encode(snapshot.document), as: BackupFolder.documentName, to: archive)
+			try add(document, as: BackupFolder.documentName, to: archive)
 			var added = Set<String>()
 			for photo in snapshot.document.photos where added.insert(photo.file).inserted {
 				guard let source = snapshot.photoSources[photo.file] else { throw CocoaError(.fileNoSuchFile) }
+				total += try Self.size(of: source)
+				guard total <= maximumSize else { throw BackupError.tooLarge }
 				// Photos are compressed already; storing them keeps the export quick.
 				try archive.addEntry(with: BackupFolder.photosFolderName + "/" + photo.file, fileURL: source, compressionMethod: .none)
 			}
@@ -70,6 +78,13 @@ struct BackupArchive: Sendable {
 			total += try extract(entry, from: archive, to: folder.appendingPathComponent(relative), limit: limit)
 		}
 		return try BackupFolder(url: folder).load()
+	}
+
+	/// The size in bytes of the file at `url`.
+	private static func size(of url: URL) throws -> UInt64 {
+		let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+		guard let size = attributes[.size] as? NSNumber else { throw CocoaError(.fileReadUnknown) }
+		return size.uint64Value
 	}
 
 	/// Unpacks `entry` into a new file at `destination`, failing as soon as it grows beyond `limit` bytes, and returns

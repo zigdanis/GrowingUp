@@ -318,14 +318,8 @@ struct PeopleScene: View {
 }
 
 extension PeopleScene {
-	/// Midnight passing and significant clock or time-zone changes, on the main thread whichever thread posts them.
-	fileprivate static var dayChanges: AnyPublisher<Void, Never> {
-		NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
-			.merge(with: NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification))
-			.map { _ in () }
-			.receive(on: DispatchQueue.main)
-			.eraseToAnyPublisher()
-	}
+	/// Midnight passing and significant clock or time-zone changes, created once rather than on every redraw.
+	fileprivate static let dayChanges = CalendarDayChanges.publisher
 
 	/// The whole window, safe areas included, whose shape picks the layout like the viewer's pages.
 	fileprivate func windowSize(of geometry: GeometryProxy) -> CGSize {

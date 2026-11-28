@@ -58,6 +58,16 @@ public struct PersonPhoto: Equatable, Hashable, Sendable, Identifiable {
 
 	public var isDated: Bool { precision != .none }
 
+	/// Whether the date makes sense for its precision: a day for a day, a month or a year, a whole number of years up to
+	/// `maximumAgeYears` for an age, and nothing for an undated photo.
+	public var hasConsistentDate: Bool {
+		switch precision {
+		case .day, .month, .year: return takenDay != nil && ageYears == nil
+		case .age: return ageYears.map { (0...Self.maximumAgeYears).contains($0) } == true && takenDay == nil
+		case .none: return takenDay == nil && ageYears == nil
+		}
+	}
+
 	/// The day the photo takes its place on the timeline from, never later than `today`; nil for an undated photo.
 	///
 	/// A month or a year starts on its first day, or on `birthday` when the person was born in it; an age starts on the
@@ -112,6 +122,23 @@ extension PersonPhoto {
 	) -> PersonPhoto? {
 		let (dated, undated) = chronology(of: photos, birthday: birthday, today: today, calendar: calendar)
 		return primary(dated: dated, undated: undated, today: today)
+	}
+
+	/// `photos` as a save on `today` keeps them: once another photo stands for the person, the `.legacy` photo it took
+	/// over from becomes an ordinary undated one, so the newer photo stays primary on every later day, when the legacy
+	/// photo would otherwise count as taken on that day and reclaim its place.
+	public static func settlingLegacy(
+		_ photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current
+	) -> [PersonPhoto] {
+		guard let primary = primary(of: photos, birthday: birthday, today: today, calendar: calendar), primary.source != .legacy else {
+			return photos
+		}
+		return photos.map { photo in
+			guard photo.source == .legacy else { return photo }
+			var settled = photo
+			settled.source = .unspecified
+			return settled
+		}
 	}
 
 	private static func primary(dated: [Anchored], undated: [PersonPhoto], today: CalendarDay) -> PersonPhoto? {

@@ -6,7 +6,8 @@ import SwiftUI
 ///
 /// While the person drags or flings it, the scale drives the day and reports every offset through `onScrub`; otherwise it
 /// follows `target`, at once while the other scale drives, animated after a jump. It never echoes its own target back,
-/// so the two scales cannot feed each other. A target that moves while its day stays, as when a new eldest person moves
+/// so the two scales cannot feed each other. A touch takes the day over even while the other scale still flings; a
+/// scale that lost it so stops reporting and follows the one touched. A target that moves while its day stays, as when a new eldest person moves
 /// the start of the range, is followed at once rather than animated, since nothing moved for the person.
 struct TimeRulerTrack<Ticks: View>: View {
 	/// The scale's length in points, from the first day to the last.
@@ -17,6 +18,7 @@ struct TimeRulerTrack<Ticks: View>: View {
 	let day: CalendarDay
 	/// Whether the other scale is being dragged, which this one follows without animation.
 	let followsInstantly: Bool
+	/// Whether this scale sets the day; see `TimeRulerDriver`.
 	@Binding var isDriving: Bool
 	/// Where a fling comes to rest from the offset it would stop at.
 	let settle: (CGFloat) -> CGFloat
@@ -75,10 +77,13 @@ struct TimeRulerTrack<Ticks: View>: View {
 				}
 			)
 			.onScrollPhaseChange { _, phase in
-				let driving = phase == .tracking || phase == .interacting || phase == .decelerating
-				guard driving != isDriving else { return }
-				isDriving = driving
-				if !driving { follow(target, animated: true) }
+				let isTouched = phase == .tracking || phase == .interacting
+				if isTouched {
+					// A touch takes the day over, even from the other scale while it still flings.
+					if !isDriving { isDriving = true }
+				} else if phase != .decelerating, isDriving {
+					isDriving = false
+				}
 			}
 			.background { ticks(offset) }
 		}
@@ -86,6 +91,10 @@ struct TimeRulerTrack<Ticks: View>: View {
 		.onChange(of: target) { _, newTarget in
 			guard !isDriving else { return }
 			follow(newTarget, animated: !followsInstantly && day != followedDay)
+		}
+		// At rest the scale settles on its day; one that lost the day to the other scale mid-fling stops and follows it.
+		.onChange(of: isDriving) { _, driving in
+			if !driving { follow(target, animated: !followsInstantly) }
 		}
 	}
 

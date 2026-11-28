@@ -116,19 +116,101 @@ final class PersonEditorPhotoSessionTests: XCTestCase {
 		XCTAssertFalse(editor.widgetPictureIsDerived)
 	}
 
-	func testACircleOfAPhotoStillOnTheTimelineStaysWhenTheNextOneCannotLoad() async throws {
+	func testANewPrimaryPhotoWhosePicturesCannotLoadLeavesTheWidgetWithoutAPictureRatherThanAnothers() async throws {
 		let older = stored(precision: .day, takenDay: day(2021, 6, 1))
 		let newer = stored(precision: .day, takenDay: day(2024, 1, 10))
 		let person = storedPerson(photos: [older, newer])
 		let configurator = SceneConfigurator(
-			gateway: PersonsGatewaySpy(), loadOriginal: { _ in throw CoreError.missingValue }, now: { [now] in now })
+			gateway: PersonsGatewaySpy(), loadImage: { _ in throw CoreError.missingValue }, loadOriginal: { _ in throw CoreError.missingValue },
+			now: { [now] in now })
+		let editor = configurator.editor(person: person, onMutation: { _ in })
+		await editor.load()
+		editor.updatePhotoDate(id: newer.id, precision: .year, takenDay: day(2019, 1, 1), ageYears: nil, source: .manual)
+		XCTAssertEqual(editor.primaryPhotoID, older.id)
+
+		await editor.deriveWidgetPictureForPrimaryIfNeeded()
+
+		XCTAssertNil(editor.widgetImage, "The circle of the photo before never stands beside the new primary photo")
+		XCTAssertFalse(editor.widgetPictureIsDerived)
+	}
+
+	func testANewPrimaryPhotoWhoseOriginalCannotLoadGivesTheWidgetItsPortrait() async throws {
+		let older = stored(precision: .day, takenDay: day(2021, 6, 1))
+		let newer = stored(precision: .day, takenDay: day(2024, 1, 10))
+		let person = storedPerson(photos: [older, newer])
+		var pictures: [UUID] = []
+		let configurator = SceneConfigurator(
+			gateway: PersonsGatewaySpy(),
+			loadImage: { image in
+				pictures.append(image.id)
+				return Self.image(width: 600, height: 800)
+			}, loadOriginal: { _ in throw CoreError.missingValue }, now: { [now] in now })
 		let editor = configurator.editor(person: person, onMutation: { _ in })
 		await editor.load()
 		editor.updatePhotoDate(id: newer.id, precision: .year, takenDay: day(2019, 1, 1), ageYears: nil, source: .manual)
 
 		await editor.deriveWidgetPictureForPrimaryIfNeeded()
 
-		XCTAssertEqual(editor.widgetImage?.id, person.widgetPicId, "Its photo is still there, so the circle waits")
+		XCTAssertEqual(pictures, [older.appPicId], "The new primary photo's own portrait")
+		let widget = try XCTUnwrap(editor.widgetImage)
+		XCTAssertNotEqual(widget.id, person.widgetPicId)
+		XCTAssertTrue(editor.widgetPictureIsDerived)
+		let crop = try XCTUnwrap(widget.crop)
+		XCTAssertEqual(crop.minY, 0.125, accuracy: 0.0001, "The centred square of the whole portrait")
+		XCTAssertEqual(crop.height, 0.75, accuracy: 0.0001)
+	}
+
+	func testAPhotoThatBecomesPrimaryAgainGetsItsOwnCircleBack() async throws {
+		// A circle saved earlier.
+		let older = stored(precision: .day, takenDay: day(2021, 6, 1))
+		let newer = stored(precision: .day, takenDay: day(2024, 1, 10))
+		let person = storedPerson(photos: [older, newer])
+		let configurator = SceneConfigurator(
+			gateway: PersonsGatewaySpy(), loadOriginal: { _ in Self.image(width: 900, height: 1200) }, now: { [now] in now })
+		let editor = configurator.editor(person: person, onMutation: { _ in })
+		await editor.load()
+		editor.updatePhotoDate(id: older.id, precision: .day, takenDay: day(2025, 1, 1), ageYears: nil, source: .manual)
+		await editor.deriveWidgetPictureForPrimaryIfNeeded()
+		XCTAssertNotEqual(editor.widgetImage?.id, person.widgetPicId, "The circle followed the other photo")
+
+		editor.updatePhotoDate(id: older.id, precision: .day, takenDay: day(2020, 1, 1), ageYears: nil, source: .manual)
+
+		XCTAssertEqual(editor.primaryPhotoID, newer.id)
+		XCTAssertEqual(editor.widgetImage?.id, person.widgetPicId, "The saved circle is back")
+		XCTAssertEqual(editor.widgetImage?.crop, person.widgetPicCrop)
+		XCTAssertFalse(editor.widgetPictureIsDerived)
+
+		// A circle framed by hand in this session.
+		let fresh = await newPersonEditor()
+		fresh.addPhoto(framed(takenOn: day(2024, 1, 10)), from: .photos)
+		let first = try XCTUnwrap(fresh.selectedPhotoID)
+		let square = Self.image(width: 300, height: 300)
+		fresh.setWidgetPhoto(FramedPhoto(source: square, crop: PhotoCrop(minX: 0.1, minY: 0.2, width: 0.5, height: 0.375), picture: square))
+		let custom = try XCTUnwrap(fresh.widgetImage)
+		fresh.addPhoto(framed(takenOn: day(2025, 1, 10)), from: .photos)
+		let second = try XCTUnwrap(fresh.selectedPhotoID)
+		XCTAssertNotEqual(fresh.widgetImage?.id, custom.id)
+
+		fresh.removePhoto(id: second)
+
+		XCTAssertEqual(fresh.primaryPhotoID, first)
+		XCTAssertEqual(fresh.widgetImage, custom, "The circle framed by hand is back, not a new centred one")
+		XCTAssertFalse(fresh.widgetPictureIsDerived)
+	}
+
+	func testTodayMovesOnWhileTheSessionStaysOpen() async {
+		var clock = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 28, hour: 23, minute: 50))!
+		let gateway = PersonsGatewaySpy()
+		gateway.fetchPersonsResultToBeReturned = .success([])
+		let editor = SceneConfigurator(gateway: gateway, now: { clock }).editor(person: nil, onMutation: { _ in })
+		await editor.load()
+		XCTAssertEqual(editor.observedToday, day(2026, 11, 28))
+		clock = clock.addingTimeInterval(20 * 60)
+
+		editor.refreshToday()
+
+		XCTAssertEqual(editor.observedToday, day(2026, 11, 29), "Whatever shows today redraws at midnight")
+		XCTAssertEqual(editor.photoToday, day(2026, 11, 29))
 	}
 
 	// MARK: - Helpers

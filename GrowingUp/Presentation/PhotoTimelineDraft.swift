@@ -17,15 +17,21 @@ struct PhotoTimelineDraft: Equatable {
 	/// The selected photo as it was picked; nil for one picked before originals were kept.
 	var originalImage: PersonImage?
 	/// The photo the widget picture was framed from, which follows the primary photo; nil without one.
-	var widgetPhotoID: UUID?
+	private(set) var widgetPhotoID: UUID?
 	/// Whether the widget picture was derived from the primary photo in this session, so a new framing of that photo
 	/// takes it along. A widget picture framed by hand, or one saved earlier, is never re-derived that way.
-	var widgetIsDerived = false
+	private(set) var widgetIsDerived = false
+	/// The widget picture last framed or derived from each photo in this session, the saved one included, so a photo that
+	/// becomes primary again gets its own circle back rather than a new centred one.
+	private var widgetPictures: [UUID: PersonImage] = [:]
+	/// The photos whose picture in `widgetPictures` was derived rather than framed by hand or saved earlier.
+	private var derivedWidgetPhotoIDs: Set<UUID> = []
 	/// When a picture set without a selected photo, as by a test, counts as added.
 	private let now: Date
 
 	/// The timeline of `person`, or an empty one for a new person, with the primary photo selected. A person saved
-	/// before photos had a timeline has their one picture as an undated photo, as the store reads it.
+	/// before photos had a timeline has their one picture as an undated photo, as the store reads it. Their saved widget
+	/// picture is the primary photo's.
 	init(person: Person?, now: Date, calendar: Calendar = .current) {
 		var drafts = person?.photos.map(PersonPhotoDraft.init) ?? []
 		if drafts.isEmpty, let person, let appPicId = person.appPicId {
@@ -39,6 +45,7 @@ struct PhotoTimelineDraft: Equatable {
 			PersonPhoto.primary(of: drafts.map(\.photo), birthday: $0.birthDay(in: calendar), today: .today(now: now, calendar: calendar), calendar: calendar)
 		}
 		widgetPhotoID = primary?.id
+		if let primary, let saved = PersonImage(id: person?.widgetPicId, crop: person?.widgetPicCrop) { widgetPictures[primary.id] = saved }
 		select(primary?.id)
 	}
 
@@ -110,10 +117,12 @@ struct PhotoTimelineDraft: Equatable {
 		assignSelection(draft.id)
 	}
 
-	/// Removes the photo with `id`; a removed selection moves to the photo that is primary without it.
+	/// Removes the photo with `id`, and the widget picture kept for it; a removed selection moves to the photo that is
+	/// primary without it.
 	mutating func remove(_ id: UUID, birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current) {
 		commit()
 		stored.removeAll { $0.id == id }
+		forgetWidgetPicture(of: id)
 		guard selectedID == id || selectedID == nil else { return }
 		assignSelection(nil)
 		assignSelection(primary(birthday: birthday, today: today, calendar: calendar)?.id)
@@ -160,6 +169,33 @@ struct PhotoTimelineDraft: Equatable {
 			appImage = stored[index].appImage
 			originalImage = stored[index].originalImage
 		}
+	}
+
+	// MARK: - Widget picture
+
+	/// Notes `image` as the widget picture framed, or derived when `isDerived`, from the photo with `id`, which the widget
+	/// now follows; nil for both leaves the widget without a picture.
+	mutating func setWidgetPicture(_ image: PersonImage?, of id: UUID?, isDerived: Bool) {
+		widgetPhotoID = id
+		widgetIsDerived = image != nil && isDerived
+		guard let id else { return }
+		widgetPictures[id] = image
+		if image != nil, isDerived {
+			derivedWidgetPhotoIDs.insert(id)
+		} else {
+			derivedWidgetPhotoIDs.remove(id)
+		}
+	}
+
+	/// The widget picture last framed or derived from the photo with `id` in this session, and whether it was derived.
+	func widgetPicture(of id: UUID) -> (image: PersonImage, isDerived: Bool)? {
+		widgetPictures[id].map { ($0, derivedWidgetPhotoIDs.contains(id)) }
+	}
+
+	/// Drops the widget picture kept for the photo with `id`, as when the photo it was derived from is framed anew.
+	mutating func forgetWidgetPicture(of id: UUID) {
+		widgetPictures[id] = nil
+		derivedWidgetPhotoIDs.remove(id)
 	}
 
 	/// Writes the selected photo's pictures back into the timeline; a picture set without a selection becomes selected.

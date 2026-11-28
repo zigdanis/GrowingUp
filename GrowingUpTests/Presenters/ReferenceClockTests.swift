@@ -163,6 +163,52 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertEqual(presenter.timeTravelDock, .compact)
 	}
 
+	func testOverlappingLoadsAtLaunchKeepTheSavedDay() async {
+		let saved = CalendarDay(year: 2021, month: 11, day: 5)
+		makeClock().set(saved, range: range)
+		let gateway = PersonsGatewaySpy()
+		gateway.fetchPersonsResultToBeReturned = .success([person(born: date(2018, 4, 2, 12))])
+		let gate = AsyncStream.makeStream(of: Void.self)
+		gateway.onFetch = {
+			for await _ in gate.stream { break }
+		}
+		let clock = makeClock()
+		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway, now: { [now] in now }, referenceClock: clock), reloadWidgets: {})
+		// The launch and the scene becoming active both load, then keep the saved day valid.
+		let launch = Task {
+			await presenter.load()
+			presenter.normalizeReferenceDay()
+			return presenter.persons.count
+		}
+		let active = Task {
+			await presenter.load()
+			presenter.normalizeReferenceDay()
+			return presenter.persons.count
+		}
+		for _ in 0..<10 { await Task.yield() }
+		XCTAssertFalse(presenter.hasLoadedPeople)
+
+		gate.continuation.yield()
+		let seen = [await launch.value, await active.value]
+
+		XCTAssertEqual(seen, [1, 1], "Each caller returns once the people are in")
+		XCTAssertTrue(presenter.hasLoadedPeople)
+		XCTAssertEqual(clock.day, saved, "A read still landing is not an empty library")
+		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2021-11-05")
+		XCTAssertEqual(presenter.timeTravelDock, .compact)
+	}
+
+	func testCollapsingTheRulerMidFlingWritesTheDayItReached() async {
+		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
+		presenter.openTimeTravel()
+		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5), persist: false)
+
+		presenter.collapseTimeTravel()
+
+		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2020-05-05")
+		XCTAssertEqual(presenter.timeTravelDock, .compact)
+	}
+
 	func testMidnightWhileTheAppIsOpenMovesTodayAndAnArrivedDayReturnsToThePresent() {
 		let tomorrow = CalendarDay(year: 2026, month: 11, day: 29)
 		let clock = makeClock()
@@ -217,9 +263,9 @@ final class ReferenceClockTests: XCTestCase {
 		presenter.settleReferenceDay()
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2020-05-05")
 	}
+}
 
-	// MARK: - Helpers
-
+extension ReferenceClockTests {
 	private var range: ClosedRange<CalendarDay> {
 		CalendarDay(year: 2018, month: 4, day: 2)...CalendarDay(year: 2029, month: 11, day: 28)
 	}
