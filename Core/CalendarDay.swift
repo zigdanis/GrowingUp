@@ -86,6 +86,24 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
 		return CalendarDay(year: targetYear, month: targetMonth, day: min(max(targetDay ?? day, 1), lastDay))
 	}
 
+	/// The anniversary `years` later, or earlier for a negative count, as `calendar` counts years: the day a person born
+	/// on this day turns `years` old, the same day `Calendar.dateComponents([.year], from:to:)` starts counting that year.
+	///
+	/// On the Gregorian calendar it is the same day of the same month, a February 29 moving to February 28, counted on
+	/// the calendar itself, so no daylight saving change can shift it. Any other calendar, such as the Islamic or the
+	/// Hebrew one, whose years are not Gregorian years, adds its own years, and its anniversary falls on another
+	/// Gregorian day each year.
+	public func adding(years: Int, calendar: Calendar = .current) -> CalendarDay {
+		guard calendar.identifier != .gregorian, calendar.identifier != .iso8601 else {
+			return adding(months: years * 12, calendar: calendar)
+		}
+		guard let anniversary = calendar.date(byAdding: .year, value: years, to: startOfDay(in: calendar)) else {
+			return adding(months: years * 12, calendar: calendar)
+		}
+		let day = CalendarDay(date: anniversary, calendar: calendar)
+		return day.isValid ? day : adding(months: years * 12, calendar: calendar)
+	}
+
 	/// How many days lie from this day to `other`: positive when `other` is later.
 	///
 	/// Counted on the calendar itself, by Julian Day Number, so a time zone that skipped a whole day, as Samoa skipped

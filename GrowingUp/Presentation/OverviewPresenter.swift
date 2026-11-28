@@ -174,7 +174,8 @@ final class OverviewPresenter {
 		self.summary = summary
 		birthdayText = ""
 		let date = TimeTravelFormat.onDate(day, locale: locale, calendar: calendar)
-		let years = day.year - birth.year
+		// Whole years as the age counts them, on whatever calendar the device shows, so the anniversary is the day it turns.
+		let years = calendar.dateComponents([.year], from: person.birthday, to: end).year ?? 0
 		captionedPerson = person
 		footerText = photoCaption(person: person)
 		if day == birth {
@@ -183,7 +184,7 @@ final class OverviewPresenter {
 			tickerText = date
 			// The phrase says it all; "0 days" before it would only repeat it.
 			accessibilityAge = "\(phrase), \(date)"
-		} else if years > 0, birth.adding(months: years * 12, calendar: calendar) == day {
+		} else if years > 0, birth.adding(years: years, calendar: calendar) == day {
 			let age = AgeUnitValue(value: years, unit: .years).localizedString(locale: locale)
 			let phrase = day < today ? String(localized: "Turned \(age) 🎂", locale: locale) : String(localized: "Turns \(age) 🎂", locale: locale)
 			secondaryText = phrase

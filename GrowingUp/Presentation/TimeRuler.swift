@@ -193,8 +193,10 @@ struct TimeRuler: View {
 	}
 
 	/// Moves to `day`, kept within the range, and plays what the move passed: today, a birthday, a photo or a step. A drag
-	/// passes `persist` false, so its frames are not written one by one.
+	/// passes `persist` false, so its frames are not written one by one; any other move, such as a tap or a VoiceOver
+	/// action, also stops a fling still decelerating, whose next frame would otherwise undo the jump.
 	private func select(_ day: CalendarDay, persist: Bool = true) {
+		if persist { driver = nil }
 		let target = scale.clamped(day)
 		guard target != currentDay else { return }
 		haptics.play(feedback(from: currentDay, to: target))

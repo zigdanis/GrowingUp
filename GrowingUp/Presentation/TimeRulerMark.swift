@@ -40,7 +40,7 @@ struct TimeRulerMark: Identifiable, Equatable {
 			guard persons.count == 1 else { continue }
 			var years = 1
 			while true {
-				let anniversary = birth.adding(months: years * 12, calendar: calendar)
+				let anniversary = birth.adding(years: years, calendar: calendar)
 				guard anniversary <= range.upperBound else { break }
 				if range.contains(anniversary) { marks.append(birthday(of: person, on: anniversary, isBirth: false)) }
 				years += 1

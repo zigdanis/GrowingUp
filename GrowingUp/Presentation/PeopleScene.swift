@@ -142,9 +142,11 @@ struct PeopleScene: View {
 				backup: backup, preserved: preserved, widgetPreview: widgetPreview, isShowingWidgetGuide: $isShowingSettingsWidgetGuide,
 				now: presenter.configurator.now, preservedStore: settingsPreservedStore)
 		}
-		// A widget link that opens a person takes the screen over.
+		// A widget link that opens a person takes the screen over, from Settings and from the mosaic's calendar alike.
 		.onChange(of: presenter.isViewing) { _, isViewing in
-			if isViewing { showsSettings = false }
+			guard isViewing else { return }
+			showsSettings = false
+			isShowingTimeCalendar = false
 		}
 		.sheet(isPresented: $isShowingWidgetGuide) {
 			WidgetGuideSheet(entry: widgetPreview, now: presenter.configurator.now)
@@ -299,15 +301,6 @@ struct PeopleScene: View {
 		presenter.finishReordering()
 	}
 
-	/// The floating capsule spread across the mosaic, in the trailing pane of a landscape window that may span a fold,
-	/// above the home indicator.
-	private func floating(_ button: some View, trailingPane: TrailingPaneOnLandscape) -> some View {
-		button
-			.frame(maxWidth: .infinity)
-			.modifier(trailingPane)
-			.padding(.bottom, 8)
-	}
-
 	/// Once the cover has zoomed back into the mosaic, a removed person's tile leaves and its neighbours close the gap, or
 	/// the invitation takes the place of the last one.
 	private func coverDidClose() {
@@ -320,6 +313,15 @@ struct PeopleScene: View {
 extension PeopleScene {
 	/// Midnight passing and significant clock or time-zone changes, created once rather than on every redraw.
 	fileprivate static let dayChanges = CalendarDayChanges.publisher
+
+	/// The floating capsule spread across the mosaic, in the trailing pane of a landscape window that may span a fold,
+	/// above the home indicator.
+	fileprivate func floating(_ button: some View, trailingPane: TrailingPaneOnLandscape) -> some View {
+		button
+			.frame(maxWidth: .infinity)
+			.modifier(trailingPane)
+			.padding(.bottom, 8)
+	}
 
 	/// The whole window, safe areas included, whose shape picks the layout like the viewer's pages.
 	fileprivate func windowSize(of geometry: GeometryProxy) -> CGSize {

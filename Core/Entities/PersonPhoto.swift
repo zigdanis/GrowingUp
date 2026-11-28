@@ -80,7 +80,8 @@ public struct PersonPhoto: Equatable, Hashable, Sendable, Identifiable {
 	/// east of here can be; nil for an undated photo.
 	///
 	/// A month or a year starts on its first day, or on `birthday` when the person was born in it; an age starts on the
-	/// birthday that reaches it, so it moves when the birthday is edited.
+	/// birthday that reaches it, as `calendar` counts years, so it moves when the birthday is edited and agrees with the
+	/// age the app shows on every calendar; see `CalendarDay.adding(years:calendar:)`.
 	public func unclampedAnchorDay(birthday: CalendarDay, calendar: Calendar = .current) -> CalendarDay? {
 		switch precision {
 		case .day:
@@ -96,7 +97,7 @@ public struct PersonPhoto: Equatable, Hashable, Sendable, Identifiable {
 				return start.year == birthday.year ? max(start, birthday) : start
 			}
 		case .age:
-			return ageYears.map { birthday.adding(months: min(max($0, 0), Self.maximumAgeYears) * 12, calendar: calendar) }
+			return ageYears.map { birthday.adding(years: min(max($0, 0), Self.maximumAgeYears), calendar: calendar) }
 		case .none:
 			return nil
 		}
@@ -106,19 +107,20 @@ public struct PersonPhoto: Equatable, Hashable, Sendable, Identifiable {
 // MARK: - Timeline order
 
 extension PersonPhoto {
-	/// A photo with the day it was taken on, even when that is later than today; see `unclampedAnchorDay`.
+	/// A photo with the day it ranks by on the timeline; see `chronology(of:birthday:today:calendar:)`.
 	private typealias Anchored = (photo: PersonPhoto, day: CalendarDay)
 
-	/// `photos` in the order a timeline shows them: dated photos from the earliest, by `unclampedAnchorDay` and then by
+	/// `photos` in the order a timeline shows them: dated photos from the earliest, by the day they rank by and then by
 	/// when they were added, followed by undated photos in the order they were added.
 	///
-	/// Ordered by the day a photo was taken rather than the day it shows from, photos that all show from today, as those
-	/// taken ahead of it east of here do, still follow the days they were taken; the order is the same on every day, so
-	/// `today` is accepted for symmetry with the other methods and does not change it.
+	/// A photo dated to the day ranks by the day it was taken rather than the day it shows from, so photos taken ahead of
+	/// today east of here still follow the days they were taken, and midnight never reorders them. A month, a year or an
+	/// age that lies ahead of `today`, as an age does once the birthday moves later, ranks as today, as it shows from it,
+	/// so it never outranks a photo taken today; see `chronology(of:birthday:today:calendar:)`.
 	public static func timeline(
-		of photos: [PersonPhoto], birthday: CalendarDay, today _: CalendarDay, calendar: Calendar = .current
+		of photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current
 	) -> [PersonPhoto] {
-		let (dated, undated) = chronology(of: photos, birthday: birthday, calendar: calendar)
+		let (dated, undated) = chronology(of: photos, birthday: birthday, today: today, calendar: calendar)
 		return dated.map(\.photo) + undated
 	}
 
@@ -135,7 +137,7 @@ extension PersonPhoto {
 	public static func primary(
 		of photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current
 	) -> PersonPhoto? {
-		let (dated, undated) = chronology(of: photos, birthday: birthday, calendar: calendar)
+		let (dated, undated) = chronology(of: photos, birthday: birthday, today: today, calendar: calendar)
 		return primary(dated: dated, undated: undated, today: today)
 	}
 
@@ -169,23 +171,28 @@ extension PersonPhoto {
 		calendar: Calendar = .current
 	) -> PersonPhoto? {
 		guard referenceDay >= birthday, !photos.isEmpty else { return nil }
-		let (dated, undated) = chronology(of: photos, birthday: birthday, calendar: calendar)
+		let (dated, undated) = chronology(of: photos, birthday: birthday, today: today, calendar: calendar)
 		guard referenceDay < today else { return primary(dated: dated, undated: undated, today: today) }
 		// Before today, a photo taken by `referenceDay` is one that shows from it.
 		if let taken = dated.last(where: { $0.day <= referenceDay }) { return taken.photo }
 		return undated.last ?? dated.first?.photo
 	}
 
-	/// The dated photos in timeline order with their days, and the undated ones in the order they were added. A photo
-	/// whose precision lacks the value it needs counts as undated.
+	/// The dated photos in timeline order with the days they rank by, and the undated ones in the order they were added.
+	/// A photo whose precision lacks the value it needs counts as undated.
+	///
+	/// A photo dated to the day ranks by the day it was taken, even one ahead of `today`, as a capture day taken east of
+	/// here can be, so it keeps its place across midnight. A month, a year or an age ranks by the day it shows from, never
+	/// later than `today`: one that fell ahead of today, as an age does once the birthday moves later, shows from today
+	/// like a photo taken today, and the one added last of them stands for the person.
 	private static func chronology(
-		of photos: [PersonPhoto], birthday: CalendarDay, calendar: Calendar
+		of photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar
 	) -> (dated: [Anchored], undated: [PersonPhoto]) {
 		var dated: [Anchored] = []
 		var undated: [PersonPhoto] = []
 		for photo in photos {
 			if let day = photo.unclampedAnchorDay(birthday: birthday, calendar: calendar) {
-				dated.append((photo, day))
+				dated.append((photo, photo.precision == .day ? day : min(day, today)))
 			} else {
 				undated.append(photo)
 			}
@@ -195,7 +202,7 @@ extension PersonPhoto {
 		return (dated, undated)
 	}
 
-	/// Timeline order of dated photos: by the day they were taken, then by when they were added.
+	/// Timeline order of dated photos: by the day they rank by, then by when they were added.
 	private static func precedes(_ lhs: Anchored, _ rhs: Anchored) -> Bool {
 		(lhs.day, lhs.photo.addedAt, lhs.photo.id.uuidString) < (rhs.day, rhs.photo.addedAt, rhs.photo.id.uuidString)
 	}

@@ -272,3 +272,63 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		XCTAssertTrue(person([photo(.none)]).hasPhoto)
 	}
 }
+
+/// Ages ahead of today, and ages on calendars whose years are not Gregorian ones.
+extension PersonPhotoTimelineTests {
+	// MARK: - An age ahead of today
+
+	/// Dated at six while the person is six, then the birthday moves a year later, so they are five and the age lies ahead:
+	/// it shows from today, like the photo taken today and added after it, which stays primary.
+	func testAnAgeAheadOfTodayAfterAYoungerBirthdayNeverOutranksAPhotoTakenToday() {
+		let atSix = photo(.age, age: 6, added: 1)
+		let takenToday = photo(.day, on: today, added: 2)
+		let baby = photo(.day, on: day(2021, 6, 1), added: 3)
+		let photos = [takenToday, atSix, baby]
+		XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: birthday, today: today, calendar: calendar), takenToday, "Six since March")
+
+		let younger = day(2021, 3, 15)
+		XCTAssertEqual(atSix.unclampedAnchorDay(birthday: younger, calendar: calendar), day(2027, 3, 15), "Six lies ahead now")
+		XCTAssertEqual(
+			PersonPhoto.primary(of: photos, birthday: younger, today: today, calendar: calendar), takenToday,
+			"The photo taken today, added after the age, still stands for the person")
+		XCTAssertEqual(PersonPhoto.timeline(of: photos, birthday: younger, today: today, calendar: calendar), [baby, atSix, takenToday])
+		XCTAssertEqual(PersonPhoto.photo(on: today, of: photos, birthday: younger, today: today, calendar: calendar), takenToday)
+		XCTAssertEqual(
+			PersonPhoto.photo(on: day(2026, 11, 27), of: photos, birthday: younger, today: today, calendar: calendar), baby,
+			"Yesterday still shows the photo taken by then")
+
+		let tomorrow = photo(.day, on: day(2026, 11, 29), added: 0)
+		XCTAssertEqual(
+			PersonPhoto.primary(of: photos + [tomorrow], birthday: younger, today: today, calendar: calendar), tomorrow,
+			"A capture day taken east of here, ahead of today, keeps its own day")
+	}
+
+	// MARK: - Other calendars
+
+	/// Born on January 1, 2000, the person is 27 on September 1, 2026 by the Islamic calendar, which turned them 27 on
+	/// March 13, 2026: a photo dated at 27 shows from that day, not from the Gregorian 27th birthday a year later.
+	func testAnAgeStartsOnTheAnniversaryTheDevicesCalendarCounts() {
+		var islamic = Calendar(identifier: .islamicCivil)
+		islamic.timeZone = .gmt
+		let born = day(2000, 1, 1)
+		let september = day(2026, 9, 1)
+		let birthDate = born.startOfDay(in: islamic).addingTimeInterval(12 * 3600)
+		XCTAssertEqual(islamic.dateComponents([.year], from: birthDate, to: september.endOfDay(in: islamic)).year, 27)
+		XCTAssertEqual(born.adding(years: 27, calendar: islamic), day(2026, 3, 13))
+		XCTAssertEqual(born.adding(years: 27, calendar: calendar), day(2027, 1, 1), "Gregorian years stay as they were")
+		XCTAssertEqual(day(2020, 2, 29).adding(years: 1, calendar: calendar), day(2021, 2, 28))
+
+		let atTwentySeven = photo(.age, age: 27, added: 2)
+		let january = photo(.day, on: day(2026, 1, 1), added: 1)
+		let photos = [atTwentySeven, january]
+		XCTAssertEqual(atTwentySeven.anchorDay(birthday: born, today: september, calendar: islamic), day(2026, 3, 13))
+		XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: born, today: september, calendar: islamic), atTwentySeven)
+		XCTAssertEqual(PersonPhoto.photo(on: september, of: photos, birthday: born, today: september, calendar: islamic), atTwentySeven)
+		let december = day(2026, 12, 1)
+		XCTAssertEqual(
+			PersonPhoto.photo(on: september, of: photos, birthday: born, today: december, calendar: islamic), atTwentySeven,
+			"Looking back, the age shows from the Islamic anniversary")
+		XCTAssertEqual(PersonPhoto.photo(on: day(2026, 3, 12), of: photos, birthday: born, today: december, calendar: islamic), january)
+		XCTAssertEqual(PersonPhoto.timeline(of: photos, birthday: born, today: december, calendar: islamic), [january, atTwentySeven])
+	}
+}

@@ -221,4 +221,43 @@ extension BackupCodecTests {
 		let birthDay = CalendarDay(date: createdDate)
 		XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: birthDay, today: today.adding(days: 1))?.id, fresh.id)
 	}
+
+	/// Saved on March 11, when the legacy photo still counted as taken that day and stood for the person over one taken
+	/// on March 10, and restored where it is still March 10: the March 10 photo, added later, now stands for them, and the
+	/// main and widget pictures follow it, so the app and the widget show the same photo.
+	func testALegacyPhotoTakenOverOnlyWhereTheRestoreRunsHandsBothPicturesToTheNewPrimary() throws {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = .gmt
+		let march10 = CalendarDay(year: 2026, month: 3, day: 10)
+		let createdDate = Date(timeIntervalSince1970: 1_600_000_000)
+		let legacy = PersonPhoto.legacy(appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, addedAt: createdDate)
+		let taken = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: PhotoCrop(minX: 0.1, minY: 0, width: 0.8, height: 1),
+			precision: .day, takenDay: march10, source: .exif, exifDay: march10,
+			addedAt: march10.adding(days: 1).startOfDay(in: calendar).addingTimeInterval(9 * 3600))
+		let widgetCrop = PhotoCrop(minX: 0.2, minY: 0.1, width: 0.5, height: 0.375)
+		let person = BackupPerson(
+			Person(
+				id: UUID(), name: "Mia", birthday: createdDate, appPicId: legacy.appPicId, widgetPicId: legacy.appPicId, isOnWidget: true,
+				createdDate: createdDate, originalPicId: legacy.originalPicId, appPicCrop: legacy.appPicCrop, widgetPicCrop: widgetCrop,
+				photos: [legacy, taken]))
+		let birthDay = CalendarDay(date: createdDate, calendar: calendar)
+		XCTAssertEqual(
+			PersonPhoto.primary(of: [legacy, taken], birthday: birthDay, today: march10.adding(days: 1), calendar: calendar), legacy,
+			"On March 11 the legacy photo stood for the person")
+
+		let restored = try person.restorable(today: march10, calendar: calendar)
+
+		XCTAssertEqual(restored.photos?.first { $0.id == legacy.id }?.source, .unspecified, "The legacy photo was taken over")
+		XCTAssertEqual(restored.appPicId, taken.appPicId)
+		XCTAssertEqual(restored.originalPicId, taken.originalPicId)
+		XCTAssertEqual(restored.appPicCrop, taken.appPicCrop)
+		XCTAssertEqual(restored.widgetPicId, taken.appPicId, "The widget shows the same photo as the app")
+		XCTAssertNil(restored.widgetPicCrop, "The circle framed from the legacy photo goes with it")
+		let photos = try XCTUnwrap(restored.photos).map(\.photo)
+		XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: birthDay, today: march10, calendar: calendar)?.id, taken.id)
+		XCTAssertEqual(
+			PersonPhoto.primary(of: photos, birthday: birthDay, today: march10.adding(days: 1), calendar: calendar)?.id, taken.id,
+			"and stays primary the next day")
+	}
 }

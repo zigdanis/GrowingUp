@@ -20,10 +20,17 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 	let coreDataGateway: PersonsGateway
 	let imageStore: ImageStore
 	private let mutations = SerialAsyncQueue()
+	/// The calendar and clock that decide which photo stands for a person today, as the store decides it on a save.
+	private let calendar: Calendar
+	private let now: @Sendable () -> Date
 
-	public init(coreDataGateway: PersonsGateway, imageStore: ImageStore) {
+	public init(
+		coreDataGateway: PersonsGateway, imageStore: ImageStore, calendar: Calendar = .current, now: @escaping @Sendable () -> Date = { Date() }
+	) {
 		self.coreDataGateway = coreDataGateway
 		self.imageStore = imageStore
+		self.calendar = calendar
+		self.now = now
 	}
 
 	public func add(parameters: AddPersonParameters) async throws -> Person {
@@ -89,10 +96,26 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 	/// since, as from an editor a widget link opened on the people read before that edit landed, keeps the newer photos
 	/// when it leaves the photos alone, as a new name does, and throws `CoreError.personChanged` when it changes them,
 	/// before any file is written: it can neither remove the photos that edit stored nor bring back those it removed.
+	///
+	/// A new birthday leaves the photos alone but may still hand the primary photo to another one of the newer timeline,
+	/// as when a photo dated by age moves before one dated to the day. The newer widget picture, which this edit keeps,
+	/// was framed from the photo that stood for the person until then, so such an edit throws `CoreError.personChanged`
+	/// too, rather than leave the app and the widget showing two different photos.
 	private func reconciled(_ parameters: AddPersonParameters, editing baseline: Person, over stored: Person) throws -> AddPersonParameters {
 		guard photosDiffer(stored, from: baseline) else { return parameters }
 		guard try !parameters.changesPhotos(of: baseline) else { throw CoreError.personChanged }
+		guard !movesPrimaryPhoto(of: stored, to: CalendarDay(date: parameters.combinedDate(), calendar: calendar)) else {
+			throw CoreError.personChanged
+		}
 		return parameters.keepingPhotos(of: stored)
+	}
+
+	/// Whether `birthday` in place of `person`'s own hands the photo that stands for them today to another photo.
+	private func movesPrimaryPhoto(of person: Person, to birthday: CalendarDay) -> Bool {
+		let today = CalendarDay.today(now: now(), calendar: calendar)
+		let current = person.primaryPhoto(today: today, calendar: calendar)
+		let edited = PersonPhoto.primary(of: person.photos, birthday: birthday, today: today, calendar: calendar)
+		return edited?.id != current?.id
 	}
 
 	/// Whether the photos and pictures of `stored` differ from those of `baseline`, in any role or region.

@@ -49,6 +49,10 @@ struct PersonViewer: View {
 			}
 		}
 		.modifier(TimeTravelCalendarOverlay(presenter: presenter, isShown: $isShowingTimeCalendar))
+		// Edit mode or a new person, as a widget link opens, takes the screen over the calendar, which belongs to the dock.
+		.onChange(of: editMode != nil || presenter.isAddingPerson) { _, isCovered in
+			if isCovered { isShowingTimeCalendar = false }
+		}
 		.background { keyboardCommands }
 		.animation(.easeInOut(duration: 0.25), value: editMode != nil)
 		.animation(.easeInOut(duration: 0.25), value: presenter.isAddingPerson)

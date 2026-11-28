@@ -264,3 +264,38 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		}
 	}
 }
+
+/// Ages and anniversaries on a calendar whose years are not Gregorian ones.
+extension OverviewPresenterTimeTravelTests {
+	/// Born on January 1, 2000, the person turned 27 by the Islamic calendar on March 13, 2026, a year before their
+	/// Gregorian 27th birthday: the page names that day, and on September 1, 2026, the edit mode's age wheel reaches 27,
+	/// whose photo shows from that same day.
+	func testTheAgeTheAnniversaryAndTheAgeWheelAgreeOnTheDevicesCalendar() {
+		var islamic = Calendar(identifier: .islamicCivil)
+		islamic.timeZone = TimeZone(secondsFromGMT: 0)!
+		let english = Locale(identifier: "en")
+		let presenter = OverviewPresenter(loadImage: { _ in UIImage() }, calendar: islamic, locale: english)
+		let born = person(born: date(2000, 1, 1, 12))
+		let september = CalendarDay(year: 2026, month: 9, day: 1)
+		let anniversary = CalendarDay(year: 2026, month: 3, day: 13)
+		presenter.tick(person: born, now: now, referenceDay: anniversary, today: september)
+		XCTAssertEqual([presenter.primaryValue, presenter.secondaryText], ["27", "Turned 27 years old 🎂"])
+		presenter.tick(person: born, now: now, referenceDay: anniversary.adding(days: -1), today: september)
+		XCTAssertEqual(presenter.primaryValue, "26")
+		presenter.tick(person: born, now: now, referenceDay: CalendarDay(year: 2027, month: 1, day: 1), today: september)
+		XCTAssertNotEqual(presenter.secondaryText, "Turns 28 years old 🎂", "The Gregorian anniversary is no Islamic one")
+		XCTAssertEqual(presenter.primaryValue, "27")
+
+		let clock = { self.date(2026, 9, 1, 15) }
+		let configurator = SceneConfigurator(
+			gateway: PersonsGatewaySpy(), loadImage: { _ in UIImage() }, now: clock, referenceClock: .ephemeral(now: clock, calendar: islamic))
+		let editor = configurator.editor(person: born, onMutation: { _ in })
+		let mode = PersonEditModePresenter(editor: editor, now: clock, calendar: islamic, locale: english, onCancel: {})
+		XCTAssertEqual(mode.photoAges, 0...27)
+		let atTwentySeven = photo(precision: .age, ageYears: 27)
+		XCTAssertEqual(mode.startingAge(of: PersonPhotoDraft(atTwentySeven)), 27)
+		XCTAssertEqual(atTwentySeven.anchorDay(birthday: born.birthDay(in: islamic), today: september, calendar: islamic), anniversary)
+		let dayPhoto = photo(precision: .day, takenDay: anniversary)
+		XCTAssertEqual(mode.startingAge(of: PersonPhotoDraft(dayPhoto)), 27, "A photo taken on the anniversary starts the wheel at it")
+	}
+}

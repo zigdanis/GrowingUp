@@ -41,7 +41,9 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 	/// When the primary photo is among those gone, the photo that stands for the person on `today` among the others
 	/// takes its place as their main picture, and as their widget picture too, in place of the one framed from the photo
 	/// that is gone, so the app and the widget never show two different photos. A `.legacy` photo another photo took
-	/// over from on `today` becomes an ordinary undated one, as a save makes it; see `PersonPhoto.settlingLegacy`.
+	/// over from on `today` becomes an ordinary undated one, as a save makes it, and that photo takes the main and widget
+	/// pictures the same way, as when a backup saved on one day is restored on an earlier one where another photo already
+	/// stands for the person; see `PersonPhoto.settlingLegacy`.
 	public func keepingPictures(_ stored: Set<UUID>, today: CalendarDay, calendar: Calendar = .current) -> BackupPerson {
 		let kept = { (id: UUID?) in id.flatMap { stored.contains($0) ? $0 : nil } }
 		var person = self
@@ -59,13 +61,14 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 		}
 		guard let photos = person.photos else { return person }
 		let birthDay = CalendarDay(date: birthday, calendar: calendar)
-		let settled = PersonPhoto.settlingLegacy(photos.map(\.photo), birthday: birthDay, today: today, calendar: calendar)
+		let raw = photos.map(\.photo)
+		let settled = PersonPhoto.settlingLegacy(raw, birthday: birthDay, today: today, calendar: calendar)
 		person.photos = zip(photos, settled).map { photo, settled in
 			var kept = photo
 			kept.source = settled.source
 			return kept
 		}
-		if !photos.contains(where: { $0.appPicId == appPicId }) {
+		if !photos.contains(where: { $0.appPicId == appPicId }) || settled != raw {
 			person.mirror(PersonPhoto.primary(of: settled, birthday: birthDay, today: today, calendar: calendar), replacing: appPicId)
 		}
 		return person

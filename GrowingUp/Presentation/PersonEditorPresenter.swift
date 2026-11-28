@@ -212,10 +212,10 @@ final class PersonEditorPresenter {
 		} catch is CancellationError {
 		} catch {
 			self.error = SceneError(error)
-			// A seventh pinned person, a 21st person after a restore filled the last place, a 25th photo, or an age beyond
-			// any real one, is a rule the alert explains, not a failure.
-			if ![CoreError.widgetPeopleLimitReached, .peopleLimitReached, .photosLimitReached, .invalidPhotoDate].contains(where: { $0 == error as? CoreError })
-			{
+			// A seventh pinned person, a 21st person after a restore filled the last place, a 25th photo, an age beyond any
+			// real one, or photos another edit changed meanwhile, is a rule the alert explains, not a failure.
+			let expected: [CoreError] = [.widgetPeopleLimitReached, .peopleLimitReached, .photosLimitReached, .invalidPhotoDate, .personChanged]
+			if !expected.contains(where: { $0 == error as? CoreError }) {
 				analytics.report(AnalyticsFailure(operation: "save_person", error: error))
 			}
 		}

@@ -120,18 +120,18 @@ struct PhotoDateEditorCard: View {
 		let calendar = mode.calendar
 		let today = mode.editor.photoToday
 		let earliest = mode.earliestPhotoDay
-		// A capture day taken east of here may be a day or two ahead of today here; it stays within reach.
-		let latest = max(today, draft.precision == .day ? (draft.takenDay ?? today) : today)
 		let selection = Binding<Date>(
 			get: {
-				// A capture day earlier than any the calendar offers shows at its first day, the photo's date untouched.
+				// A capture day outside the days the calendar offers, earlier than any or taken east of here a day or two ahead
+				// of today here, shows at its nearest one, the photo's date untouched: "Use photo date" restores it exactly, and
+				// no day after today can be picked by hand.
 				let shown = (draft.precision == .day ? draft.takenDay : nil) ?? draft.exifDay ?? today
-				return min(max(shown, earliest), latest).startOfDay(in: calendar)
+				return min(max(shown, earliest), today).startOfDay(in: calendar)
 			},
 			set: { mode.setPhotoDate(id: photoID, precision: .day, takenDay: CalendarDay(date: $0, calendar: calendar), ageYears: nil) })
-		// A photo may predate the birth, as an ultrasound does, but never today. The last day reaches to its last second,
-		// so a day whose midnight a daylight saving change skips is still within it.
-		let range = earliest.startOfDay(in: calendar)...latest.endOfDay(in: calendar)
+		// A photo may predate the birth, as an ultrasound does, but is never picked after today. The last day reaches to its
+		// last second, so a day whose midnight a daylight saving change skips is still within it.
+		let range = earliest.startOfDay(in: calendar)...today.endOfDay(in: calendar)
 		return VStack(spacing: 8) {
 			DatePicker("Day", selection: selection, in: range, displayedComponents: .date)
 				.datePickerStyle(.graphical)

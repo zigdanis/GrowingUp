@@ -256,6 +256,33 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertTrue(defaults.bool(forKey: ReferenceClock.wasFutureKey))
 	}
 
+	func testADragPassingThroughTodayKeepsTheSavedDayUntilItSettles() {
+		let clock = makeClock()
+		clock.set(CalendarDay(year: 2022, month: 3, day: 1), range: range)
+		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2022-03-01")
+
+		clock.set(CalendarDay(year: 2026, month: 11, day: 28), range: range, persist: false)
+		XCTAssertNil(clock.day, "The app shows the present at once")
+		XCTAssertFalse(clock.isShifted)
+		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2022-03-01", "but the saved day stays until the drag settles")
+		clock.set(nil, range: range, persist: false)
+		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2022-03-01", "No day at all waits for the rest too")
+
+		clock.flushPersistence()
+		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "A drag that came to rest on today forgets the saved day")
+		XCTAssertNil(defaults.object(forKey: ReferenceClock.wasFutureKey))
+
+		clock.set(CalendarDay(year: 2027, month: 1, day: 1), range: range)
+		clock.set(CalendarDay(year: 2026, month: 11, day: 28), range: range, persist: false)
+		clock.set(CalendarDay(year: 2026, month: 12, day: 1), range: range, persist: false)
+		clock.flushPersistence()
+		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2026-12-01", "A drag only passing through today writes where it rests")
+		XCTAssertTrue(defaults.bool(forKey: ReferenceClock.wasFutureKey))
+
+		clock.set(CalendarDay(year: 2026, month: 11, day: 28), range: range)
+		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "A tap on today forgets the saved day at once")
+	}
+
 	func testThePresenterWritesADraggedDayWhenItSettles() async {
 		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
 		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5), persist: false)
