@@ -25,6 +25,7 @@ public class CoreDataPerson: NSManagedObject {
 	@NSManaged public var celebratesBirthdays: Bool
 	@NSManaged public var displayOrder: Int64
 	@NSManaged public var accessToWidget: AccessToWidget?
+	@NSManaged public var photos: Set<CoreDataPersonPhoto>?
 }
 
 extension CoreDataPerson {
@@ -57,18 +58,63 @@ extension CoreDataPerson {
 			displayOrder: Int(displayOrder),
 			originalPicId: UUID(string: originalPicId),
 			appPicCrop: PhotoCrop(storedValue: appPicCrop),
-			widgetPicCrop: PhotoCrop(storedValue: widgetPicCrop))
+			widgetPicCrop: PhotoCrop(storedValue: widgetPicCrop),
+			photos: storedPhotos)
 	}
 
-	public func populate(with parameters: AddPersonParameters) {
+	/// The photos of the timeline, by when they were added. A person saved before photos had a timeline has no records
+	/// yet, and their one picture reads as an undated photo; their first save writes it.
+	private var storedPhotos: [PersonPhoto] {
+		let records = (photos ?? []).compactMap(\.photo)
+		guard records.isEmpty else {
+			return records.sorted { ($0.addedAt, $0.id.uuidString) < ($1.addedAt, $1.id.uuidString) }
+		}
+		guard let legacyPicId = UUID(string: appPicId) else { return [] }
+		return [
+			PersonPhoto.legacy(
+				appPicId: legacyPicId, originalPicId: UUID(string: originalPicId), appPicCrop: PhotoCrop(storedValue: appPicCrop),
+				addedAt: createdDate)
+		]
+	}
+
+	/// Saves `parameters`, with the photo timeline they give over the photos stored so far; the main picture, its
+	/// original and its region are those of the primary photo, which the widget and older readers show.
+	public func populate(with parameters: AddPersonParameters, now: Date = Date(), calendar: Calendar = .current) {
+		let timeline = Self.unique(parameters.timelineDrafts(replacing: storedPhotos, now: now, calendar: calendar).map(\.photo))
 		name = parameters.name
 		birthdate = parameters.combinedDate()
-		appPicId = parameters.appImage?.id.uuidString
 		widgetPicId = parameters.widgetImage?.id.uuidString
-		originalPicId = parameters.originalImage?.id.uuidString
-		appPicCrop = parameters.appImage?.crop?.storedValue
 		widgetPicCrop = parameters.widgetImage?.crop?.storedValue
 		celebratesBirthdays = parameters.celebratesBirthdays
+		replacePhotos(with: timeline)
+		let primary = PersonPhoto.primary(
+			of: timeline, birthday: CalendarDay(date: birthdate, calendar: calendar), today: .today(now: now, calendar: calendar),
+			calendar: calendar)
+		appPicId = primary?.appPicId.uuidString
+		originalPicId = primary?.originalPicId?.uuidString
+		appPicCrop = primary?.appPicCrop?.storedValue
+	}
+
+	/// Makes the photo records `timeline`: a record keeps its place by identity, and records of photos gone are deleted.
+	private func replacePhotos(with timeline: [PersonPhoto]) {
+		guard let context = managedObjectContext else { return }
+		var unused = photos ?? []
+		for photo in timeline {
+			let kept = unused.first { $0.id == photo.id.uuidString }
+			if let kept { unused.remove(kept) }
+			guard let record = kept ?? context.addEntity(withType: CoreDataPersonPhoto.self) else { continue }
+			record.populate(with: photo)
+			record.person = self
+		}
+		for record in unused {
+			context.delete(record)
+		}
+	}
+
+	/// `photos` with each identity once, the first kept.
+	private static func unique(_ photos: [PersonPhoto]) -> [PersonPhoto] {
+		var seen = Set<UUID>()
+		return photos.filter { seen.insert($0.id).inserted }
 	}
 
 }

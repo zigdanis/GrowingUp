@@ -1,0 +1,149 @@
+import XCTest
+
+@testable import Core
+
+/// Which photo stands for a person today, and which shows them on any other day.
+final class PersonPhotoTimelineTests: XCTestCase {
+	private let calendar: Calendar = {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = .gmt
+		return calendar
+	}()
+	private let birthday = CalendarDay(year: 2020, month: 3, day: 15)
+	private let today = CalendarDay(year: 2026, month: 11, day: 28)
+
+	private func day(_ year: Int, _ month: Int, _ day: Int) -> CalendarDay {
+		CalendarDay(year: year, month: month, day: day)
+	}
+
+	private func photo(
+		_ precision: PhotoDatePrecision, on takenDay: CalendarDay? = nil, age: Int? = nil, added: TimeInterval = 0, id: UUID = UUID()
+	) -> PersonPhoto {
+		PersonPhoto(
+			id: id, appPicId: UUID(), precision: precision, takenDay: takenDay, ageYears: age,
+			source: precision == .none ? .unspecified : .manual, addedAt: Date(timeIntervalSince1970: added))
+	}
+
+	/// Born at 21:00 on `birthday`, late in the day, which still counts as the day of birth.
+	private func person(_ photos: [PersonPhoto], born: CalendarDay? = nil) -> Person {
+		Person(
+			id: UUID(), name: "Mia", birthday: (born ?? birthday).startOfDay(in: calendar).addingTimeInterval(21 * 3600), appPicId: nil,
+			widgetPicId: nil, isOnWidget: false, createdDate: .distantPast, photos: photos)
+	}
+
+	private func id(_ last: Int) -> UUID {
+		UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", last)) ?? UUID()
+	}
+
+	// MARK: - Primary photo
+
+	func testTheLatestDatedPhotoIsPrimaryAndUndatedPhotosFollowTheTimeline() {
+		let first = photo(.day, on: day(2021, 1, 1), added: 3)
+		let latest = photo(.day, on: day(2024, 6, 1), added: 1)
+		let middle = photo(.year, on: day(2022, 1, 1), added: 2)
+		let screenshot = photo(.none, added: 10)
+		let mia = person([screenshot, latest, first, middle])
+		XCTAssertEqual(mia.primaryPhoto(today: today, calendar: calendar), latest, "An undated photo added later takes nobody's place")
+		XCTAssertEqual(mia.timelinePhotos(today: today, calendar: calendar), [first, middle, latest, screenshot])
+	}
+
+	func testWithoutDatedPhotosTheUndatedPhotoAddedLastIsPrimary() {
+		let legacy = PersonPhoto.legacy(appPicId: UUID(), originalPicId: nil, appPicCrop: nil, addedAt: Date(timeIntervalSince1970: 1))
+		XCTAssertEqual(person([legacy]).primaryPhoto(today: today, calendar: calendar), legacy, "A photo saved before timelines")
+		let newer = photo(.none, added: 5)
+		XCTAssertEqual(person([newer, legacy]).primaryPhoto(today: today, calendar: calendar), newer)
+		XCTAssertEqual(person([newer, legacy]).timelinePhotos(today: today, calendar: calendar), [legacy, newer])
+		XCTAssertNil(person([]).primaryPhoto(today: today, calendar: calendar))
+	}
+
+	func testPhotosOfOneDayOrderByWhenTheyWereAddedThenByIdentity() {
+		let earlier = photo(.day, on: day(2024, 6, 1), added: 1, id: id(9))
+		let later = photo(.day, on: day(2024, 6, 1), added: 2, id: id(1))
+		XCTAssertEqual(person([later, earlier]).primaryPhoto(today: today, calendar: calendar), later)
+		let twin = photo(.day, on: day(2024, 6, 1), added: 2, id: id(2))
+		XCTAssertEqual(person([twin, later, earlier]).timelinePhotos(today: today, calendar: calendar), [earlier, later, twin])
+		XCTAssertEqual(person([twin, later]).primaryPhoto(today: today, calendar: calendar), twin)
+		let undatedTwin = photo(.none, added: 2, id: id(3))
+		let undated = photo(.none, added: 2, id: id(4))
+		XCTAssertEqual(person([undated, undatedTwin]).primaryPhoto(today: today, calendar: calendar), undated)
+	}
+
+	// MARK: - Anchor days
+
+	func testApproximateDatesStartAtTheirPeriodButNeverBeforeBirth() {
+		let anchor = { (photo: PersonPhoto) in photo.anchorDay(birthday: self.birthday, today: self.today, calendar: self.calendar) }
+		XCTAssertEqual(anchor(photo(.day, on: day(2022, 8, 9))), day(2022, 8, 9))
+		XCTAssertEqual(anchor(photo(.month, on: day(2021, 7, 20))), day(2021, 7, 1))
+		XCTAssertEqual(anchor(photo(.month, on: day(2020, 3, 1))), birthday, "The month of birth starts on the birthday")
+		XCTAssertEqual(anchor(photo(.year, on: day(2023, 1, 1))), day(2023, 1, 1))
+		XCTAssertEqual(anchor(photo(.year, on: day(2020, 1, 1))), birthday, "The year of birth starts on the birthday")
+		XCTAssertEqual(anchor(photo(.age, age: 0)), birthday)
+		XCTAssertEqual(anchor(photo(.age, age: 2)), day(2022, 3, 15))
+		XCTAssertEqual(anchor(photo(.day, on: day(2027, 1, 1))), today, "A photo never shows from after today")
+		XCTAssertEqual(anchor(photo(.age, age: 9)), today)
+		XCTAssertNil(anchor(photo(.none)))
+		let incomplete = photo(.day)
+		XCTAssertTrue(incomplete.isDated)
+		XCTAssertNil(anchor(incomplete), "A precision without its value reads as undated")
+		XCTAssertEqual(person([incomplete, photo(.day, on: day(2022, 1, 1))]).timelinePhotos(today: today, calendar: calendar).last, incomplete)
+	}
+
+	func testAnAgePhotoMovesWithTheBirthday() {
+		let atOne = photo(.age, age: 1)
+		let anchor = { (born: CalendarDay) in atOne.anchorDay(birthday: born, today: self.today, calendar: self.calendar) }
+		XCTAssertEqual(anchor(birthday), day(2021, 3, 15))
+		XCTAssertEqual(anchor(day(2020, 1, 10)), day(2021, 1, 10))
+		XCTAssertEqual(anchor(day(2020, 2, 29)), day(2021, 2, 28), "A leap birthday turns one on February 28")
+		let dayPhoto = photo(.day, on: day(2021, 2, 1))
+		XCTAssertEqual(person([atOne, dayPhoto]).primaryPhoto(today: today, calendar: calendar), atOne)
+		XCTAssertEqual(person([atOne, dayPhoto], born: day(2019, 12, 1)).primaryPhoto(today: today, calendar: calendar), dayPhoto)
+	}
+
+	// MARK: - Reference day
+
+	func testTheReferenceDayShowsTheLatestPhotoTakenByThen() {
+		let baby = photo(.day, on: day(2021, 1, 1), added: 1)
+		let toddler = photo(.month, on: day(2023, 5, 20), added: 2)
+		let five = photo(.age, age: 5, added: 3)
+		let mia = person([five, baby, toddler])
+		let shown = { (reference: CalendarDay) in mia.photo(for: reference, today: self.today, calendar: self.calendar) }
+		XCTAssertNil(shown(day(2020, 3, 14)), "Nobody before birth")
+		XCTAssertEqual(shown(birthday), baby, "Before the first photo, the earliest one, so a born child keeps their face")
+		XCTAssertEqual(shown(day(2021, 1, 1)), baby, "From the day it was taken")
+		XCTAssertEqual(shown(day(2023, 4, 30)), baby, "Until the next one")
+		XCTAssertEqual(shown(day(2023, 5, 1)), toddler, "A month shows from its first day")
+		XCTAssertEqual(shown(day(2025, 3, 14)), toddler)
+		XCTAssertEqual(shown(day(2025, 3, 15)), five, "An age shows from that birthday")
+		XCTAssertEqual(shown(today), five)
+		XCTAssertEqual(shown(day(2040, 1, 1)), five, "The future shows the primary photo")
+	}
+
+	func testAnUndatedPhotoStandsInOnlyWhereNoDatedPhotoCan() {
+		let baby = photo(.day, on: day(2021, 1, 1), added: 1)
+		let screenshot = photo(.none, added: 9)
+		let mia = person([baby, screenshot])
+		let shown = { (reference: CalendarDay) in mia.photo(for: reference, today: self.today, calendar: self.calendar) }
+		XCTAssertEqual(shown(day(2020, 6, 1)), screenshot, "Before the first dated photo")
+		XCTAssertEqual(shown(day(2022, 6, 1)), baby)
+		XCTAssertEqual(shown(today), baby, "Today shows the primary photo, which is dated")
+		XCTAssertNil(shown(day(2019, 6, 1)))
+
+		let undatedOnly = person([screenshot, photo(.none, added: 1)])
+		XCTAssertEqual(undatedOnly.photo(for: day(2022, 6, 1), today: today, calendar: calendar), screenshot)
+		XCTAssertEqual(undatedOnly.photo(for: today, today: today, calendar: calendar), screenshot)
+		XCTAssertNil(person([]).photo(for: day(2022, 6, 1), today: today, calendar: calendar))
+	}
+
+	func testAnEditedBirthdayMovesAnAgePhotoAcrossTheReferenceDay() {
+		let atTwo = photo(.age, age: 2, added: 2)
+		let dayPhoto = photo(.day, on: day(2022, 1, 1), added: 1)
+		let reference = day(2022, 2, 1)
+		XCTAssertEqual(person([atTwo, dayPhoto]).photo(for: reference, today: today, calendar: calendar), dayPhoto)
+		XCTAssertEqual(person([atTwo, dayPhoto], born: day(2020, 1, 20)).photo(for: reference, today: today, calendar: calendar), atTwo)
+	}
+
+	func testATimelinePhotoAloneCountsAsAPhoto() {
+		XCTAssertFalse(person([]).hasPhoto)
+		XCTAssertTrue(person([photo(.none)]).hasPhoto)
+	}
+}

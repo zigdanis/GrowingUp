@@ -49,6 +49,22 @@ final class BackupLibraryFixture {
 		return id
 	}
 
+	/// Stores `photos` as the timeline of the person with `id`, as a save of their timeline would.
+	func addPhotos(_ photos: [PersonPhoto], toPerson id: UUID) throws {
+		let context = stack.persistentContainer.newBackgroundContext()
+		try context.performAndWait {
+			let request: NSFetchRequest<CoreDataPerson> = CoreDataPerson.fetchRequest()
+			request.predicate = NSPredicate(format: "id == %@", id.uuidString)
+			guard let person = try context.fetch(request).first else { throw CoreError.missingValue }
+			for photo in photos {
+				guard let record = context.addEntity(withType: CoreDataPersonPhoto.self) else { throw CoreError.missingValue }
+				record.populate(with: photo)
+				record.person = person
+			}
+			try context.save()
+		}
+	}
+
 	func removePerson(_ id: UUID) throws {
 		let context = stack.persistentContainer.newBackgroundContext()
 		try context.performAndWait {

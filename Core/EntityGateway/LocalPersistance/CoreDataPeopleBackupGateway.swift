@@ -98,7 +98,7 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 			let pictures = try writePictures(of: person, from: backup, photos: photosByPicture, written: &written)
 			guard let record = context.addEntity(withType: CoreDataPerson.self) else { throw CoreError.coreDataAddFailed }
 			order += 1
-			Self.populate(record, with: person, pictures: pictures, order: order)
+			try Self.populate(record, with: person, pictures: pictures, order: order)
 			if person.isOnWidget, pinned < Constants.widgetPeopleLimit {
 				record.accessToWidget = try AccessToWidget.sharedInstance(in: context)
 				pinned += 1
@@ -147,8 +147,9 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 		}
 	}
 
-	/// Fills a new record with `person` as the backup holds them, their pictures under their new identifiers.
-	private static func populate(_ record: CoreDataPerson, with person: BackupPerson, pictures: [UUID: UUID], order: Int64) {
+	/// Fills a new record with `person` as the backup holds them, their pictures under their new identifiers. A person of
+	/// a version 1 backup has no timeline, and their one picture reads as an undated photo; see `CoreDataPerson.person`.
+	private static func populate(_ record: CoreDataPerson, with person: BackupPerson, pictures: [UUID: UUID], order: Int64) throws {
 		record.id = person.id.uuidString
 		record.name = person.name
 		record.birthdate = person.birthday
@@ -160,6 +161,13 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 		record.appPicCrop = record.appPicId == nil ? nil : person.appPicCrop?.storedValue
 		record.widgetPicCrop = record.widgetPicId == nil ? nil : person.widgetPicCrop?.storedValue
 		record.displayOrder = order
+		for photo in (person.photos ?? []).compactMap({ $0.photo(renaming: pictures) }) {
+			guard let photoRecord = record.managedObjectContext?.addEntity(withType: CoreDataPersonPhoto.self) else {
+				throw CoreError.coreDataAddFailed
+			}
+			photoRecord.populate(with: photo)
+			photoRecord.person = record
+		}
 	}
 
 	private func fetchPeople() async throws -> [Person] {

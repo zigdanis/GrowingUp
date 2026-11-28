@@ -4,8 +4,9 @@ import Foundation
 /// with when, by which version and on which kind of device it was written. The photos' bytes are files next to it.
 public struct BackupDocument: Codable, Equatable, Sendable {
 	public static let formatName = "growingup-backup"
-	/// The newest format this version reads; a backup in a newer one asks for an update instead.
-	public static let currentFormatVersion = 1
+	/// The newest format this version reads; a backup in a newer one asks for an update instead. Version 2 adds each
+	/// person's photo timeline, `BackupPerson.photos`; a version 1 backup still reads, each person with their one picture.
+	public static let currentFormatVersion = 2
 
 	public var format = Self.formatName
 	public var formatVersion = Self.currentFormatVersion

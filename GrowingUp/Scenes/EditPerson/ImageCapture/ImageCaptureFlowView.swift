@@ -3,7 +3,8 @@ import SwiftUI
 struct ImageCaptureFlowView: View {
 	let cropShape: CropShape
 	let previewImages: [UIImage]?
-	/// Gets the picked photo whole, with the region framed for the slot and the picture rendered from it.
+	/// Gets the picked photo whole, with the region framed for the slot, the picture rendered from it and when the photo
+	/// was taken, when known.
 	let onComplete: (FramedPhoto) -> Void
 	let onCancel: () -> Void
 	@Environment(\.scenePhase)
@@ -29,11 +30,12 @@ struct ImageCaptureFlowView: View {
 			switch coordinator.stage {
 			case .camera:
 				CameraSourceView(
-					cameraModel: cameraModel, standIn: cameraStandIn, onCapture: { coordinator.selectedImage($0, from: .camera) },
+					cameraModel: cameraModel, standIn: cameraStandIn,
+					onCapture: { coordinator.selectedPhoto(PickedPhoto(image: $0, takenDate: Date()), from: .camera) },
 					onBack: goBack)
 			case .photoPreview, .systemPhotoPicker:
 				LightweightPhotoPreviewView(
-					previewImages: previewImages, onPicked: { coordinator.selectedImage($0, from: .photoPreview) },
+					previewImages: previewImages, onPicked: { coordinator.selectedPhoto($0, from: .photoPreview) },
 					onBack: goBack, onAllPhotos: coordinator.choseAllPhotos)
 			}
 		}

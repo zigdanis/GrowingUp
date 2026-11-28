@@ -62,3 +62,93 @@ final class BackupCodecTests: XCTestCase {
 		XCTAssertFalse(BackupCodec.isPhotoFile("photos/\(digest).png"))
 	}
 }
+
+/// Version 2 keeps each person's photo timeline; a version 1 backup, written before timelines, still reads.
+extension BackupCodecTests {
+	private func timelinePhoto(
+		_ precision: PhotoDatePrecision, on takenDay: CalendarDay? = nil, age: Int? = nil, original: Bool = true
+	) -> PersonPhoto {
+		PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: original ? UUID() : nil,
+			appPicCrop: original ? PhotoCrop(minX: 0.25, minY: 0, width: 0.5, height: 1) : nil, precision: precision, takenDay: takenDay,
+			ageYears: age, source: precision == .none ? .unspecified : .manual, exifDay: CalendarDay(year: 2023, month: 4, day: 5),
+			addedAt: Date(timeIntervalSince1970: 1_700_000_000.25))
+	}
+
+	/// A backup of one person with `timeline`, its primary photo their main picture, and a file for every picture.
+	private func timelineDocument(_ timeline: [PersonPhoto]) -> BackupDocument {
+		let primary = timeline.last
+		let person = Person(
+			id: UUID(), name: "Mia", birthday: Date(timeIntervalSince1970: 1_600_000_000), appPicId: primary?.appPicId, widgetPicId: nil,
+			isOnWidget: false, createdDate: Date(timeIntervalSince1970: 1_650_000_000), originalPicId: primary?.originalPicId,
+			appPicCrop: primary?.appPicCrop, photos: timeline)
+		let backupPerson = BackupPerson(person)
+		let files = backupPerson.pictureIds.map { BackupPhoto(name: "\($0.uuidString).png", file: "\(digest).png", size: 1) }
+		return BackupDocument(createdAt: Date(), appVersion: "4.0 (60)", deviceModel: "iPhone", people: [backupPerson], photos: files)
+	}
+
+	/// `document` as JSON, changed by `change` before it is read.
+	private func decode(_ document: BackupDocument, changing change: (inout [String: Any]) -> Void) throws -> BackupDocument {
+		var json = try XCTUnwrap(try JSONSerialization.jsonObject(with: BackupCodec.encode(document)) as? [String: Any])
+		change(&json)
+		return try BackupCodec.decode(JSONSerialization.data(withJSONObject: json))
+	}
+
+	func testATimelineReadsBackAsItWasWritten() throws {
+		let timeline = [
+			timelinePhoto(.day, on: CalendarDay(year: 2023, month: 4, day: 5)), timelinePhoto(.month, on: CalendarDay(year: 2022, month: 7, day: 1)),
+			timelinePhoto(.year, on: CalendarDay(year: 2021, month: 1, day: 1)), timelinePhoto(.age, age: 3), timelinePhoto(.none, original: false)
+		]
+		let written = timelineDocument(timeline)
+		XCTAssertEqual(written.formatVersion, 2)
+		let read = try BackupCodec.decode(BackupCodec.encode(written))
+		XCTAssertEqual(read.people, written.people)
+		XCTAssertEqual(read.people.first?.photos?.count, 5)
+		XCTAssertEqual(Set(read.people.first?.pictureIds ?? []).count, 9, "Every picture and original of the timeline")
+		let json = try XCTUnwrap(String(bytes: BackupCodec.encode(written), encoding: .utf8))
+		XCTAssertTrue(json.contains(#""takenDay" : "2023-04-05""#), "Days are written as yyyy-MM-dd")
+	}
+
+	func testAVersion1BackupWithoutTimelinesStillReads() throws {
+		let read = try decode(timelineDocument([timelinePhoto(.none)])) { json in
+			json["formatVersion"] = 1
+			json["people"] = (json["people"] as? [[String: Any]])?.map { $0.filter { $0.key != "photos" } }
+		}
+		XCTAssertEqual(read.formatVersion, 1)
+		XCTAssertNil(read.people.first?.photos)
+		XCTAssertNotNil(read.people.first?.appPicId)
+	}
+
+	func testATimelineNoVersionCouldHaveSavedIsNotABackup() throws {
+		let dated = timelinePhoto(.day, on: CalendarDay(year: 2023, month: 4, day: 5))
+		var undatedDay = dated
+		undatedDay.takenDay = nil
+		var negativeAge = timelinePhoto(.age, age: 1)
+		negativeAge.ageYears = -1
+		var datedNone = timelinePhoto(.none)
+		datedNone.takenDay = CalendarDay(year: 2023, month: 1, day: 1)
+		var emptyCrop = dated
+		emptyCrop.id = UUID()
+		emptyCrop.appPicCrop = PhotoCrop(minX: 0, minY: 0, width: 0, height: 1)
+		let tooMany = (0...Constants.photosPerPersonLimit).map { _ in timelinePhoto(.none, original: false) }
+		for timeline in [[dated, dated], [undatedDay], [negativeAge], [datedNone], [emptyCrop], tooMany] {
+			XCTAssertThrowsError(try BackupCodec.decode(BackupCodec.encode(timelineDocument(timeline)))) {
+				XCTAssertEqual($0 as? BackupError, .notABackup)
+			}
+		}
+		var missingFile = timelineDocument([dated])
+		missingFile.photos.removeAll { $0.name.hasPrefix(dated.appPicId.uuidString) }
+		XCTAssertThrowsError(try BackupCodec.decode(BackupCodec.encode(missingFile))) { XCTAssertEqual($0 as? BackupError, .notABackup) }
+		for (key, value) in [("takenDay", "2023-02-30"), ("precision", "week"), ("source", "guess")] {
+			XCTAssertThrowsError(
+				try decode(timelineDocument([dated])) { json in
+					var people = json["people"] as? [[String: Any]] ?? []
+					var photos = people[0]["photos"] as? [[String: Any]] ?? []
+					photos[0][key] = value
+					people[0]["photos"] = photos
+					json["people"] = people
+				}, key
+			) { XCTAssertEqual($0 as? BackupError, .notABackup) }
+		}
+	}
+}

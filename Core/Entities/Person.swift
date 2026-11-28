@@ -13,6 +13,7 @@ public struct Person: Equatable, Hashable, Sendable {
 	public var id: UUID
 	public var name: String
 	public var birthday: Date
+	/// The primary photo's portrait picture; see `primaryPhoto(today:calendar:)`.
 	public var appPicId: UUID?
 	public var widgetPicId: UUID?
 	/// The photo as it was picked, which both pictures are framed from; nil for a photo picked before originals were
@@ -28,6 +29,9 @@ public struct Person: Equatable, Hashable, Sendable {
 	public var celebratesBirthdays: Bool
 	/// The person's place in the mosaic, set by reordering; people never reordered share 0 and follow `createdDate`.
 	public var displayOrder: Int
+	/// Every photo of the person's timeline, in no particular order; `appPicId`, `originalPicId` and `appPicCrop` are
+	/// those of the primary one, which the widget shows.
+	public var photos: [PersonPhoto]
 
 	public init(
 		id: UUID,
@@ -41,7 +45,8 @@ public struct Person: Equatable, Hashable, Sendable {
 		displayOrder: Int = 0,
 		originalPicId: UUID? = nil,
 		appPicCrop: PhotoCrop? = nil,
-		widgetPicCrop: PhotoCrop? = nil
+		widgetPicCrop: PhotoCrop? = nil,
+		photos: [PersonPhoto] = []
 	) {
 		self.id = id
 		self.name = name
@@ -55,11 +60,32 @@ public struct Person: Equatable, Hashable, Sendable {
 		self.originalPicId = originalPicId
 		self.appPicCrop = appPicCrop
 		self.widgetPicCrop = widgetPicCrop
+		self.photos = photos
 	}
 
 	/// Whether the person has a photo; a widget picture alone stands in for it on their page, so it counts as one.
 	public var hasPhoto: Bool {
-		appPicId != nil || widgetPicId != nil
+		appPicId != nil || widgetPicId != nil || !photos.isEmpty
+	}
+
+	/// The day of birth in the time zone of `calendar`.
+	public func birthDay(in calendar: Calendar = .current) -> CalendarDay {
+		CalendarDay(date: birthday, calendar: calendar)
+	}
+
+	/// The photos in the order the timeline shows them; see `PersonPhoto.timeline(of:birthday:today:calendar:)`.
+	public func timelinePhotos(today: CalendarDay, calendar: Calendar = .current) -> [PersonPhoto] {
+		PersonPhoto.timeline(of: photos, birthday: birthDay(in: calendar), today: today, calendar: calendar)
+	}
+
+	/// The photo that stands for the person today; see `PersonPhoto.primary(of:birthday:today:calendar:)`.
+	public func primaryPhoto(today: CalendarDay, calendar: Calendar = .current) -> PersonPhoto? {
+		PersonPhoto.primary(of: photos, birthday: birthDay(in: calendar), today: today, calendar: calendar)
+	}
+
+	/// The photo that shows the person on `referenceDay`; see `PersonPhoto.photo(on:of:birthday:today:calendar:)`.
+	public func photo(for referenceDay: CalendarDay, today: CalendarDay, calendar: Calendar = .current) -> PersonPhoto? {
+		PersonPhoto.photo(on: referenceDay, of: photos, birthday: birthDay(in: calendar), today: today, calendar: calendar)
 	}
 
 	public var dateComponents: DateComponents {

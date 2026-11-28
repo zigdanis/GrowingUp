@@ -18,6 +18,10 @@ public struct AddPersonParameters: Equatable, Sendable {
 	public var originalImage: PersonImage?
 	public var isOnWidget: Bool
 	public var celebratesBirthdays: Bool
+	/// The whole photo timeline, when the editor saves one; `appImage`, `originalImage` and their crop are then taken
+	/// from its primary photo. Nil saves the single photo of `appImage` in place of the primary one and keeps the others;
+	/// see `timelineDrafts(replacing:now:calendar:)`.
+	public var photos: [PersonPhotoDraft]?
 
 	public init(
 		name: String,
@@ -27,7 +31,8 @@ public struct AddPersonParameters: Equatable, Sendable {
 		widgetImage: PersonImage?,
 		isOnWidget: Bool,
 		celebratesBirthdays: Bool = true,
-		originalImage: PersonImage? = nil
+		originalImage: PersonImage? = nil,
+		photos: [PersonPhotoDraft]? = nil
 	) {
 		self.name = name
 		self.dayOfBirth = dayOfBirth
@@ -37,6 +42,7 @@ public struct AddPersonParameters: Equatable, Sendable {
 		self.isOnWidget = isOnWidget
 		self.celebratesBirthdays = celebratesBirthdays
 		self.originalImage = originalImage
+		self.photos = photos
 	}
 }
 
@@ -62,5 +68,34 @@ public extension AddPersonParameters {
 			return Date()
 		}
 		return combined
+	}
+
+	/// The photo timeline these parameters save over `current`, the photos stored so far: `photos` when given.
+	///
+	/// Without them, `appImage` and `originalImage` are a single photo in place of the primary one, the others staying as
+	/// they are: a framing of the primary photo again keeps its date, a new photo starts undated, and no `appImage`
+	/// removes the primary photo.
+	func timelineDrafts(replacing current: [PersonPhoto], now: Date = Date(), calendar: Calendar = .current) -> [PersonPhotoDraft] {
+		if let photos { return photos }
+		let primary = PersonPhoto.primary(
+			of: current, birthday: CalendarDay(date: combinedDate(), calendar: calendar), today: .today(now: now, calendar: calendar),
+			calendar: calendar)
+		let others = current.filter { $0.id != primary?.id }.map(PersonPhotoDraft.init)
+		guard let appImage else { return others }
+		guard let primary, frames(primary) else {
+			return others + [PersonPhotoDraft(id: appImage.id, appImage: appImage, originalImage: originalImage, addedAt: now)]
+		}
+		var reframed = PersonPhotoDraft(primary)
+		reframed.appImage = appImage
+		reframed.originalImage = originalImage
+		return others + [reframed]
+	}
+
+	/// Whether `appImage` and `originalImage` frame the same photo as `photo`: its picture as it was, or its original,
+	/// or the picture of a photo picked before originals were kept, which serves as its original.
+	private func frames(_ photo: PersonPhoto) -> Bool {
+		guard let appImage else { return false }
+		guard let originalImage else { return appImage.id == photo.appPicId }
+		return appImage.id == photo.appPicId || originalImage.id == photo.appPicId || originalImage.id == photo.originalPicId
 	}
 }

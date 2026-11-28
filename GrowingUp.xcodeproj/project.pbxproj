@@ -498,6 +498,20 @@
 		C3C000000000000000000003 /* PeopleLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3C000000000000000000004 /* PeopleLibrary.swift */; };
 		C3C000000000000000000005 /* PeopleLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3C000000000000000000006 /* PeopleLibraryTests.swift */; };
 		C3C000000000000000000007 /* MosaicPicturesRetryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3C000000000000000000008 /* MosaicPicturesRetryTests.swift */; };
+		FBDB3C12E9A67460D55322DC /* CalendarDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C68774641A0A51086D171C5 /* CalendarDay.swift */; };
+		012C92750C586ED9BA72CE2E /* PhotoDatePrecision.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE76CB100AF1DD46DC154B0E /* PhotoDatePrecision.swift */; };
+		1B8ED87BDD21222B07FA5B9E /* PhotoDateSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA396F878AC983F74CDCDFBC /* PhotoDateSource.swift */; };
+		CE2BF8084C992E5A6D37E961 /* PersonPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF199C0B1A59EDCF6AF75AB3 /* PersonPhoto.swift */; };
+		15369C9F307B7F0FD09D1419 /* PersonPhotoDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FA0BCD52419902C540EBA41 /* PersonPhotoDraft.swift */; };
+		441241336312A7E6C7E52FDF /* BackupPersonPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4808E8342BBA96EA0031BEE6 /* BackupPersonPhoto.swift */; };
+		B92D0060769526BC6313318B /* CoreDataPersonPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECE1A217F4E4A4E643C3D8A4 /* CoreDataPersonPhoto.swift */; };
+		D223840FF0C636C463B17555 /* PhotoCaptureDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAAB6C07FA3D712F994B4BDD /* PhotoCaptureDate.swift */; };
+		514F5480DEC7C8945AB72043 /* PickedPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2F3F997A7F4BA5C7FA8ECE4 /* PickedPhoto.swift */; };
+		DFB48FB70204A46356D9B310 /* CalendarDayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E4FF17E31A0CB750E05F3CD /* CalendarDayTests.swift */; };
+		15132CEA1024A1E6CF8CF252 /* PersonPhotoTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ABC61A7EE43973FE9CF8362 /* PersonPhotoTimelineTests.swift */; };
+		BE90044331DA8BC0EBC38E6F /* PhotoCaptureDateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCDA430231D9EC3F788EBBF1 /* PhotoCaptureDateTests.swift */; };
+		46330375CA65F7BAD655D4AF /* CoreDataPhotoTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4BA1F133A78588913891A3B /* CoreDataPhotoTimelineTests.swift */; };
+		DDD763AC580786297778440B /* PersistentStoreFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE191C13EE0A60C5F98D5B2A /* PersistentStoreFile.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1036,6 +1050,21 @@
 		C3C000000000000000000004 /* PeopleLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleLibrary.swift; sourceTree = "<group>"; };
 		C3C000000000000000000006 /* PeopleLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleLibraryTests.swift; sourceTree = "<group>"; };
 		C3C000000000000000000008 /* MosaicPicturesRetryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MosaicPicturesRetryTests.swift; sourceTree = "<group>"; };
+		3C68774641A0A51086D171C5 /* CalendarDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarDay.swift; sourceTree = "<group>"; };
+		EE76CB100AF1DD46DC154B0E /* PhotoDatePrecision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDatePrecision.swift; sourceTree = "<group>"; };
+		FA396F878AC983F74CDCDFBC /* PhotoDateSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDateSource.swift; sourceTree = "<group>"; };
+		DF199C0B1A59EDCF6AF75AB3 /* PersonPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonPhoto.swift; sourceTree = "<group>"; };
+		8FA0BCD52419902C540EBA41 /* PersonPhotoDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonPhotoDraft.swift; sourceTree = "<group>"; };
+		4808E8342BBA96EA0031BEE6 /* BackupPersonPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupPersonPhoto.swift; sourceTree = "<group>"; };
+		ECE1A217F4E4A4E643C3D8A4 /* CoreDataPersonPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataPersonPhoto.swift; sourceTree = "<group>"; };
+		E1AC6EAE5842E64DD7B58792 /* GrowingUpPhotoTimeline.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = GrowingUpPhotoTimeline.xcdatamodel; sourceTree = "<group>"; };
+		EAAB6C07FA3D712F994B4BDD /* PhotoCaptureDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCaptureDate.swift; sourceTree = "<group>"; };
+		F2F3F997A7F4BA5C7FA8ECE4 /* PickedPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickedPhoto.swift; sourceTree = "<group>"; };
+		1E4FF17E31A0CB750E05F3CD /* CalendarDayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarDayTests.swift; sourceTree = "<group>"; };
+		2ABC61A7EE43973FE9CF8362 /* PersonPhotoTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonPhotoTimelineTests.swift; sourceTree = "<group>"; };
+		FCDA430231D9EC3F788EBBF1 /* PhotoCaptureDateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCaptureDateTests.swift; sourceTree = "<group>"; };
+		F4BA1F133A78588913891A3B /* CoreDataPhotoTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataPhotoTimelineTests.swift; sourceTree = "<group>"; };
+		AE191C13EE0A60C5F98D5B2A /* PersistentStoreFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistentStoreFile.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1292,6 +1321,7 @@
 				097E1AF62274D620003D4FB4 /* Localizable.strings */,
 				09051B5821C55EB6008A99C6 /* Core.h */,
 				09051B5921C55EB6008A99C6 /* Info.plist */,
+				3C68774641A0A51086D171C5 /* CalendarDay.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -1387,6 +1417,11 @@
 				6B634A7680F00D07023E2ED8 /* BackupPerson.swift */,
 				486757E11FC391EE53FBECA7 /* PreservedStoreCause.swift */,
 				2352944A067948DFD24D8DFB /* PersonImages.swift */,
+				EE76CB100AF1DD46DC154B0E /* PhotoDatePrecision.swift */,
+				FA396F878AC983F74CDCDFBC /* PhotoDateSource.swift */,
+				DF199C0B1A59EDCF6AF75AB3 /* PersonPhoto.swift */,
+				8FA0BCD52419902C540EBA41 /* PersonPhotoDraft.swift */,
+				4808E8342BBA96EA0031BEE6 /* BackupPersonPhoto.swift */,
 			);
 			path = Entities;
 			sourceTree = "<group>";
@@ -1458,6 +1493,8 @@
 				B60000000000000000000022 /* LockScreenTextTests.swift */,
 				B60000000000000000000024 /* LockScreenScheduleTests.swift */,
 				D17FB22584FC46369370216E /* BirthdayStatusTests.swift */,
+				1E4FF17E31A0CB750E05F3CD /* CalendarDayTests.swift */,
+				2ABC61A7EE43973FE9CF8362 /* PersonPhotoTimelineTests.swift */,
 			);
 			path = "iOS Framework APIs";
 			sourceTree = "<group>";
@@ -1531,6 +1568,7 @@
 				CA9319E726711F9C5D5FB002 /* ImagesCacheTests.swift */,
 				F62522DEC9C03AEB3232D628 /* ThumbnailCacheBenchmarkTests.swift */,
 				2DEAEF9ABD6BC8D680E29E31 /* ThumbnailCacheTests.swift */,
+				F4BA1F133A78588913891A3B /* CoreDataPhotoTimelineTests.swift */,
 			);
 			path = Gateways;
 			sourceTree = "<group>";
@@ -1556,6 +1594,7 @@
 			children = (
 				094DF9CF223ADCF800C331EC /* InMemoryCoreDataStack.swift */,
 				094DF9D1223ADD6300C331EC /* NSManagedObjectContextSpy.swift */,
+				AE191C13EE0A60C5F98D5B2A /* PersistentStoreFile.swift */,
 			);
 			path = CoreData;
 			sourceTree = "<group>";
@@ -1605,6 +1644,7 @@
 				09165345223ECBC40081FB10 /* CoreDataPersonsGateway.swift */,
 				3981A595ABEABAB3379B9407 /* CoreDataStackImplementation.swift */,
 				4F5E154F23824F82B105C458 /* SQLiteStoreAccess.swift */,
+				ECE1A217F4E4A4E643C3D8A4 /* CoreDataPersonPhoto.swift */,
 			);
 			path = LocalPersistance;
 			sourceTree = "<group>";
@@ -1842,6 +1882,7 @@
 				109645F67F6E710500D9E8DA /* WorkingImageTests.swift */,
 				13B2472DEDED8AA1F6F1251C /* CropGeometryTests.swift */,
 				ED19F7990D20FD632466DD45 /* PhotoCropTests.swift */,
+				FCDA430231D9EC3F788EBBF1 /* PhotoCaptureDateTests.swift */,
 			);
 			path = ImageCapture;
 			sourceTree = "<group>";
@@ -1889,6 +1930,8 @@
 				A862DE70FE4EC4105270E87B /* SystemPhotoPicker.swift */,
 				2791A25502BBBE7477684966 /* SystemPhotoPickerCoordinator.swift */,
 				73F351CDD28C9DB271C24108 /* WorkingImage.swift */,
+				EAAB6C07FA3D712F994B4BDD /* PhotoCaptureDate.swift */,
+				F2F3F997A7F4BA5C7FA8ECE4 /* PickedPhoto.swift */,
 			);
 			path = ImageCapture;
 			sourceTree = "<group>";
@@ -2345,6 +2388,13 @@
 				73216BAB019414662978A519 /* FetchPersonsUseCaseImplementation.swift in Sources */,
 				0E535C717B638D104C76D4A1 /* RemovePersonUseCaseImplementation.swift in Sources */,
 				ED180B85A231FF04FE7E93E3 /* ReorderPersonsUseCaseImplementation.swift in Sources */,
+				FBDB3C12E9A67460D55322DC /* CalendarDay.swift in Sources */,
+				012C92750C586ED9BA72CE2E /* PhotoDatePrecision.swift in Sources */,
+				1B8ED87BDD21222B07FA5B9E /* PhotoDateSource.swift in Sources */,
+				CE2BF8084C992E5A6D37E961 /* PersonPhoto.swift in Sources */,
+				15369C9F307B7F0FD09D1419 /* PersonPhotoDraft.swift in Sources */,
+				441241336312A7E6C7E52FDF /* BackupPersonPhoto.swift in Sources */,
+				B92D0060769526BC6313318B /* CoreDataPersonPhoto.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2457,6 +2507,11 @@
 				310BD82536AF7374E11DDC90 /* PreservedStoreFixture.swift in Sources */,
 				C153D035DC59B28E2A1980B4 /* PeopleBackupGatewaySpy.swift in Sources */,
 				2125F3778DF0498D48E24EF1 /* BackupLibraryFixture.swift in Sources */,
+				DFB48FB70204A46356D9B310 /* CalendarDayTests.swift in Sources */,
+				15132CEA1024A1E6CF8CF252 /* PersonPhotoTimelineTests.swift in Sources */,
+				BE90044331DA8BC0EBC38E6F /* PhotoCaptureDateTests.swift in Sources */,
+				46330375CA65F7BAD655D4AF /* CoreDataPhotoTimelineTests.swift in Sources */,
+				DDD763AC580786297778440B /* PersistentStoreFile.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2709,6 +2764,8 @@
 				A7A100000000000000000021 /* PostHogAnalyticsGateway.swift in Sources */,
 				A7A100000000000000000023 /* SentryCrashReportingGateway.swift in Sources */,
 				A7A100000000000000000025 /* WidgetLinkTarget.swift in Sources */,
+				D223840FF0C636C463B17555 /* PhotoCaptureDate.swift in Sources */,
+				514F5480DEC7C8945AB72043 /* PickedPhoto.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3340,8 +3397,9 @@
 				ED170C7627DD652806C1CC85 /* GrowingUpCelebrations.xcdatamodel */,
 				ED18D15010A0DE0000000D01 /* GrowingUpDisplayOrder.xcdatamodel */,
 				ED19C0DE0000000000000D02 /* GrowingUpOriginalPhotos.xcdatamodel */,
+				E1AC6EAE5842E64DD7B58792 /* GrowingUpPhotoTimeline.xcdatamodel */,
 			);
-			currentVersion = ED19C0DE0000000000000D02 /* GrowingUpOriginalPhotos.xcdatamodel */;
+			currentVersion = E1AC6EAE5842E64DD7B58792 /* GrowingUpPhotoTimeline.xcdatamodel */;
 			path = GrowingUp.xcdatamodeld;
 			sourceTree = "<group>";
 			versionGroupType = wrapper.xcdatamodel;

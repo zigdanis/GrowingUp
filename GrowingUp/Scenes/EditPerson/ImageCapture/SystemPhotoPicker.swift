@@ -2,7 +2,7 @@ import PhotosUI
 import SwiftUI
 
 struct SystemPhotoPicker: UIViewControllerRepresentable {
-	let onPicked: (UIImage) -> Void
+	let onPicked: (PickedPhoto) -> Void
 	let onCancel: () -> Void
 
 	func makeCoordinator() -> SystemPhotoPickerCoordinator {

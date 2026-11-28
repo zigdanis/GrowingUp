@@ -163,6 +163,11 @@ class CoreDataPersonsGatewayTests: XCTestCase {
 		try assertUpgradePreservesPeople(fromModel: "GrowingUpDisplayOrder.mom")
 	}
 
+	/// People stored before photos had a timeline keep their picture, which reads as their one undated photo.
+	func test_PhotoTimelineUpgradePreservesPeople() throws {
+		try assertUpgradePreservesPeople(fromModel: "GrowingUpOriginalPhotos.mom")
+	}
+
 	/// The original and the region of it each picture shows are stored with the person, and leave with the photo.
 	func test_OriginalAndRegionsRoundTrip() async throws {
 		var parameters = AddPersonParameters.createParameters()
@@ -199,7 +204,7 @@ class CoreDataPersonsGatewayTests: XCTestCase {
 			Bundle(identifier: Constants.bundleIdentifier)?.url(forResource: "GrowingUp", withExtension: "momd"))
 		let previousModel = try XCTUnwrap(
 			NSManagedObjectModel(contentsOf: modelURL.appendingPathComponent("GrowingUpCelebrations.mom")))
-		let previousContainer = try loadContainer(model: previousModel, storeURL: storeURL)
+		let previousContainer = try PersistentStoreFile.load(model: previousModel, storeURL: storeURL)
 		try previousContainer.viewContext.performAndWait {
 			// Inserted out of creation order, so only `createdDate` can put them in order.
 			for (name, minutes) in [("Cleo", 30.0), ("Ada", 10.0), ("Ben", 20.0)] {
@@ -210,11 +215,11 @@ class CoreDataPersonsGatewayTests: XCTestCase {
 			}
 			try previousContainer.viewContext.save()
 		}
-		try closeContainer(previousContainer)
+		try PersistentStoreFile.close(previousContainer)
 
 		let currentModel = try XCTUnwrap(NSManagedObjectModel(contentsOf: modelURL))
-		let upgradedContainer = try loadContainer(model: currentModel, storeURL: storeURL)
-		defer { try? closeContainer(upgradedContainer) }
+		let upgradedContainer = try PersistentStoreFile.load(model: currentModel, storeURL: storeURL)
+		defer { try? PersistentStoreFile.close(upgradedContainer) }
 		let gateway = CoreDataPersonsGateway(
 			coreDataStack: CoreDataStackImplementation(makeContainer: { upgradedContainer }, loadStore: { _ in }))
 		let upgraded = try await gateway.fetchPersons()
@@ -238,7 +243,7 @@ class CoreDataPersonsGatewayTests: XCTestCase {
 		let modelURL = try XCTUnwrap(bundle.url(forResource: "GrowingUp", withExtension: "momd"))
 		let originalModel = try XCTUnwrap(NSManagedObjectModel(contentsOf: modelURL.appendingPathComponent(modelName)))
 		let currentModel = try XCTUnwrap(NSManagedObjectModel(contentsOf: modelURL))
-		let originalContainer = try loadContainer(model: originalModel, storeURL: storeURL)
+		let originalContainer = try PersistentStoreFile.load(model: originalModel, storeURL: storeURL)
 		var originalPeople: [Person] = []
 		try originalContainer.viewContext.performAndWait {
 			let access = try AccessToWidget.sharedInstance(in: originalContainer.viewContext)
@@ -250,22 +255,25 @@ class CoreDataPersonsGatewayTests: XCTestCase {
 				person.appPicId = UUID().uuidString
 				person.widgetPicId = UUID().uuidString
 				person.accessToWidget = index < 3 ? access : nil
-				// Older models have no celebration flag, so build the expected person without reading it.
+				// Older models have no celebration flag, so build the expected person without reading it. Their picture reads
+				// as their one undated photo.
+				let picture = try XCTUnwrap(UUID(string: person.appPicId))
 				originalPeople.append(
 					Person(
 						id: try XCTUnwrap(UUID(string: person.id)), name: person.name ?? "", birthday: person.birthdate,
-						appPicId: UUID(string: person.appPicId), widgetPicId: UUID(string: person.widgetPicId), isOnWidget: index < 3,
-						createdDate: person.createdDate))
+						appPicId: picture, widgetPicId: UUID(string: person.widgetPicId), isOnWidget: index < 3,
+						createdDate: person.createdDate,
+						photos: [PersonPhoto.legacy(appPicId: picture, originalPicId: nil, appPicCrop: nil, addedAt: person.createdDate)]))
 			}
 			try originalContainer.viewContext.save()
 		}
-		try closeContainer(originalContainer)
+		try PersistentStoreFile.close(originalContainer)
 		let originalMetadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(
 			ofType: NSSQLiteStoreType, at: storeURL)
 		XCTAssertFalse(currentModel.isConfiguration(withName: nil, compatibleWithStoreMetadata: originalMetadata))
 
-		let upgradedContainer = try loadContainer(model: currentModel, storeURL: storeURL)
-		defer { try? closeContainer(upgradedContainer) }
+		let upgradedContainer = try PersistentStoreFile.load(model: currentModel, storeURL: storeURL)
+		defer { try? PersistentStoreFile.close(upgradedContainer) }
 		try upgradedContainer.viewContext.performAndWait {
 			let request = CoreDataPerson.fetchRequest()
 			request.sortDescriptors = [NSSortDescriptor(key: "createdDate", ascending: true)]
@@ -275,22 +283,6 @@ class CoreDataPersonsGatewayTests: XCTestCase {
 		let upgradedMetadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(
 			ofType: NSSQLiteStoreType, at: storeURL)
 		XCTAssertTrue(currentModel.isConfiguration(withName: nil, compatibleWithStoreMetadata: upgradedMetadata))
-	}
-
-	private func loadContainer(model: NSManagedObjectModel, storeURL: URL) throws -> NSPersistentContainer {
-		let container = NSPersistentContainer(name: "GrowingUp", managedObjectModel: model)
-		let description = NSPersistentStoreDescription(url: storeURL)
-		description.shouldAddStoreAsynchronously = false
-		container.persistentStoreDescriptions = [description]
-		let stack = CoreDataStackImplementation(makeContainer: { container })
-		return try stack.persistentContainer
-	}
-
-	private func closeContainer(_ container: NSPersistentContainer) throws {
-		container.viewContext.performAndWait { container.viewContext.reset() }
-		for store in container.persistentStoreCoordinator.persistentStores {
-			try container.persistentStoreCoordinator.remove(store)
-		}
 	}
 
 }

@@ -1,13 +1,13 @@
 import SwiftUI
 
 struct LightweightPhotoPreviewView: View {
-	let onPicked: (UIImage) -> Void
+	let onPicked: (PickedPhoto) -> Void
 	let onBack: () -> Void
 	let onAllPhotos: () -> Void
 	@State private var photoModel: PhotoGridViewModel
 
 	init(
-		previewImages: [UIImage]? = nil, onPicked: @escaping (UIImage) -> Void,
+		previewImages: [UIImage]? = nil, onPicked: @escaping (PickedPhoto) -> Void,
 		onBack: @escaping () -> Void, onAllPhotos: @escaping () -> Void
 	) {
 		_photoModel = State(initialValue: previewImages.map { PhotoGridViewModel(previewImages: $0) } ?? PhotoGridViewModel())
@@ -17,7 +17,7 @@ struct LightweightPhotoPreviewView: View {
 	}
 
 	init(
-		photoModel: PhotoGridViewModel, onPicked: @escaping (UIImage) -> Void,
+		photoModel: PhotoGridViewModel, onPicked: @escaping (PickedPhoto) -> Void,
 		onBack: @escaping () -> Void, onAllPhotos: @escaping () -> Void
 	) {
 		_photoModel = State(initialValue: photoModel)

@@ -16,6 +16,8 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 	public var originalPicId: UUID?
 	public var appPicCrop: PhotoCrop?
 	public var widgetPicCrop: PhotoCrop?
+	/// Every photo of the timeline; nil in a version 1 backup, written before timelines, whose `appPicId` is the one photo.
+	public var photos: [BackupPersonPhoto]?
 
 	public init(_ person: Person) {
 		id = person.id
@@ -30,10 +32,11 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 		originalPicId = person.originalPicId
 		appPicCrop = person.appPicCrop
 		widgetPicCrop = person.widgetPicCrop
+		photos = person.photos.map(BackupPersonPhoto.init)
 	}
 
-	/// The person with only the pictures in `stored`, the others gone. A framing that refers to a missing original goes
-	/// with it, as for a picture picked before originals were kept.
+	/// The person with only the pictures in `stored`, the others gone, and so the photos whose portrait picture is gone.
+	/// A framing that refers to a missing original goes with it, as for a picture picked before originals were kept.
 	public func keepingPictures(_ stored: Set<UUID>) -> BackupPerson {
 		let kept = { (id: UUID?) in id.flatMap { stored.contains($0) ? $0 : nil } }
 		var person = self
@@ -42,12 +45,20 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 		person.originalPicId = kept(originalPicId)
 		if person.appPicId == nil || (originalPicId != nil && person.originalPicId == nil) { person.appPicCrop = nil }
 		if person.widgetPicId == nil || (originalPicId != nil && person.originalPicId == nil) { person.widgetPicCrop = nil }
+		person.photos = photos?.compactMap { photo in
+			guard stored.contains(photo.appPicId) else { return nil }
+			var kept = photo
+			kept.originalPicId = photo.originalPicId.flatMap { stored.contains($0) ? $0 : nil }
+			if photo.originalPicId != nil && kept.originalPicId == nil { kept.appPicCrop = nil }
+			return kept
+		}
 		return person
 	}
 
-	/// Every picture the person refers to, each once, whichever roles share it.
+	/// Every picture the person refers to, each once, whichever roles and photos share it.
 	public var pictureIds: [UUID] {
 		var seen = Set<UUID>()
-		return [appPicId, widgetPicId, originalPicId].compactMap { $0 }.filter { seen.insert($0).inserted }
+		let timeline = (photos ?? []).flatMap(\.pictureIds)
+		return ([appPicId, widgetPicId, originalPicId].compactMap { $0 } + timeline).filter { seen.insert($0).inserted }
 	}
 }
