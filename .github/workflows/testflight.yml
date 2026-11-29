@@ -10,7 +10,7 @@ on:
         default: preflight
         required: true
       source_sha:
-        description: Exact source commit (must belong to master)
+        description: Exact source commit on a branch of this repository
         type: string
         required: true
       marketing_version:
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Wait for the selected master commit's CI
+      - name: Wait for the selected source commit's CI
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -99,7 +99,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'source_sha must be a full commit SHA'; exit 1; }
-          git merge-base --is-ancestor "$SOURCE_SHA" origin/master
+          # Any branch of this repository may be released; the workflow and its secrets still come from master.
+          git branch -r --contains "$SOURCE_SHA" | grep -q . || { echo 'source_sha must be on a branch of this repository'; exit 1; }
           case "$OPERATION" in
             deploy|archive)
               test -z "$RESUME_RUN_ID"

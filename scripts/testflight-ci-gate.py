@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wait inside Actions for the selected master source's CI; never archive or upload."""
+"""Wait inside Actions for the selected source commit's CI; never archive or upload."""
 import argparse
 import json
 import os
@@ -25,16 +25,13 @@ def wait_for_ci(repo, source, timeout=5400, interval=30, fetch=api, clock=time.m
                 pause=time.sleep, report=print):
     if not re.fullmatch(r'[0-9a-f]{40}', source):
         raise ValueError('Source must be a full commit SHA')
-    comparison = fetch(repo, f'compare/{source}...master')
-    if comparison['merge_base_commit']['sha'] != source:
-        raise ValueError('Release source must belong to master')
     deadline = clock() + timeout
     previous = None
     while True:
-        runs = fetch(repo, 'actions/workflows/ci.yml/runs?event=push&branch=master'
-                     f'&head_sha={source}&per_page=5')['workflow_runs']
-        runs = [run for run in runs if run['head_sha'] == source and run['event'] == 'push'
-                and run['head_branch'] == 'master']
+        # A master push or a pull request from a branch of this repository; a fork's run is never trusted.
+        runs = fetch(repo, f'actions/workflows/ci.yml/runs?head_sha={source}&per_page=20')['workflow_runs']
+        runs = [run for run in runs if run['head_sha'] == source and run['event'] in ('push', 'pull_request')
+                and (run.get('head_repository') or {}).get('full_name') == repo]
         run = max(runs, key=lambda item: item['id']) if runs else None
         state = (run['id'], run['status'], run.get('conclusion'), run.get('run_attempt')) if run else None
         if state != previous or run is None:

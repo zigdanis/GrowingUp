@@ -47,13 +47,10 @@ class UnifiedCommandTests(unittest.TestCase):
                 return '{"html_url":"https://example.test/run/123","workflow_run_id":123}'
 
             def api(path):
-                if path.startswith('commits/'):
-                    return {'sha': sha}
-                if path.startswith('compare/'):
-                    return {'merge_base_commit': {'sha': sha}}
                 self.fail('Unexpected API request: ' + path)
 
             with (patch.object(commands, 'api', side_effect=api),
+                  patch.object(commands, 'pushed_branch_head', return_value=sha),
                   patch.object(commands, 'readiness'), patch.object(commands, 'read_notes', return_value=notes),
                   patch.object(commands, 'gh', side_effect=gh), patch.object(local, 'run_local') as run,
                   contextlib.redirect_stdout(io.StringIO())):
@@ -66,13 +63,30 @@ class UnifiedCommandTests(unittest.TestCase):
                 payload = calls[-1][1]
                 self.assertEqual({'operation': 'deploy', 'source_sha': sha, 'marketing_version': '2.2.0', **notes}, payload['inputs'])
 
-    def test_source_outside_master_is_refused_before_any_release_action(self):
-        with (patch.object(commands, 'api', side_effect=[{'sha': 'a' * 40}, {'merge_base_commit': {'sha': 'b' * 40}}]),
-              patch.object(local, 'run_local') as run, patch.object(commands, 'gh') as gh):
-            with self.assertRaisesRegex(RuntimeError, 'must belong to master'):
-                commands.unified_main(['deploy', 'local'])
-        run.assert_not_called()
-        gh.assert_not_called()
+    def git_checkout(self, branch, head):
+        def run(command, **kwargs):
+            output = {'symbolic-ref': branch, 'rev-parse': head}[command[1]]
+            return subprocess.CompletedProcess(command, 0 if output else 1, output + '\n', '')
+        return patch.object(commands.subprocess, 'run', side_effect=run)
+
+    def test_default_source_is_the_current_branch_as_pushed(self):
+        with (self.git_checkout('feature/photos', 'a' * 40),
+              patch.object(commands, 'api', return_value={'commit': {'sha': 'a' * 40}}) as api):
+            self.assertEqual('a' * 40, commands.resolve_source())
+        api.assert_called_once_with('branches/feature/photos')
+
+    def test_unpushed_or_detached_checkout_is_refused_before_any_release_action(self):
+        cases = [('feature/photos', {'commit': {'sha': 'b' * 40}}, 'Push feature/photos first: origin has bbbbbbbb'),
+                 ('feature/photos', RuntimeError('Not Found'), 'origin has no such branch'),
+                 ('', None, 'Check out the branch')]
+        for branch, remote, message in cases:
+            with (self.subTest(message=message), self.git_checkout(branch, 'a' * 40),
+                  patch.object(commands, 'api', side_effect=[remote]), patch.object(local, 'run_local') as run,
+                  patch.object(commands, 'gh') as gh):
+                with self.assertRaisesRegex(RuntimeError, message):
+                    commands.unified_main(['deploy', 'local'])
+            run.assert_not_called()
+            gh.assert_not_called()
 
     def test_resume_uses_original_source_and_never_generates_new_notes(self):
         recorded = {'source_sha': 'c' * 40, 'version': '2.2.0'}
@@ -90,7 +104,7 @@ class UnifiedCommandTests(unittest.TestCase):
             notes.write_text('{"en":"Old notes","ru":"Старые заметки"}')
             notes.with_suffix('.source.json').write_text('{"source_sha":"old"}')
             with (patch.object(commands, 'DEFAULT_NOTES', notes),
-                  patch.object(commands, 'api', side_effect=[{'sha': 'new'}, {'merge_base_commit': {'sha': 'new'}}]),
+                  patch.object(commands, 'pushed_branch_head', return_value='new'),
                   patch.object(commands, 'prepare_notes') as generate,
                   patch.object(commands, 'gh', return_value='[{"status":"completed","conclusion":"success"}]'),
                   patch.object(local, 'run_local')):

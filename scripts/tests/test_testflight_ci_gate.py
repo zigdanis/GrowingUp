@@ -31,14 +31,12 @@ class SourceCIGateTests(unittest.TestCase):
         self.assertEqual(3, run.call_count)
         self.assertEqual(2, pause.call_count)
 
-    def run_gate(self, states, source=SHA, ancestor=SHA, timeout=100):
+    def run_gate(self, states, source=SHA, timeout=100):
         states = iter(states)
         now = [0]
         messages = []
 
         def fetch(repo, path):
-            if path.startswith('compare/'):
-                return {'merge_base_commit': {'sha': ancestor}}
             if '/jobs?' in path:
                 return {'jobs': [{'name': 'Build & Test', 'conclusion': 'failure', 'html_url': 'https://example.test/job'}]}
             return {'workflow_runs': next(states)}
@@ -51,14 +49,15 @@ class SourceCIGateTests(unittest.TestCase):
 
     def run_state(self, status, conclusion=None, **overrides):
         return {'id': 10, 'head_sha': SHA, 'event': 'push', 'head_branch': 'master',
+                'head_repository': {'full_name': 'owner/repo'},
                 'status': status, 'conclusion': conclusion, 'html_url': 'https://example.test/ci',
                 'run_attempt': 1, **overrides}
 
-    def test_waits_for_exact_master_source_and_returns_only_after_success(self):
+    def test_waits_for_exact_source_and_returns_only_after_success(self):
         wrong = self.run_state('completed', 'success', head_sha='b' * 40)
-        pr = self.run_state('completed', 'success', event='pull_request')
+        fork = self.run_state('completed', 'success', event='pull_request', head_repository={'full_name': 'fork/repo'})
         good = self.run_state('completed', 'success')
-        result, messages = self.run_gate([[wrong, pr], [self.run_state('queued')],
+        result, messages = self.run_gate([[wrong, fork], [self.run_state('queued')],
                                           [self.run_state('in_progress')], [good]])
         self.assertEqual(good, result)
         self.assertIn('not started', messages[0])
@@ -77,11 +76,19 @@ class SourceCIGateTests(unittest.TestCase):
         with self.assertRaisesRegex(TimeoutError, 'No upload started'):
             self.run_gate([[], [], []], timeout=60)
 
-    def test_invalid_or_non_master_source_fails_before_waiting(self):
+    def test_a_branch_pull_request_ci_releases_its_head(self):
+        branch = self.run_state('completed', 'success', event='pull_request', head_branch='feature')
+        result, _ = self.run_gate([[branch]])
+        self.assertEqual(branch, result)
+
+    def test_invalid_source_fails_before_waiting(self):
         with self.assertRaisesRegex(ValueError, 'full commit SHA'):
             self.run_gate([], source='master')
-        with self.assertRaisesRegex(ValueError, 'belong to master'):
-            self.run_gate([], ancestor='b' * 40)
+
+    def test_a_fork_ci_run_is_never_trusted(self):
+        fork = self.run_state('completed', 'success', event='pull_request', head_repository={'full_name': 'fork/repo'})
+        with self.assertRaisesRegex(TimeoutError, 'No upload started'):
+            self.run_gate([[fork], [fork], [fork]], timeout=60)
 
 
 if __name__ == '__main__':
