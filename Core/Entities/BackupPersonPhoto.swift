@@ -46,9 +46,6 @@ public struct BackupPersonPhoto: Codable, Equatable, Sendable {
 			ageYears: ageYears, source: source, exifDay: exifDay, addedAt: addedAt)
 	}
 
-	/// Whether the date makes sense for its precision; see `PersonPhoto.hasConsistentDate`.
-	public var hasConsistentDate: Bool { photo.hasConsistentDate }
-
 	/// The pictures the photo refers to: the portrait picture and its original, when there is one.
 	public var pictureIds: [UUID] {
 		[appPicId] + (originalPicId.map { [$0] } ?? [])

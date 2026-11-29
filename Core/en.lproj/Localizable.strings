@@ -24,9 +24,6 @@
 "Unknown error occured" = "Unknown error occured";
 "Unable to add more than 6 persons" = "You can pin up to 6 people to the widget.";
 "Unable to add more than 20 people" = "The app keeps up to 20 people.";
-"Unable to keep more than 24 photos of one person" = "A person keeps up to 24 photos.";
-"Unable to save a photo with a date it cannot have" = "This photo date isn't valid. Pick a date on or before today, or an age they have already reached.";
-"Unable to save a person another edit changed meanwhile" = "This person was updated while you were editing. Close the editor and open them again.";
 "Failed initializing Core Data stack" = "Failed initializing Core Data stack";
 "Failed to get App Group URL" = "Failed to get App Group URL";
 

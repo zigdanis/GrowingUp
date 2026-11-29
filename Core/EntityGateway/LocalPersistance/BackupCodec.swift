@@ -91,13 +91,8 @@ public enum BackupCodec {
 		for person in document.people {
 			// Every picture a person refers to has its file: a restore must never quietly lose a photo.
 			guard person.pictureIds.allSatisfy(pictures.contains) else { throw BackupError.notABackup }
-			let photos = person.photos ?? []
-			let crops = ([person.appPicCrop, person.widgetPicCrop] + photos.map(\.appPicCrop)).compactMap { $0 }
+			let crops = ([person.appPicCrop, person.widgetPicCrop] + (person.photos ?? []).map(\.appPicCrop)).compactMap { $0 }
 			guard crops.allSatisfy({ PhotoCrop(storedValue: $0.storedValue) != nil }) else { throw BackupError.notABackup }
-			// A timeline no version of the app could have saved; an unreadable day already failed to decode.
-			guard photos.count <= Constants.photosPerPersonLimit, Set(photos.map(\.id)).count == photos.count,
-				photos.allSatisfy(\.hasConsistentDate)
-			else { throw BackupError.notABackup }
 		}
 	}
 

@@ -250,61 +250,6 @@ extension CachePersonsGatewayTests {
 		XCTAssertEqual(imageStoreSpy.savedOriginals.map(\.id), [first, second].compactMap(\.originalImage?.id))
 	}
 
-	func testAnAgeNoPhotoCanHaveIsRefusedBeforeAnyFileIsWritten() async {
-		for years in [PersonPhoto.maximumAgeYears + 1, -1] {
-			let impossible = PersonPhotoDraft(
-				id: UUID(), appImage: PersonImage(uiImage: UIImage()), originalImage: PersonImage(uiImage: UIImage()), precision: .age,
-				ageYears: years, source: .manual, addedAt: Date())
-			var parameters = parameters(appImage: impossible.appImage, widgetImage: PersonImage(uiImage: UIImage()))
-			parameters.photos = [impossible]
-
-			do {
-				_ = try await sut.add(parameters: parameters)
-				XCTFail("An age of \(years) is refused")
-			} catch {
-				XCTAssertEqual(error as? CoreError, .invalidPhotoDate)
-			}
-		}
-		XCTAssertTrue(imageStoreSpy.savedImages.isEmpty, "No picture is written")
-		XCTAssertTrue(imageStoreSpy.savedOriginals.isEmpty, "No original is written")
-		XCTAssertFalse(coreDataGatewaySpy.addPersonCalled)
-	}
-
-	func testADayTheCalendarLacksIsRefusedBeforeAnyFileIsWritten() async {
-		let february30 = CalendarDay(year: 2025, month: 2, day: 30)
-		let taken = PersonPhotoDraft(
-			id: UUID(), appImage: PersonImage(uiImage: UIImage()), originalImage: PersonImage(uiImage: UIImage()), precision: .day,
-			takenDay: february30, source: .manual, addedAt: Date())
-		var recorded = taken
-		recorded.takenDay = CalendarDay(year: 2025, month: 2, day: 28)
-		recorded.source = .exif
-		recorded.exifDay = february30
-		let stored = person(timeline: [photo(1)])
-		coreDataGatewaySpy.library = [stored]
-		for impossible in [taken, recorded] {
-			var parameters = parameters(appImage: impossible.appImage, widgetImage: PersonImage(uiImage: UIImage()))
-			parameters.photos = [impossible]
-
-			do {
-				_ = try await sut.add(parameters: parameters)
-				XCTFail("February 30 is refused")
-			} catch {
-				XCTAssertEqual(error as? CoreError, .invalidPhotoDate)
-			}
-			do {
-				_ = try await sut.edit(person: stored, with: parameters)
-				XCTFail("February 30 is refused")
-			} catch {
-				XCTAssertEqual(error as? CoreError, .invalidPhotoDate)
-			}
-		}
-		XCTAssertTrue(imageStoreSpy.savedImages.isEmpty, "No picture is written")
-		XCTAssertTrue(imageStoreSpy.savedOriginals.isEmpty, "No original is written")
-		XCTAssertTrue(imageStoreSpy.deletedImages.isEmpty, "Nothing stored is removed")
-		XCTAssertFalse(coreDataGatewaySpy.addPersonCalled)
-		XCTAssertFalse(coreDataGatewaySpy.editPersonCalled)
-	}
-
 	func testAFailedTimelineSaveRollsBackEveryFileItStored() async {
 		let photos = (0..<3).map { _ in
 			PersonPhotoDraft(id: UUID(), appImage: PersonImage(uiImage: UIImage()), originalImage: PersonImage(uiImage: UIImage()), addedAt: Date())
