@@ -25,12 +25,13 @@ final class PersonPhotoFramingTests: XCTestCase {
 		await newPerson.load()
 		newPerson.name = "Ada"
 		newPerson.setMainPhoto(tight)
-		let circle = try XCTUnwrap(newPerson.widgetImage?.crop)
 		var person = try await save(newPerson)
 		XCTAssertEqual(store.originalWrites, 1)
 		XCTAssertTrue(store.contains(person.originalPicId), "The photo is kept whole")
 		XCTAssertEqual(person.appPicCrop, tight.crop)
-		XCTAssertEqual(person.widgetPicCrop, circle)
+		let widgetPicture = try XCTUnwrap(person.widgetPicId)
+		XCTAssertEqual(widgetPicture, person.appPicId, "The widget shows the main picture until a circle is framed")
+		XCTAssertNil(person.widgetPicCrop)
 
 		// Reopened, the editor frames the whole original where the main picture shows it.
 		var mode = await editMode(for: person)
@@ -47,7 +48,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		XCTAssertTrue(mode.canSave)
 		person = try await done(mode)
 		XCTAssertEqual(person.appPicCrop, PhotoCrop(minX: 1.0 / 3, minY: 0, width: 2.0 / 3, height: 1))
-		XCTAssertEqual(person.widgetPicCrop, circle, "The circle keeps its own region")
+		XCTAssertEqual(person.widgetPicId, widgetPicture, "A new framing of the same photo leaves the widget picture alone")
 		XCTAssertEqual(store.originalWrites, 1, "The original is never written again")
 		let widened = try await store.load(XCTUnwrap(PersonImage(id: person.appPicId)))
 		XCTAssertEqual(widened.cgImage?.width, 800, "Rendered from the original at its resolution, not from the old picture")

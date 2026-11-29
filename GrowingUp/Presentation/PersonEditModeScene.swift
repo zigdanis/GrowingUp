@@ -54,17 +54,12 @@ struct PersonEditModeScene: View {
 		.ignoresSafeArea(.container)
 		.animation(.easeOut(duration: 0.2), value: mode.popover)
 		.task { await editor.load() }
-		// Midnight while edit mode stays open moves on the latest day a photo can be dated on.
-		.onReceive(CalendarDayChanges.publisher) { _ in editor.refreshToday() }
 		// A new person is named first, as soon as the loaded fields take input; the photo can follow.
 		.onChange(of: editor.isLoading) { _, isLoading in
 			if !isLoading, mode.isNewPerson { isNameFocused = true }
 		}
 		// Removing a widget picture shown alone changes no main photo, yet it leaves the monogram in its place.
 		.task(id: [editor.selectedPhotoID, editor.appImage?.id, editor.widgetImage?.id]) { await mode.loadPhoto() }
-		// A stored photo that becomes primary, as when a later one is removed or redated, gives the circle its picture now,
-		// not only when Done saves.
-		.task(id: editor.primaryPhotoID) { await editor.deriveWidgetPictureForPrimaryIfNeeded() }
 		.onChange(of: window, initial: true) { _, size in mode.updateCanvas(size, safeAreaInsets: safeAreaInsets) }
 		.modifier(RemovalConfirmation(mode: mode, isOnButton: false))
 		.onChange(of: mode.isConfirmingRemoval) { _, isConfirming in

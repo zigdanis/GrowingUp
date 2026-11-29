@@ -39,6 +39,7 @@ final class PeopleNewPersonTests: XCTestCase {
 		var added = Person.createPerson()
 		added.name = "Ada"
 		added.appPicId = nil
+		added.photos = []
 		added.widgetPicId = nil
 		added.displayOrder = 3
 		gateway.addPersonResultToBeReturned = .success(added)

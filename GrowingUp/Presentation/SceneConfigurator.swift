@@ -68,7 +68,7 @@ struct SceneConfigurator {
 		PersonEditorPresenter(
 			person: person, addUseCase: addUseCase, editUseCase: editUseCase,
 			removeUseCase: removeUseCase, fetchUseCase: fetchUseCase,
-			now: now(), clock: now, loadImage: loadImage, loadOriginal: loadOriginal, photoFixtures: photoFixtures, analytics: analytics,
+			now: now(), loadImage: loadImage, loadOriginal: loadOriginal, photoFixtures: photoFixtures, analytics: analytics,
 			calendar: referenceClock.calendar,
 			onError: { [weak reviewPrompter, weak widgetHinter] in
 				reviewPrompter?.noteSetback()

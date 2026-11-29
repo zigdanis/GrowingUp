@@ -21,7 +21,7 @@ extension PersonEditModePresenter {
 	func ageText(of draft: PersonPhotoDraft) -> String? {
 		guard draft.precision != .age else { return nil }
 		let birth = editor.birthDay
-		guard let anchor = draft.photo.anchorDay(birthday: birth, today: editor.photoToday, calendar: calendar) else { return nil }
+		guard let anchor = draft.photo.anchorDay(birthday: birth) else { return nil }
 		guard anchor >= birth else { return String(localized: "Before birth", locale: locale) }
 		let age = AgeSummary(birthday: editor.birthday, now: anchor.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
 		return age.primary.localizedString(locale: locale)
@@ -56,7 +56,7 @@ extension PersonEditModePresenter {
 
 	/// The earliest day a photo can be dated on, ten months before birth, as for an ultrasound.
 	var earliestPhotoDay: CalendarDay {
-		min(editor.birthDay.adding(months: -10, calendar: calendar), editor.photoToday)
+		min(editor.birthDay.adding(months: -10), editor.photoToday)
 	}
 
 	/// The years a photo can be dated in: from the year before birth, where an ultrasound may fall, to this year.
@@ -70,7 +70,7 @@ extension PersonEditModePresenter {
 	func startingAge(of draft: PersonPhotoDraft) -> Int {
 		if let years = draft.ageYears { return min(max(years, photoAges.lowerBound), photoAges.upperBound) }
 		let birth = editor.birthDay
-		guard let anchor = draft.photo.anchorDay(birthday: birth, today: editor.photoToday, calendar: calendar), anchor > birth else {
+		guard let anchor = draft.photo.anchorDay(birthday: birth), anchor > birth else {
 			return photoAges.lowerBound
 		}
 		let years = calendar.dateComponents([.year], from: editor.birthday, to: anchor.endOfDay(in: calendar)).year ?? 0

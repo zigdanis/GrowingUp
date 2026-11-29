@@ -77,9 +77,7 @@ final class PersonEditModePresenter {
 		self.idiom = idiom
 		self.onCancel = onCancel
 		// The edit mode frames the photo the viewer showed on its day, else the primary one.
-		if let referenceDay, let person = editor.person,
-			let viewed = person.photo(for: referenceDay, today: CalendarDay(date: now(), calendar: calendar), calendar: calendar)
-		{
+		if let referenceDay, let viewed = editor.person?.photo(on: referenceDay, calendar: calendar) {
 			editor.selectPhoto(viewed.id)
 		}
 	}

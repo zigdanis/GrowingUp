@@ -96,7 +96,7 @@ struct EditModeControls: View {
 				Text("Circle")
 			} glyph: {
 				PersonPicture(
-					image: mode.editor.widgetImage, loadImage: mode.editor.loadImage, identifier: "widgetPhoto", label: Text("Widget picture"),
+					image: mode.editor.widgetPicture, loadImage: mode.editor.loadImage, identifier: "widgetPhoto", label: Text("Widget picture"),
 					size: EditModeControlLabel<Text, EmptyView>.diameter, onError: { mode.editor.error = SceneError($0) }
 				)
 				.overlay { Circle().stroke(.white.opacity(0.9), lineWidth: 2) }

@@ -6,16 +6,13 @@ import UIKit
 @Observable
 final class PersonEditorPresenter {
 	let person: Person?
-	/// When the session started: the birthday can be no later.
+	/// When the session started: the birthday, and a photo's date, can be no later.
 	let maximumBirthday: Date
-	/// The time now, which moves on while the session stays open.
-	let clock: () -> Date
 	let loadImage: (PersonImage) async throws -> UIImage
 	/// Decodes a stored original at its full size; see `ImagesCache.loadOriginal(image:)`.
 	let loadOriginal: (PersonImage) async throws -> UIImage
 	let photoFixtures: [UIImage]?
 	let analytics: AnalyticsGateway
-	/// The calendar whose time zone decides which day a photo is dated on and which day today is; see `ReferenceClock`.
 	let calendar: Calendar
 	/// Where newly picked originals wait on disk until the draft is saved or dropped, so a timeline of many new photos
 	/// does not hold every one of them in memory; see `StagedOriginalStore`.
@@ -24,8 +21,7 @@ final class PersonEditorPresenter {
 	private(set) var birthday: Date
 	var isOnWidget: Bool
 	var celebratesBirthdays: Bool
-	/// Every photo of the person's timeline, the one selected for framing, and which one the widget picture follows. Change
-	/// it through the photo methods of `PersonEditorPresenter+Photos`, which keep the widget picture in step.
+	/// Every photo of the person's timeline and the one selected for framing; see `PersonEditorPresenter+Photos`.
 	var timeline: PhotoTimelineDraft
 	/// The selected photo's main picture, with the region of `framingSource` it shows; nil leaves the photo out.
 	var appImage: PersonImage? {
@@ -34,6 +30,9 @@ final class PersonEditorPresenter {
 	}
 	/// The widget picture, with the region of the primary photo's `framingSource` it shows when that is known.
 	var widgetImage: PersonImage?
+	/// The photo `widgetImage` was framed from: the saved primary photo, or the one a circle was framed from by hand in
+	/// this session. A save whose primary photo is another one gives the widget that photo's picture instead.
+	var widgetPhotoID: UUID?
 	/// The selected photo as it was picked; nil for a photo picked before originals were kept, until it is first framed
 	/// again.
 	var originalImage: PersonImage? {
@@ -47,16 +46,7 @@ final class PersonEditorPresenter {
 	}
 	private(set) var isBusy = false
 	private(set) var isLoading = true
-	/// Today as last observed: refreshed at midnight or when the clock or time zone changes while the session stays
-	/// open, so whatever shows `photoToday` updates with it; see `refreshToday()`.
-	private(set) var observedToday: CalendarDay
-	/// Whether the widget picture is the one derived from the primary photo in this session, so a reframed primary photo
-	/// can take it along. A widget picture framed separately, or one saved earlier, is never re-derived.
-	var widgetPictureIsDerived: Bool { timeline.widgetIsDerived }
 	private var birthTimeIsKnown: Bool
-	/// Today while a save is in progress, held from its start, so the primary photo, the widget picture framed from it
-	/// and the pictures saved as the main ones are those of one day, even when midnight passes before the save lands.
-	private(set) var savingToday: CalendarDay?
 	/// The persisted fields as they were when `load()` finished; `isDirty` compares against it.
 	private var baseline: AddPersonParameters?
 	private let addUseCase: AddPersonUseCase
@@ -69,7 +59,7 @@ final class PersonEditorPresenter {
 	init(
 		person: Person?, addUseCase: AddPersonUseCase, editUseCase: EditPersonUseCase,
 		removeUseCase: RemovePersonUseCase, fetchUseCase: FetchPersonsUseCase,
-		now: Date = Date(), clock: @escaping () -> Date = Date.init,
+		now: Date = Date(),
 		loadImage: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadImageFromDiskOrMemory,
 		loadOriginal: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadOriginal,
 		photoFixtures: [UIImage]? = nil, analytics: AnalyticsGateway = NoopAnalyticsGateway(), calendar: Calendar = .autoupdatingCurrent,
@@ -79,7 +69,6 @@ final class PersonEditorPresenter {
 		let birthday = person?.birthday ?? calendar.startOfDay(for: now)
 		self.person = person
 		maximumBirthday = now
-		self.clock = clock
 		self.loadImage = loadImage
 		self.loadOriginal = loadOriginal
 		self.photoFixtures = photoFixtures
@@ -89,9 +78,9 @@ final class PersonEditorPresenter {
 		birthTimeIsKnown = birthday != calendar.startOfDay(for: birthday)
 		isOnWidget = person?.isOnWidget ?? false
 		celebratesBirthdays = person?.celebratesBirthdays ?? true
-		timeline = PhotoTimelineDraft(person: person, now: now, calendar: calendar)
-		observedToday = CalendarDay.today(now: now, calendar: calendar)
+		timeline = PhotoTimelineDraft(person: person, now: now)
 		widgetImage = PersonImage(id: person?.widgetPicId, crop: person?.widgetPicCrop)
+		widgetPhotoID = person?.photo(on: nil)?.id
 		self.addUseCase = addUseCase
 		self.editUseCase = editUseCase
 		self.removeUseCase = removeUseCase
@@ -113,7 +102,7 @@ final class PersonEditorPresenter {
 		get { birthday }
 		set {
 			guard birthTimeIsKnown else {
-				setBirthday(calendar.startOfDay(for: newValue))
+				birthday = clamped(calendar.startOfDay(for: newValue))
 				return
 			}
 			let time = calendar.dateComponents([.hour, .minute, .second], from: birthday)
@@ -149,42 +138,25 @@ final class PersonEditorPresenter {
 
 	/// Image identity decides equality here: every newly picked or reframed picture gets a new identifier. The whole
 	/// timeline is saved, with the primary photo's pictures as the main ones; which photo is selected is no change.
-	///
-	/// Once another photo stands for the person, the `.legacy` photo it took over from is saved as an ordinary undated
-	/// one, as the store would save it on this day: a save that reaches the store after midnight then keeps the primary
-	/// photo the editor framed the widget picture from, where a `.legacy` photo would count as taken on the new day and
-	/// take the main picture back. The draft itself keeps the `.legacy` photo, so a save that fails changes nothing.
 	private var parameters: AddPersonParameters {
 		let primary = primaryPhoto
 		return AddPersonParameters(
-			name: trimmedName, dayOfBirth: birthday, timeOfBirth: birthday, appImage: primary?.appImage, widgetImage: widgetImage,
+			name: trimmedName, dayOfBirth: birthday, timeOfBirth: birthday, appImage: primary?.appImage, widgetImage: widgetPicture,
 			isOnWidget: isOnWidget, celebratesBirthdays: celebratesBirthdays, originalImage: primary?.originalImage,
-			photos: Self.settlingLegacy(timeline.photos, primary: primary))
+			photos: timeline.photos)
 	}
 
-	/// `photos` with every `.legacy` photo an ordinary undated one, unless it is `primary`; see `PersonPhoto.settlingLegacy`.
-	private static func settlingLegacy(_ photos: [PersonPhotoDraft], primary: PersonPhotoDraft?) -> [PersonPhotoDraft] {
-		guard let primary, primary.source != .legacy else { return photos }
-		return photos.map { draft in
-			guard draft.source == .legacy else { return draft }
-			var settled = draft
-			settled.source = .unspecified
-			return settled
-		}
+	/// The widget picture a save stores: the circle framed from the primary photo, else that photo's portrait whole, as
+	/// the widget shows it until someone frames a circle. Without any photo, a widget picture shown alone stays.
+	var widgetPicture: PersonImage? {
+		guard let primary = primaryPhoto else { return widgetPhotoID == nil ? widgetImage : nil }
+		guard primary.id != widgetPhotoID else { return widgetImage }
+		return PersonImage(id: primary.appImage.id, uiImage: primary.appImage.uiImage)
 	}
 
-	/// Moves the birthday to the time `hour`, `minute` and `second` on the day of `day`, which keeps its era and leap
-	/// month, as `calendar` counts them, since only the time of that day is set.
 	private func updateBirthday(day: Date, hour: Int, minute: Int, second: Int) {
 		guard let date = calendar.date(bySettingHour: hour, minute: minute, second: second, of: day) else { return }
-		setBirthday(date)
-	}
-
-	/// Moves the birthday to `date`, kept in the past, and brings any age a photo is dated at that the person has not
-	/// reached with it down to the age they are today; see `keepPhotoAgesReached()`.
-	private func setBirthday(_ date: Date) {
 		birthday = clamped(date)
-		keepPhotoAgesReached()
 	}
 
 	/// Keeps the birthday in the past; an unknown time stays at midnight.
@@ -217,17 +189,8 @@ final class PersonEditorPresenter {
 			return false
 		}
 		isBusy = true
-		savingToday = photoToday
-		defer {
-			isBusy = false
-			savingToday = nil
-			// Midnight may have passed while the day was held, making an age brought down reachable again.
-			keepPhotoAgesReached()
-		}
-		// One snapshot of the draft is saved and becomes the baseline: the primary photo's pictures with the widget picture
-		// framed from that photo, taken before the wait for the widget's places, so a new time zone meanwhile, which reads
-		// the day of birth anew, can't pair one photo's portrait with another's circle.
-		let submitted = await snapshotForSave()
+		defer { isBusy = false }
+		let submitted = parameters
 		do {
 			if isOnWidget {
 				let pinned = try await fetchUseCase.fetchWidgetPersons()
@@ -248,30 +211,13 @@ final class PersonEditorPresenter {
 		} catch is CancellationError {
 		} catch {
 			self.error = SceneError(error)
-			// A seventh pinned person, a 21st person after a restore filled the last place, a 25th photo, an age beyond any
-			// real one, or photos another edit changed meanwhile, is a rule the alert explains, not a failure.
-			let expected: [CoreError] = [.widgetPeopleLimitReached, .peopleLimitReached, .photosLimitReached, .invalidPhotoDate, .personChanged]
-			if !expected.contains(where: { $0 == error as? CoreError }) {
+			// A seventh pinned person, or a 21st person after a restore filled the last place, is a rule the alert
+			// explains, not a failure.
+			if ![CoreError.widgetPeopleLimitReached, .peopleLimitReached].contains(where: { $0 == error as? CoreError }) {
 				analytics.report(AnalyticsFailure(operation: "save_person", error: error))
 			}
 		}
 		return false
-	}
-
-	/// The parameters to save once a stored photo that became primary in this session has given the widget its picture;
-	/// derived again should the time zone change which photo is primary while the first picture loaded.
-	private func snapshotForSave() async -> AddPersonParameters {
-		await deriveWidgetPictureForPrimaryIfNeeded()
-		if let primary = primaryPhotoID, primary != timeline.widgetPhotoID { await deriveWidgetPictureForPrimaryIfNeeded() }
-		return parameters
-	}
-
-	/// Midnight passed, or the clock or time zone changed, while the session stayed open: today moves on, and with it the
-	/// latest day a photo can be dated on.
-	func refreshToday() {
-		observedToday = CalendarDay.today(now: clock(), calendar: calendar)
-		// An age a younger birthday brought down may be reachable again.
-		keepPhotoAgesReached()
 	}
 
 	/// Removes the person; true when the removal landed.

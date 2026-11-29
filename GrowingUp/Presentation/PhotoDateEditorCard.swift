@@ -28,7 +28,6 @@ struct PhotoDateEditorCard: View {
 		let dated = draft?.precision ?? .none
 		_precision = State(initialValue: dated == .none ? .day : dated)
 		_monthGridYear = State(initialValue: Self.clamped(draft?.takenDay?.year ?? mode.editor.photoToday.year, to: mode.photoYears))
-		// Within the ages the wheel offers, even for an age a birthday edited since has put out of reach.
 		_selectedAge = State(initialValue: draft.map(mode.startingAge(of:)) ?? mode.photoAges.lowerBound)
 	}
 
@@ -95,7 +94,6 @@ struct PhotoDateEditorCard: View {
 					haptics.play(.selectionChanged)
 					mode.usePhotoDate(id: photoID)
 					precision = .day
-					// A capture day may lie outside the years the grid offers, as one taken east of here on New Year's Eve.
 					monthGridYear = Self.clamped(recorded.year, to: mode.photoYears)
 				}
 				.accessibilityIdentifier("editor.photoDate.useExif")
@@ -122,24 +120,19 @@ struct PhotoDateEditorCard: View {
 		let earliest = mode.earliestPhotoDay
 		let selection = Binding<Date>(
 			get: {
-				// A capture day outside the days the calendar offers, earlier than any or taken east of here a day or two ahead
-				// of today here, shows at its nearest one, the photo's date untouched: "Use photo date" restores it exactly, and
-				// no day after today can be picked by hand.
+				// A day outside the range shows at its nearest one, the photo's date untouched.
 				let shown = (draft.precision == .day ? draft.takenDay : nil) ?? draft.exifDay ?? today
 				return min(max(shown, earliest), today).startOfDay(in: calendar)
 			},
 			set: { mode.setPhotoDate(id: photoID, precision: .day, takenDay: CalendarDay(date: $0, calendar: calendar), ageYears: nil) })
-		// A photo may predate the birth, as an ultrasound does, but is never picked after today. The last day reaches to its
-		// last second, so a day whose midnight a daylight saving change skips is still within it.
+		// A photo may predate the birth, as an ultrasound does, but is never picked after today.
 		let range = earliest.startOfDay(in: calendar)...today.endOfDay(in: calendar)
 		return VStack(spacing: 8) {
 			DatePicker("Day", selection: selection, in: range, displayedComponents: .date)
 				.datePickerStyle(.graphical)
 				.labelsHidden()
 				.accessibilityIdentifier("editor.photoDate.day")
-			// A tap on the day the calendar shows changes nothing, so today has its own button unless it is the date. A capture
-			// day taken east of here, ahead of today, shows as today on the calendar, where a tap could not date the photo
-			// today; the button, shown for it as for any other date, does in one tap.
+			// A tap on the day the calendar shows changes nothing, so today has its own button unless it is the date.
 			if !(draft.precision == .day && draft.takenDay == today) {
 				Button("Today") {
 					haptics.play(.selectionChanged)
@@ -159,8 +152,6 @@ struct PhotoDateEditorCard: View {
 		let earliest = mode.earliestPhotoDay
 		let years = mode.photoYears
 		let formatter = DateFormatter()
-		// Gregorian months, whatever calendar the device shows: the grid's months are the photo's Gregorian ones.
-		formatter.calendar = Calendar(identifier: .gregorian)
 		formatter.locale = locale
 		let symbols = formatter.shortStandaloneMonthSymbols ?? []
 		return VStack(spacing: 10) {

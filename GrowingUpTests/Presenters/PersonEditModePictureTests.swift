@@ -13,6 +13,7 @@ final class PersonEditModePictureTests: XCTestCase {
 	func testAWidgetPictureAloneStaysAsThePageShowedItUntilAMainPhotoIsPicked() async throws {
 		var person = Person.createPerson()
 		person.appPicId = nil
+		person.photos = []
 		let widgetPicture = image(width: 600, height: 600)
 		let mode = mode(for: person, photo: widgetPicture)
 		XCTAssertFalse(mode.showsMonogram, "Entering edit mode never flashes the monogram over the page's picture")
@@ -41,6 +42,7 @@ final class PersonEditModePictureTests: XCTestCase {
 	func testRemovingAWidgetPictureShownAloneLeavesTheMonogram() async throws {
 		var person = Person.createPerson()
 		person.appPicId = nil
+		person.photos = []
 		let gateway = savingGateway(for: person)
 		let mode = mode(for: person, gateway: gateway)
 		await mode.editor.load()
@@ -58,6 +60,7 @@ final class PersonEditModePictureTests: XCTestCase {
 	func testOnlyAPersonWithoutAnyPictureShowsTheMonogram() async throws {
 		var bare = Person.createPerson()
 		bare.appPicId = nil
+		bare.photos = []
 		bare.widgetPicId = nil
 		let monogram = mode(for: bare)
 		XCTAssertTrue(monogram.showsMonogram, "At once, as the page shows it")

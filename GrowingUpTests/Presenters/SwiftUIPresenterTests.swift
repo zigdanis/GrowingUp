@@ -341,9 +341,7 @@ extension SwiftUIPresenterTests {
 
 	func testRemovingEitherStoredPhotoIsDirtyAndUnsavedDraftDoesNotPersist() async {
 		let gateway = PersonsGatewaySpy()
-		var person = Person.createPerson()
-		person.appPicId = UUID()
-		person.widgetPicId = UUID()
+		let person = Person.createPerson()
 		let configurator = SceneConfigurator(gateway: gateway)
 		let editor = configurator.editor(person: person, onMutation: { _ in XCTFail("Unsaved") })
 		await editor.load()

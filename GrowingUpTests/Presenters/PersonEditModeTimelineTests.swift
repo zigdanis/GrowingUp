@@ -186,18 +186,16 @@ final class PersonEditModeTimelineTests: XCTestCase {
 
 	func testACircleFramedFromAPhotoNoLongerPrimaryIsDropped() async {
 		let mode = await framedMode()
-		let before = mode.editor.widgetImage
 		mode.editor.removePhoto(id: latest.id)
-		await mode.editor.deriveWidgetPictureForPrimaryIfNeeded()
-		let derived = mode.editor.widgetImage
+		XCTAssertEqual(mode.editor.widgetPicture?.id, earlier.appPicId, "The widget shows the new primary photo's picture")
+		XCTAssertNil(mode.editor.widgetPicture?.crop)
 
 		mode.placeWidgetPicture(.whole(image()), primaryPhotoID: latest.id)
+		XCTAssertEqual(mode.editor.widgetPicture?.id, earlier.appPicId, "A circle of the removed photo never lands")
 
-		XCTAssertNotEqual(derived?.id, before?.id, "The circle follows the new primary photo")
-		XCTAssertEqual(mode.editor.widgetImage?.id, derived?.id, "A circle of the removed photo never lands")
 		mode.placeWidgetPicture(.whole(image()), primaryPhotoID: earlier.id)
-		XCTAssertNotEqual(mode.editor.widgetImage?.id, derived?.id)
-		XCTAssertFalse(mode.editor.widgetPictureIsDerived)
+		XCTAssertNotEqual(mode.editor.widgetPicture?.id, earlier.appPicId)
+		XCTAssertEqual(mode.editor.widgetPicture?.crop, .whole)
 	}
 
 	// MARK: - Date card
@@ -219,30 +217,12 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		XCTAssertEqual(mode.startingAge(of: cleared), 0, "An undated photo starts at the youngest age")
 	}
 
-	func testTheAgeWheelStopsAtTheOldestAgeASaveAccepts() async throws {
+	func testTheAgeWheelStopsAtTheCurrentAge() async throws {
 		var person = Person.createPerson()
-		person.birthday = Calendar.current.date(byAdding: .year, value: -250, to: Date())!
-		person.photos = []
+		person.birthday = Calendar.current.date(byAdding: DateComponents(year: -7, month: -1), to: Date())!
 		let mode = makeMode(person: person)
 		await mode.editor.load()
-		XCTAssertEqual(mode.photoAges, 0...PersonPhoto.maximumAgeYears)
-	}
-
-	func testClearingTheDateOfADatedLegacyPhotoMakesItAnOrdinaryOne() async throws {
-		var person = Person.createPerson()
-		person.birthday = Calendar.current.date(from: DateComponents(year: 2018, month: 3, day: 2))!
-		person.photos = []
-		let mode = makeMode(person: person)
-		await mode.editor.load()
-		let legacy = try XCTUnwrap(mode.editor.photos.first)
-		XCTAssertEqual(legacy.source, .legacy)
-		mode.setPhotoDate(id: legacy.id, precision: .year, takenDay: CalendarDay(year: 2021, month: 1, day: 1), ageYears: nil)
-
-		mode.clearPhotoDate(id: legacy.id)
-
-		let cleared = try XCTUnwrap(mode.editor.photos.first)
-		XCTAssertFalse(cleared.isDated)
-		XCTAssertEqual(cleared.source, .unspecified)
+		XCTAssertEqual(mode.photoAges, 0...7)
 	}
 
 	func testAPhotoDatedByAgeNamesTheAgeOnce() async throws {
@@ -261,12 +241,11 @@ final class PersonEditModeTimelineTests: XCTestCase {
 	func testANewbornsOnlyAgeIsZero() async throws {
 		var person = Person.createPerson()
 		person.birthday = Date()
-		person.photos = []
 		let mode = makeMode(person: person)
 		await mode.editor.load()
 		XCTAssertEqual(mode.photoAges, 0...0)
-		let legacy = try XCTUnwrap(mode.editor.photos.first)
-		XCTAssertEqual(mode.startingAge(of: legacy), 0)
+		let undated = try XCTUnwrap(mode.editor.photos.first)
+		XCTAssertEqual(mode.startingAge(of: undated), 0)
 	}
 
 	// MARK: - Helpers
@@ -339,57 +318,5 @@ extension PersonEditModeTimelineTests {
 
 		XCTAssertFalse(mode.isFraming)
 		XCTAssertEqual(mode.framing, mode.savedFraming)
-	}
-}
-
-/// Edit mode where the photos rank differently from where the person was saved.
-extension PersonEditModeTimelineTests {
-	/// Saved in UTC, where the photo at ten stands for the person, and edited in Los Angeles, where the June 14 photo would
-	/// rank first: edit mode opens on the photo at ten, which the viewer and the widget show, the draft stays clean, and a
-	/// new name alone saves the same main and widget pictures.
-	func testAfterAFlightWestEditModeOpensOnThePhotoTheViewerShowsAndSavesItUnchanged() async throws {
-		var utc = Calendar(identifier: .gregorian)
-		utc.timeZone = .gmt
-		var losAngeles = utc
-		losAngeles.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
-		let now = Date(timeIntervalSince1970: 1_795_867_200)
-		let added = Date(timeIntervalSince1970: 1_700_000_000)
-		let atTen = PersonPhoto(
-			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .age, ageYears: 10, addedAt: added)
-		let june14 = PersonPhoto(
-			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .day,
-			takenDay: CalendarDay(year: 2020, month: 6, day: 14), addedAt: added.addingTimeInterval(1))
-		var person = Person.createPerson()
-		person.birthday = try XCTUnwrap(utc.date(from: DateComponents(year: 2010, month: 6, day: 15, minute: 30)))
-		person.photos = [atTen, june14]
-		person.appPicId = atTen.appPicId
-		person.originalPicId = atTen.originalPicId
-		person.widgetPicId = UUID()
-		person.widgetPicCrop = PhotoCrop(minX: 0.1, minY: 0.2, width: 0.6, height: 0.45)
-		let today = CalendarDay.today(now: now, calendar: losAngeles)
-		XCTAssertEqual(PersonPhoto.primary(of: person.photos, birthday: person.birthDay(in: losAngeles), today: today, calendar: losAngeles), june14)
-		gateway.fetchPersonsResultToBeReturned = .success([person])
-		gateway.editPersonResultToBeReturned = .success(person)
-		let load: (PersonImage) async throws -> UIImage = { _ in self.image() }
-		let configurator = SceneConfigurator(gateway: gateway, now: { now })
-		let editor = PersonEditorPresenter(
-			person: person, addUseCase: configurator.addUseCase, editUseCase: configurator.editUseCase, removeUseCase: configurator.removeUseCase,
-			fetchUseCase: configurator.fetchUseCase, now: now, clock: { now }, loadImage: load, loadOriginal: load, calendar: losAngeles,
-			onMutation: { _ in })
-		let mode = PersonEditModePresenter(editor: editor, now: { now }, calendar: losAngeles, locale: Locale(identifier: "en"), onCancel: {})
-		await editor.load()
-		await editor.deriveWidgetPictureForPrimaryIfNeeded()
-
-		XCTAssertEqual(mode.editor.selectedPhotoID, atTen.id, "The photo the viewer shows")
-		XCTAssertEqual(editor.primaryPhotoID, atTen.id)
-		XCTAssertEqual(editor.widgetImage?.id, person.widgetPicId)
-		XCTAssertFalse(editor.isDirty, "Opening edit mode changes nothing")
-
-		editor.name = "Mia"
-		let saved = await editor.save()
-		XCTAssertTrue(saved)
-		XCTAssertEqual(gateway.addPersonParameters.appImage?.id, atTen.appPicId)
-		XCTAssertEqual(gateway.addPersonParameters.widgetImage?.id, person.widgetPicId)
-		XCTAssertFalse(try gateway.addPersonParameters.changesPhotos(of: person, now: now, calendar: losAngeles))
 	}
 }

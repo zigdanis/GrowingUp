@@ -126,6 +126,7 @@ final class PersonEditModePresenterTests: XCTestCase {
 	func testTheWidgetPictureButtonNeedsAMainPhoto() async {
 		var person = Person.createPerson()
 		person.appPicId = nil
+		person.photos = []
 		person.widgetPicId = nil
 		let mode = mode(for: person)
 		XCTAssertFalse(mode.showsWidgetPictureButton)
