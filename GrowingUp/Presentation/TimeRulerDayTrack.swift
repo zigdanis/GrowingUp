@@ -62,7 +62,8 @@ struct TimeRulerDayTrack: View {
 
 	private func label(for day: CalendarDay, opacity: Double, highlight: Color) -> Text? {
 		let isCurrent = day == currentDay
-		guard !(2...3).contains(day.day) || isCurrent else { return nil }
+		// Days are 15 points apart, too close to number each one: the 1st carries the month, then every fifth day.
+		guard day.day == 1 || day.day % 5 == 0 || isCurrent else { return nil }
 		let text = day.day == 1 && !isCurrent ? TimeTravelFormat.shortMonth(day, locale: locale, calendar: calendar) : String(day.day)
 		let color: Color = isCurrent ? highlight : day == today ? TimeTravelAccent.cyanInk(for: colorScheme) : ink.opacity(min(opacity + 0.3, 1))
 		return Text(verbatim: text)

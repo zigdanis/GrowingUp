@@ -77,11 +77,11 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertNil(clock.day, "Nobody left to look at")
 	}
 
-	func testTheRangeRunsFromTheEldestBirthToThreeYearsAhead() {
+	func testTheRangeRunsFromTheEldestBirthToFiftyYearsAhead() {
 		let today = CalendarDay(year: 2026, month: 11, day: 28)
 		XCTAssertNil(ReferenceClock.range(for: [], today: today, calendar: calendar))
 		let range = ReferenceClock.range(for: [person(born: date(2020, 6, 3, 8)), person(born: date(1958, 2, 1, 12))], today: today, calendar: calendar)
-		XCTAssertEqual(range, CalendarDay(year: 1958, month: 2, day: 1)...CalendarDay(year: 2029, month: 11, day: 28))
+		XCTAssertEqual(range, CalendarDay(year: 1958, month: 2, day: 1)...CalendarDay(year: 2076, month: 11, day: 28))
 	}
 
 	func testTestsAndUITestLaunchesNeverKeepADay() {

@@ -6,7 +6,7 @@ import Observation
 @Observable
 final class ReferenceClock {
 	static let dayKey = "growingup.referenceDay"
-	static let futureMonths = 36
+	static let futureMonths = 50 * 12
 
 	private(set) var day: CalendarDay?
 	private(set) var didLaunchShifted: Bool
