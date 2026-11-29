@@ -4,11 +4,8 @@ import XCTest
 
 @testable import GrowingUp
 
-/// The editor's photo timeline: photos added with the date they record, dated by hand, selected for framing and removed,
-/// with the widget picture following whichever photo is primary.
 @MainActor
 final class PersonEditorTimelineTests: XCTestCase {
-	/// 28 November 2026 at noon, when the session starts.
 	private let now = Date(timeIntervalSince1970: 1_795_867_200)
 
 	func testAPhotoBringsTheCaptureDayItRecords() async {
@@ -123,8 +120,6 @@ final class PersonEditorTimelineTests: XCTestCase {
 		XCTAssertEqual(dated?.precision, .age)
 		XCTAssertEqual(dated?.ageYears, 3)
 	}
-
-	// MARK: - Helpers
 
 	private func newPersonEditor() async -> PersonEditorPresenter {
 		let gateway = PersonsGatewaySpy()

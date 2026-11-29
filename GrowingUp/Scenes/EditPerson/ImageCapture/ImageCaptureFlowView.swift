@@ -4,8 +4,7 @@ import SwiftUI
 struct ImageCaptureFlowView: View {
 	let cropShape: CropShape
 	let previewImages: [UIImage]?
-	/// Gets the picked photo whole, with the region framed for the slot, the picture rendered from it and when the photo
-	/// was taken, when known.
+	/// Gets the picked photo whole, with the region framed for the slot and the picture rendered from it.
 	let onComplete: (FramedPhoto) -> Void
 	let onCancel: () -> Void
 	@Environment(\.scenePhase)
@@ -32,7 +31,6 @@ struct ImageCaptureFlowView: View {
 			case .camera:
 				CameraSourceView(
 					cameraModel: cameraModel, standIn: cameraStandIn,
-					// A photo just taken is dated today by hand: the camera's file is never read for a date.
 					onCapture: { coordinator.selectedPhoto(PickedPhoto(image: $0, takenDay: .today(), dateSource: .manual), from: .camera) },
 					onBack: goBack)
 			case .photoPreview, .systemPhotoPicker:

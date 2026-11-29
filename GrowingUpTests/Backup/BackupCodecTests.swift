@@ -63,7 +63,6 @@ final class BackupCodecTests: XCTestCase {
 	}
 }
 
-/// Version 2 keeps each person's photo timeline; a version 1 backup, written before timelines, still reads.
 extension BackupCodecTests {
 	private func timelinePhoto(
 		_ precision: PhotoDatePrecision, on takenDay: CalendarDay? = nil, age: Int? = nil, original: Bool = true
@@ -75,7 +74,6 @@ extension BackupCodecTests {
 			addedAt: Date(timeIntervalSince1970: 1_700_000_000.25))
 	}
 
-	/// A backup of one person with `timeline`, its primary photo their main picture, and a file for every picture.
 	private func timelineDocument(_ timeline: [PersonPhoto]) -> BackupDocument {
 		let primary = timeline.last
 		let person = Person(
@@ -87,7 +85,6 @@ extension BackupCodecTests {
 		return BackupDocument(createdAt: Date(), appVersion: "4.0 (60)", deviceModel: "iPhone", people: [backupPerson], photos: files)
 	}
 
-	/// `document` as JSON, changed by `change` before it is read.
 	private func decode(_ document: BackupDocument, changing change: (inout [String: Any]) -> Void) throws -> BackupDocument {
 		var json = try XCTUnwrap(try JSONSerialization.jsonObject(with: BackupCodec.encode(document)) as? [String: Any])
 		change(&json)
@@ -142,8 +139,6 @@ extension BackupCodecTests {
 		}
 	}
 
-	// MARK: - Pictures kept
-
 	func testAWidgetPictureThatOutlivedEveryPortraitStays() throws {
 		let widget = UUID()
 		let crop = PhotoCrop(minX: 0.2, minY: 0.1, width: 0.5, height: 0.375)
@@ -164,8 +159,6 @@ extension BackupCodecTests {
 		XCTAssertEqual(kept.widgetPicCrop, crop)
 	}
 
-	/// Each photo is kept once and at most `Constants.photosPerPersonLimit`; once the main picture's file is gone, the
-	/// latest photo left takes its place, and the widget shows that photo's picture rather than a circle of another one.
 	func testKeptPicturesRepairTheTimelineAndHandAMissingPrimaryToTheLatestPhoto() throws {
 		let older = timelinePhoto(.day, on: CalendarDay(year: 2021, month: 4, day: 5))
 		let newer = timelinePhoto(.day, on: CalendarDay(year: 2023, month: 4, day: 5))

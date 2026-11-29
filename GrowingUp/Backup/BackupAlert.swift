@@ -11,7 +11,6 @@ enum BackupAlert: Identifiable, Equatable {
 	/// A backup in iCloud could not be loaded whole, as with a photo iCloud could not download; trying again may work.
 	case iCloudUnreadable(BackupError?)
 	case exportFailed
-	/// The library would make a file larger than a backup may be, which no import could open; see `BackupError.tooLarge`.
 	case exportTooLarge
 	case deleteFailed
 
@@ -55,7 +54,6 @@ enum BackupAlert: Identifiable, Equatable {
 		case .unreadable(.newerVersion), .iCloudUnreadable(.newerVersion):
 			return String(localized: "This backup was made by a newer version of GrowingUp. Update the app and try again.")
 		case .unreadable(.some):
-			// A backup too large to unpack reads as not a backup: see `BackupArchive.open(_:)`.
 			return String(localized: "This file is not a GrowingUp backup, or it is damaged.")
 		case .unreadable(nil), .iCloudUnreadable:
 			return String(localized: "Couldn't read the backup. Check your internet connection and try again.")

@@ -9,8 +9,6 @@ struct BackupArchive: Sendable {
 	static let readmeName = "README.txt"
 
 	let directory: URL
-	/// The most a backup may unpack to: room for 20 people with 24 photos each, every one a portrait and its original. An
-	/// export never writes more, so every backup the app writes opens again.
 	var maximumSize: UInt64 = 8 << 30
 
 	static let temporary = BackupArchive(
@@ -19,14 +17,12 @@ struct BackupArchive: Sendable {
 	private var exportsDirectory: URL { directory.appendingPathComponent("Export", isDirectory: true) }
 	private var importsDirectory: URL { directory.appendingPathComponent("Import", isDirectory: true) }
 
-	/// Writes `snapshot` as `GrowingUp-backup-<date>.zip` and returns it; the export before it goes. A library that would
-	/// unpack to more than `maximumSize`, which `open(_:)` refuses, throws `BackupError.tooLarge` and leaves no file.
+	/// Writes `snapshot` as `GrowingUp-backup-<date>.zip` and returns it; the export before it goes.
 	func export(_ snapshot: LibrarySnapshot) throws -> URL {
 		try reset(exportsDirectory)
 		let url = exportsDirectory.appendingPathComponent(Self.fileName(for: snapshot.document.createdAt))
 		do {
 			let document = try BackupCodec.encode(snapshot.document)
-			// Counted as `open(_:)` counts what it unpacks: the document and each photo file once.
 			var total = UInt64(document.count)
 			guard document.count <= BackupCodec.maximumDocumentSize, total <= maximumSize else { throw BackupError.tooLarge }
 			let archive = try Archive(url: url, accessMode: .create)
@@ -79,7 +75,6 @@ struct BackupArchive: Sendable {
 		return try BackupFolder(url: folder).load()
 	}
 
-	/// The size in bytes of the file at `url`.
 	private static func size(of url: URL) throws -> UInt64 {
 		let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
 		guard let size = attributes[.size] as? NSNumber else { throw CocoaError(.fileReadUnknown) }

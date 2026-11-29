@@ -30,7 +30,6 @@ struct PeopleMosaic: View {
 	let hint: ((WidgetHintPlacement) -> WidgetHintStrip)?
 	let zoom: Namespace.ID
 	let now: () -> Date
-	/// The day the tiles show people on; nil for the present.
 	let referenceDay: CalendarDay?
 	let onOpen: (UUID) -> Void
 	let onStartReordering: () -> Void

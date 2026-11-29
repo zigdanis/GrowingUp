@@ -13,7 +13,6 @@ public struct Person: Equatable, Hashable, Sendable {
 	public var id: UUID
 	public var name: String
 	public var birthday: Date
-	/// The primary photo's portrait picture; see `PersonPhoto.primary(of:birthday:calendar:)`.
 	public var appPicId: UUID?
 	public var widgetPicId: UUID?
 	/// The photo as it was picked, which both pictures are framed from; nil for a photo picked before originals were
@@ -29,8 +28,6 @@ public struct Person: Equatable, Hashable, Sendable {
 	public var celebratesBirthdays: Bool
 	/// The person's place in the mosaic, set by reordering; people never reordered share 0 and follow `createdDate`.
 	public var displayOrder: Int
-	/// Every photo of the person's timeline, in no particular order; `appPicId`, `originalPicId` and `appPicCrop` are
-	/// those of the primary one.
 	public var photos: [PersonPhoto]
 
 	public init(
@@ -72,8 +69,6 @@ public struct Person: Equatable, Hashable, Sendable {
 		CalendarDay(date: birthday, calendar: calendar)
 	}
 
-	/// The photo that shows the person on `day`: for nil, today, the stored primary photo, whose portrait is `appPicId`;
-	/// on another day, see `PersonPhoto.photo(on:of:birthday:calendar:)`.
 	public func photo(on day: CalendarDay?, calendar: Calendar = .current) -> PersonPhoto? {
 		guard let day else { return photos.first { $0.appPicId == appPicId } }
 		return PersonPhoto.photo(on: day, of: photos, birthday: birthDay(in: calendar), calendar: calendar)

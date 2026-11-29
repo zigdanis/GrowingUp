@@ -13,7 +13,6 @@ import UIKit
 @testable import GrowingUp
 
 extension AddPersonParameters {
-	/// Parameters that save `appImage`, framed from `originalImage`, as the person's only photo.
 	init(
 		name: String, dayOfBirth: Date, timeOfBirth: Date, appImage: PersonImage?, widgetImage: PersonImage?, isOnWidget: Bool,
 		celebratesBirthdays: Bool = true, originalImage: PersonImage? = nil
@@ -25,7 +24,6 @@ extension AddPersonParameters {
 		self.originalImage = originalImage
 	}
 
-	/// The only photo's portrait picture; setting another one saves it as a new photo in its place.
 	var appImage: PersonImage? {
 		get { photos.first?.appImage }
 		set {

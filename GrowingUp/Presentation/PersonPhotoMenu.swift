@@ -1,9 +1,6 @@
 import Core
 import SwiftUI
 
-/// The photo menu: Photos and Camera add a photo to the timeline, up to `Constants.photosPerPersonLimit`, and Remove takes
-/// out the photo being framed. A widget picture alone, which the person's page shows in place of a main photo, counts as
-/// their photo here too.
 struct PersonPhotoMenu<MenuLabel: View>: View {
 	let mode: PersonEditModePresenter
 	@Binding var photoRequest: PhotoRequest?
@@ -32,7 +29,6 @@ struct PersonPhotoMenu<MenuLabel: View>: View {
 		} label: {
 			label()
 		}
-		// Photos and Camera add to the timeline rather than replace the photo shown.
 		.accessibilityLabel(hasPhoto ? Text("Add photo") : Text("Add a photo"))
 		.accessibilityIdentifier("editor.appPhoto")
 	}
@@ -41,7 +37,6 @@ struct PersonPhotoMenu<MenuLabel: View>: View {
 
 	private var hasPhoto: Bool { presenter.appImage != nil || presenter.widgetImage != nil }
 
-	/// Keeps the framing of the photo shown now, then opens the photo flow.
 	private func request(_ source: ImageCaptureSource) {
 		Task {
 			await mode.prepareToAddPhoto()

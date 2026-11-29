@@ -16,7 +16,6 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 	public var originalPicId: UUID?
 	public var appPicCrop: PhotoCrop?
 	public var widgetPicCrop: PhotoCrop?
-	/// Every photo of the timeline; nil in a version 1 backup, written before timelines, whose `appPicId` is the one photo.
 	public var photos: [PersonPhoto]?
 
 	public init(_ person: Person) {
@@ -35,10 +34,8 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 		photos = person.photos
 	}
 
-	/// The person with only the pictures in `stored`, the others gone, and so the photos whose portrait picture is gone,
-	/// each photo once and at most `Constants.photosPerPersonLimit`. A framing that refers to a missing original goes with
-	/// it, as for a picture picked before originals were kept. When the main picture's photo is gone, the primary photo
-	/// takes its place.
+	/// The person with only the pictures in `stored`, the others gone. A framing that refers to a missing original goes
+	/// with it, as for a picture picked before originals were kept.
 	public func keepingPictures(_ stored: Set<UUID>) -> BackupPerson {
 		let kept = { (id: UUID) in stored.contains(id) ? id : nil }
 		var person = self
@@ -56,9 +53,6 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 		return person
 	}
 
-	/// Makes `primary` the main picture, as the store keeps it. When it is another photo than the one of
-	/// `previousAppPicId`, the widget shows `primary`'s picture until someone frames a new circle. Without any photo left,
-	/// a widget picture that survived stays, as the person's page shows it alone.
 	mutating func mirror(_ primary: PersonPhoto?, replacing previousAppPicId: UUID?) {
 		appPicId = primary?.appPicId
 		originalPicId = primary?.originalPicId
@@ -68,7 +62,6 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 		widgetPicCrop = nil
 	}
 
-	/// Every picture the person refers to, each once, whichever roles and photos share it.
 	public var pictureIds: [UUID] {
 		var seen = Set<UUID>()
 		let timeline = (photos ?? []).flatMap(\.pictureIds)

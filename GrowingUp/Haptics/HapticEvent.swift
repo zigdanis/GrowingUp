@@ -25,13 +25,9 @@ enum HapticEvent: CaseIterable {
 	case removed
 	case photoRemoved
 	case failure
-	/// The time ruler passing a month or a day under its needle.
 	case timeRulerStep
-	/// The time ruler passing the day a photo was taken.
 	case timeRulerPhoto
-	/// The time ruler passing a day of birth or one of its anniversaries.
 	case timeRulerBirthday
-	/// The time ruler passing today, the detent back into the present.
 	case timeRulerToday
 
 	var feedback: HapticFeedback {

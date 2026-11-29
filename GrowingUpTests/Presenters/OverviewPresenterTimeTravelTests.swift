@@ -4,8 +4,6 @@ import XCTest
 
 @testable import GrowingUp
 
-/// A person's page on another day: the age in whole days without ticking, birthdays named rather than celebrated, a
-/// countdown before birth, and the photo of that day replacing the one before it without a flash.
 @MainActor
 final class OverviewPresenterTimeTravelTests: XCTestCase {
 	private let today = CalendarDay(year: 2026, month: 11, day: 28)
@@ -211,13 +209,10 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		XCTAssertEqual(short(5, Locale(identifier: "ru")), "5 лет")
 	}
 
-	// MARK: - Helpers
-
 	private var now: Date { date(2026, 11, 28, 15) }
 
 	private var child: Person { person(born: date(2020, 6, 3, 8)) }
 
-	/// The page on `day`, with the photo of that day loaded, as the person's page shows it.
 	private func show(_ person: Person, on day: CalendarDay, in presenter: OverviewPresenter) async {
 		presenter.tick(person: person, now: now, referenceDay: day, today: today)
 		await presenter.load(person: person, referenceDay: day)

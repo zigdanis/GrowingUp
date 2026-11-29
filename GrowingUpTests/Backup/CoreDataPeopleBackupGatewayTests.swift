@@ -170,7 +170,6 @@ final class CoreDataPeopleBackupGatewayTests: XCTestCase {
 	}
 }
 
-/// Every photo of a person's timeline goes into a backup and comes back from it, under new names.
 extension CoreDataPeopleBackupGatewayTests {
 	func testATimelineComesBackWithEveryPhotoUnderNewNames() async throws {
 		let shared = UUID()
@@ -280,7 +279,6 @@ extension CoreDataPeopleBackupGatewayTests {
 			name: "Mia", appPic: stray, files: ["\(kept.appPicId.uuidString).png": "kept", "\(stray.uuidString).png": "stray"])
 		try source.addPhotos([kept], toPerson: mia)
 		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone"))
-		// As a hand-edited backup could say: a main picture that is no photo of the timeline.
 		var document = backup.document
 		document.people[0].appPicId = stray
 		document.people[0].widgetPicId = stray

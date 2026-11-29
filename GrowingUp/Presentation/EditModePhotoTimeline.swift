@@ -1,8 +1,6 @@
 import Core
 import SwiftUI
 
-/// The edit mode's photo timeline above its round controls: the selected photo's date pill, which opens its date card,
-/// and a strip of every photo in timeline order, the latest one badged. A single photo shows its pill without a strip.
 struct EditModePhotoTimeline: View {
 	static let thumbnailSize = CGSize(width: 44, height: 56)
 
@@ -96,7 +94,6 @@ struct EditModePhotoTimeline: View {
 			Task { await mode.selectPhoto(draft.id) }
 		} label: {
 			VStack(spacing: 3) {
-				// A thumbnail that fails to load stays an empty frame; the photo itself reports nothing here.
 				PersonImageLoader(
 					image: draft.appImage, loadImage: mode.editor.loadImage, onError: { _ in },
 					content: { picture in
@@ -133,7 +130,6 @@ struct EditModePhotoTimeline: View {
 		.accessibilityIdentifier("editor.photo.thumbnail")
 	}
 
-	/// The widget's mark on the latest photo, which the widget shows.
 	private var primaryBadge: some View {
 		Image(systemName: "square.grid.2x2.fill")
 			.font(.system(size: 8, weight: .bold))

@@ -6,13 +6,8 @@ import SwiftUI
 ///
 /// Swiping down belongs to the zoom transition that closes the viewer back into the shown person's tile. A tap turns
 /// the shown page into its in-place edit mode, which locks both swipes until Cancel or Done.
-///
-/// The time ruler lies over the pager rather than on a page, so swiping between people keeps it as it is: the clock
-/// button across from the birthday line, the amber capsule on another day, or the dock with the shown person's photos
-/// and birthdays on its scales. Edit mode and a new person hide it.
 struct PersonViewer: View {
 	let presenter: PeoplePresenter
-	/// Whether the time ruler's calendar is open over the viewer.
 	@State private var isShowingTimeCalendar = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
@@ -49,11 +44,9 @@ struct PersonViewer: View {
 			}
 		}
 		.modifier(TimeTravelCalendarOverlay(presenter: presenter, isShown: $isShowingTimeCalendar))
-		// Edit mode or a new person, as a widget link opens, takes the screen over the calendar, which belongs to the dock.
 		.onChange(of: editMode != nil || presenter.isAddingPerson) { _, isCovered in
 			if isCovered { isShowingTimeCalendar = false }
 		}
-		// So does a widget link to another person while the viewer is already open: their page opens without it.
 		.onChange(of: presenter.selectedID) { _, _ in isShowingTimeCalendar = false }
 		.background { keyboardCommands }
 		.animation(.easeInOut(duration: 0.25), value: editMode != nil)
@@ -64,8 +57,7 @@ struct PersonViewer: View {
 		.background(.black)
 		// Locks the zoom transition's swipe down while editing. Verified on iOS 18.6 and 27.0 with a drag-down UI test
 		// (NavigationTests): with this modifier the cover stays, without it the same drag closes the viewer; after Cancel or
-		// Done the swipe zooms back into the tile again. No UIKit hook into the presentation controller is needed. The open
-		// dock and its calendar lock it too, so a drag down on the dock folds the dock instead of closing the viewer.
+		// Done the swipe zooms back into the tile again. No UIKit hook into the presentation controller is needed.
 		.interactiveDismissDisabled(editMode != nil || presenter.timeTravelDock == .open || isShowingTimeCalendar)
 	}
 
@@ -109,12 +101,9 @@ struct PersonViewer: View {
 		}
 	}
 
-	/// The time ruler at the bottom of the shown page's column: the clock button, the capsule or the dock, whose scales
-	/// mark the shown person's photos and birthdays.
 	private func timeTravelControls(layout: PersonPageLayout, window: CGSize, trailingInset: CGFloat) -> some View {
 		let clock = presenter.referenceClock
 		let person = presenter.persons.first { $0.id == presenter.selectedID }
-		// A launch always starts on the mosaic, whose capsule points the shifted day out; the viewer never repeats it.
 		let controls = TimeTravelControls(
 			presenter: presenter, persons: person.map { [$0] } ?? [], birthDay: person?.birthDay(in: clock.calendar),
 			activePhotoID: person?.photo(on: clock.day, calendar: clock.calendar)?.id, showsRelaunchReminder: false,
@@ -132,9 +121,6 @@ struct PersonViewer: View {
 			.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravelDock)
 	}
 
-	/// Keeps `content` in the column a person's page lays its age and birthday line in: the window on a phone, a centred
-	/// column on iPad, and the trailing half of a landscape window, clear of an iPhone Duo's fold. `window` includes the
-	/// safe areas; `trailingInset` is the trailing one, which the content's frame already excludes.
 	@ViewBuilder
 	private func inPageColumn(
 		_ content: some View, layout: PersonPageLayout, window: CGSize, trailingInset: CGFloat
@@ -159,8 +145,7 @@ struct PersonViewer: View {
 	}
 
 	/// A hardware keyboard's keys for the shown page: the arrows page through people, Return edits the shown person and
-	/// Escape returns to the mosaic. While the time ruler's calendar is open over the page, Escape alone works, and closes
-	/// it, so nothing changes beneath the card. Edit mode takes the keys over while it is open.
+	/// Escape returns to the mosaic. Edit mode takes the keys over while it is open.
 	@ViewBuilder private var keyboardCommands: some View {
 		if isShowingTimeCalendar {
 			KeyboardFocusAnchor(commands: KeyboardCommand.calendarOverlay(close: { isShowingTimeCalendar = false }))

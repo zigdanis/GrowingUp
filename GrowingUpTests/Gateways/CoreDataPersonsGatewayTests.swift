@@ -163,7 +163,6 @@ class CoreDataPersonsGatewayTests: XCTestCase {
 		try assertUpgradePreservesPeople(fromModel: "GrowingUpDisplayOrder.mom")
 	}
 
-	/// People stored before photos had a timeline keep their picture, which the launch conversion makes their one photo.
 	func test_PhotoTimelineUpgradePreservesPeople() throws {
 		try assertUpgradePreservesPeople(fromModel: "GrowingUpOriginalPhotos.mom")
 	}

@@ -5,8 +5,6 @@ import WidgetKit
 @MainActor
 @Observable
 final class PeoplePresenter {
-	/// Every change keeps the time ruler's day within the people's range: a new eldest person or a removed one moves its
-	/// start; see `PeoplePresenter+TimeTravel`.
 	private(set) var persons: [Person] = [] {
 		didSet { normalizeReferenceDay() }
 	}
@@ -31,15 +29,10 @@ final class PeoplePresenter {
 	}
 	/// Whether the people are read yet; until then the mosaic offers no first person, as the library may not be empty.
 	let library: PeopleLibrary
-	/// Whether `persons` holds the people the library read, which `library` may say are loaded a moment before; the time
-	/// ruler's saved day is kept valid only for people that are here.
 	private(set) var hasLoadedPeople = false
-	/// The load under way, which a call that comes meanwhile waits for rather than returning before its people are in.
 	@ObservationIgnored private var loadTask: Task<Void, Never>?
 	/// Whether a long press put the mosaic in reordering, where tiles drag to new places instead of opening the viewer.
 	private(set) var isReordering = false
-	/// How much of the time ruler shows, shared by the mosaic and the viewer so a tile opens with the ruler as it was. A
-	/// launch on another day folds into the capsule once the people are read; see `PeoplePresenter+TimeTravel`.
 	var timeTravelDock = TimeTravelDockState.closed
 	/// The latest order being stored; each save waits for the one before, so the store ends in the last order shown.
 	@ObservationIgnored private var orderSave: Task<Void, Error>?
@@ -123,7 +116,7 @@ final class PeoplePresenter {
 	}
 
 	/// Lets the mosaic's tiles be dragged to new places, as a long press on one does; a removed person's tile that is
-	/// still leaving is no longer among them. "Done" takes the time ruler's place, which folds to wait for it.
+	/// still leaving is no longer among them.
 	func startReordering() {
 		guard persons.contains(where: { $0.id != leavingID }) else { return }
 		isReordering = true
@@ -255,7 +248,6 @@ final class PeoplePresenter {
 		let editor = configurator.editor(person: person, onMutation: { [weak self] in self?.apply($0, from: session) })
 		session = editor
 		self.editor = editor
-		// The edit mode opens on the photo the viewer shows on its day.
 		inPlaceEditMode = PersonEditModePresenter(
 			editor: editor, now: configurator.now, referenceDay: referenceClock.day, calendar: referenceClock.calendar,
 			onCancel: { [weak self, weak editor] in self?.cancelEditing(editor) })
@@ -327,14 +319,9 @@ final class PeoplePresenter {
 	}
 }
 
-// MARK: - Loading
-
 extension PeoplePresenter {
 	/// Reads the people until a read succeeds, such as at launch, from Retry or on return to the app; once they are
 	/// loaded, the presenter keeps them itself and a later call changes nothing, whatever is open.
-	///
-	/// Calls that overlap, as at launch and on becoming active, share one load and all return once its people are in
-	/// `persons`, so whatever a caller does next sees them.
 	func load() async {
 		if let loadTask {
 			await loadTask.value

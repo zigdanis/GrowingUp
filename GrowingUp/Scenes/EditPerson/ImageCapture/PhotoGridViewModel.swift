@@ -114,7 +114,6 @@ final class PhotoGridViewModel: NSObject {
 
 	// MARK: - Single selection -> working image
 
-	/// Prepares `asset`'s working image, with the day it was taken: the one its file records, else the day Photos keeps.
 	func select(_ asset: PhotoAsset, completion: @escaping (PickedPhoto) -> Void) {
 		guard !isPreparingSelection else { return }
 		if let previewImage = asset.previewImage {

@@ -3,9 +3,6 @@ import SwiftUI
 
 /// One person in the mosaic: their photo or monogram in the screen's portrait shape, with the name and the compact age in
 /// the top-leading corner over a dark fade, as on the widget.
-///
-/// On another day the tile shows the person as they were then, their photo of that day fading in; someone not yet born
-/// keeps their place as their monogram behind a dashed edge, with how long until they are born.
 struct MosaicTile: View {
 	static let cornerRadius: CGFloat = 22
 
@@ -13,7 +10,6 @@ struct MosaicTile: View {
 	/// The tile picture; nil while it loads.
 	let picture: UIImage?
 	let now: () -> Date
-	/// The day the mosaic looks at; nil for the present, which counts on live.
 	let referenceDay: CalendarDay?
 	@Environment(\.locale)
 	private var locale
@@ -57,7 +53,6 @@ struct MosaicTile: View {
 			.shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.22), radius: 13, y: 10)
 	}
 
-	/// Whether the person is not yet born on the day the mosaic looks at.
 	private var isUnborn: Bool {
 		guard let referenceDay else { return false }
 		return referenceDay < person.birthDay(in: calendar)
@@ -71,7 +66,6 @@ struct MosaicTile: View {
 					ageText: String(localized: "in \(wait.primary.localizedString(locale: locale))", locale: locale),
 					accessibilityAge: String(localized: "born in \(wait.localizedCompact(locale: locale))", locale: locale))
 			} else {
-				// Another day reads in whole days, so nothing ticks.
 				let summary = AgeSummary(birthday: person.birthday, now: referenceDay.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
 				label(ageText: summary.primary.localizedString(locale: locale), accessibilityAge: summary.localizedCompact(locale: locale))
 			}
@@ -84,7 +78,6 @@ struct MosaicTile: View {
 		}
 	}
 
-	/// The name over the age, read as "Alice, 5 years, 3 months".
 	private func label(ageText: String, accessibilityAge: String) -> some View {
 		VStack(alignment: .leading, spacing: 2) {
 			Text(person.name)

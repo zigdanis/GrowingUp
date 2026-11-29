@@ -33,7 +33,6 @@ final class CalendarDayTests: XCTestCase {
 	}
 
 	func testTheSameInstantFallsOnTheDayOfEachTimeZone() {
-		// 2026-01-01 05:00 UTC: already New Year in Moscow, still New Year's Eve in Honolulu.
 		let instant = Date(timeIntervalSince1970: 1_767_243_600)
 		XCTAssertEqual(CalendarDay(date: instant, calendar: moscow), CalendarDay(year: 2026, month: 1, day: 1))
 		XCTAssertEqual(CalendarDay(date: instant, calendar: honolulu), CalendarDay(year: 2025, month: 12, day: 31))

@@ -7,9 +7,7 @@ import UIKit
 final class OverviewPresenter {
 	/// The person's photo, chosen by `PersonPictureCandidates` like their mosaic tile; nil while it loads or without one.
 	private(set) var image: UIImage?
-	/// The stored picture `image` shows, which changes together with it; nil without one.
 	private(set) var activePhotoID: UUID?
-	/// Whether the person is not yet born on the day the page looks at; the age then counts down to the day of birth.
 	private(set) var isUnborn = false
 	/// Whether no photo of the person loads, so the page shows their monogram, as their tile does.
 	private(set) var showsMonogram = false
@@ -17,18 +15,15 @@ final class OverviewPresenter {
 	private(set) var summary: AgeSummary?
 	/// "and 3 months" under the milestone, or "Turns 6 years old today 🎂" on a birthday; `nil` without a second unit.
 	private(set) var secondaryText: String?
-	/// The exact remainder, such as "12 days · 04:07:33"; on another day the days left and the day, such as
-	/// "21 days · on November 5, 2021".
+	/// The exact remainder, such as "12 days · 04:07:33".
 	private(set) var tickerText = ""
 	/// The next birthday, such as "Birthday in 14 days"; empty when birthday tracking is disabled.
 	private(set) var birthdayText = ""
 	/// The age and next birthday as one spoken phrase, such as "5 years and 3 months, Birthday in 12 days".
 	private(set) var accessibilityAge = ""
-	/// The next birthday in the present; nil on another day, which counts down to none.
 	private(set) var birthdayStatus: BirthdayStatus?
 	private(set) var celebrationID = 0
 	private var wasCelebrating = false
-	/// The person the page looks at on another day, whom the caption names; nil in the present.
 	private var captionedPerson: Person?
 	private let loadImage: (PersonImage) async throws -> UIImage
 	private let calendar: Calendar
@@ -46,9 +41,6 @@ final class OverviewPresenter {
 	var primaryValue: String { summary?.localizedPrimaryValue(locale: locale) ?? "" }
 	var primaryUnit: String { summary?.localizedPrimaryUnit(locale: locale) ?? "" }
 
-	/// The quiet caption on another day: when the photo shown was taken, such as "Photo · June 2021", or before birth the
-	/// day of birth; empty in the present and for an undated photo. It names the photo on screen, `activePhotoID`, so
-	/// while the next day's photo loads it still names the one shown.
 	var footerText: String {
 		guard let captionedPerson else { return "" }
 		guard !isUnborn else {
@@ -58,11 +50,8 @@ final class OverviewPresenter {
 		return photoCaption(person: captionedPerson)
 	}
 
-	/// Loads the first of the person's pictures on `referenceDay`, or today for nil, that loads. One that fails gives way
-	/// to the next, and then to the monogram, silently like the tile: the monogram is a finished picture, not an error.
-	///
-	/// The picture shown stays until the next one has loaded, so moving between days crossfades from photo to photo
-	/// without a black or monogram frame between them; before the day of birth the monogram shows at once.
+	/// Loads the first of the person's pictures that loads. One that fails gives way to the next, and then to the monogram,
+	/// silently like the tile: the monogram is a finished picture, not an error.
 	func load(person: Person, referenceDay: CalendarDay? = nil) async {
 		let candidates = PersonPictureCandidates.ids(of: person, on: referenceDay, calendar: calendar)
 		if image != nil, activePhotoID == candidates.first { return }
@@ -86,7 +75,6 @@ final class OverviewPresenter {
 		showsMonogram = true
 	}
 
-	/// Derives the page's age at `now` in the present, or on `referenceDay` when the time ruler moved to another day.
 	func tick(person: Person, now: Date, referenceDay: CalendarDay? = nil, today: CalendarDay = .today(), isSelected: Bool = false) {
 		guard let referenceDay else {
 			let status = BirthdayStatus(birthday: person.birthday, now: now, calendar: calendar)
@@ -96,8 +84,6 @@ final class OverviewPresenter {
 			tickLive(person: person, now: now, status: status, isSelected: isSelected)
 			return
 		}
-		// Another day celebrates nothing and counts down to no birthday; returning to a birthday today starts the confetti
-		// afresh.
 		birthdayStatus = nil
 		captionedPerson = person
 		wasCelebrating = false
@@ -142,9 +128,6 @@ final class OverviewPresenter {
 		}
 	}
 
-	// MARK: - Another day
-
-	/// Before the day of birth: the time left until it, counted in whole days, over the day looked at.
 	private func updateBeforeBirth(person: Person, on day: CalendarDay) {
 		isUnborn = true
 		let birth = person.birthDay(in: calendar)
@@ -156,8 +139,6 @@ final class OverviewPresenter {
 		accessibilityAge = "\(String(localized: "born in \(summary.localizedCompact(locale: locale))", locale: locale)), \(tickerText)"
 	}
 
-	/// The age on `day`, counted in whole days up to its end, with the days left and the day where the seconds ticked. The
-	/// day of birth and its anniversaries say so instead.
 	private func updateAge(person: Person, on day: CalendarDay, today: CalendarDay) {
 		isUnborn = false
 		let birth = person.birthDay(in: calendar)
@@ -181,7 +162,6 @@ final class OverviewPresenter {
 		if let phrase {
 			secondaryText = phrase
 			tickerText = date
-			// The phrase says it all, rather than "0 days Day of birth" or "3 years Turned 3 years old".
 			accessibilityAge = "\(phrase), \(date)"
 		} else {
 			secondaryText = summary.localizedSecondary(locale: locale).map { String(localized: "and \($0)", locale: locale) }
@@ -194,8 +174,6 @@ final class OverviewPresenter {
 		}
 	}
 
-	/// When the photo on screen was taken, such as "Photo · June 2021"; empty for an undated photo, a picture that is no
-	/// photo of the timeline, or none.
 	private func photoCaption(person: Person) -> String {
 		guard let activePhotoID, let photo = person.photos.first(where: { $0.appPicId == activePhotoID }),
 			let taken = TimeTravelFormat.photoDate(

@@ -65,7 +65,6 @@ public final class CoreDataStackImplementation: CoreDataStack {
 		}
 	}
 
-	/// Gives people saved before photo timelines their picture as a photo; a failure only leaves it to the next launch.
 	private func convertLegacyPictures(in container: NSPersistentContainer) {
 		let context = container.newBackgroundContext()
 		context.performAndWait {

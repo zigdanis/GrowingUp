@@ -118,7 +118,6 @@ final class CachePersonsGatewayTests: XCTestCase {
 			originalImage: originalImage)
 	}
 
-	/// `person` as the store returns them once their main, widget and original pictures are these.
 	private func edited(_ person: Person, app: UUID?, widget: UUID?? = nil, original: UUID?? = nil) -> Person {
 		var edited = person
 		edited.appPicId = app
@@ -215,7 +214,6 @@ extension CachePersonsGatewayTests {
 	}
 }
 
-/// The files of every photo on a person's timeline, stored, kept and removed with the photos.
 extension CachePersonsGatewayTests {
 	private func photo(_ day: Int, original: UUID? = UUID()) -> PersonPhoto {
 		PersonPhoto(

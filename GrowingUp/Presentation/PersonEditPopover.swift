@@ -6,10 +6,8 @@ enum PersonEditPopover: Equatable {
 	case date
 	/// The hour and minute wheels for the time of birth.
 	case time
-	/// When the photo with this identity was taken: a day, a month, a year or an age.
 	case photoDate(UUID)
 
-	/// Whether it is a photo's date card, which always shows centred, having no capsule to pop over.
 	var isPhotoDate: Bool {
 		if case .photoDate = self { return true }
 		return false

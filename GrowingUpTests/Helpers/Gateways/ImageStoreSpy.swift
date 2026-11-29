@@ -14,7 +14,6 @@ final class ImageStoreSpy: ImageStore {
 	var savedImages = [PersonImage]()
 	var savedOriginals = [PersonImage]()
 	var deletedImages = [PersonImage]()
-	/// The pictures stored before the test, which `contains(_:)` finds.
 	var existingIDs = Set<UUID>()
 	var saveErrorAtCall: Int?
 	var deleteError: Error?

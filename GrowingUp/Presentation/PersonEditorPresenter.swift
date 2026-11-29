@@ -6,7 +6,6 @@ import UIKit
 @Observable
 final class PersonEditorPresenter {
 	let person: Person?
-	/// When the session started: the birthday, and a photo's date, can be no later.
 	let maximumBirthday: Date
 	let loadImage: (PersonImage) async throws -> UIImage
 	/// Decodes a stored original at its full size; see `ImagesCache.loadOriginal(image:)`.
@@ -14,23 +13,16 @@ final class PersonEditorPresenter {
 	let photoFixtures: [UIImage]?
 	let analytics: AnalyticsGateway
 	let calendar: Calendar
-	/// Where newly picked originals wait on disk until the draft is saved or dropped.
 	@ObservationIgnored let stagedOriginals = StagedOriginalStore()
 	var name: String
 	private(set) var birthday: Date
 	var isOnWidget: Bool
 	var celebratesBirthdays: Bool
-	/// Every photo of the person's timeline and the one selected for framing; see `PersonEditorPresenter+Photos`.
 	var timeline: PhotoTimelineDraft
-	/// The selected photo's main picture, with the region of `framingSource` it shows.
 	var appImage: PersonImage? { timeline.selected?.appImage }
-	/// The widget picture, with the region of the primary photo's `framingSource` it shows when that is known.
 	var widgetImage: PersonImage?
-	/// The photo `widgetImage` was framed from: the saved primary photo, or the one a circle was framed from by hand in
-	/// this session. A save whose primary photo is another one gives the widget that photo's picture instead.
 	var widgetPhotoID: UUID?
-	/// The selected photo as it was picked; nil for a photo picked before originals were kept, until it is first framed
-	/// again.
+	/// The photo as it was picked; nil for a photo picked before originals were kept, until it is first framed again.
 	var originalImage: PersonImage? { timeline.selected?.originalImage }
 	/// The alert the edit mode shows; every one also tells `onError`, as no moment after one is a good one to ask for a
 	/// rating.
@@ -129,16 +121,13 @@ final class PersonEditorPresenter {
 	/// The name as it is saved, without the spaces and line breaks around it; spaces alone are no change to it.
 	private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-	/// Image identity decides equality here: every newly picked or reframed picture gets a new identifier. The whole
-	/// timeline is saved, with the primary photo's pictures as the main ones; which photo is selected is no change.
+	/// Image identity decides equality here: every newly picked or reframed picture gets a new identifier.
 	private var parameters: AddPersonParameters {
 		AddPersonParameters(
 			name: trimmedName, dayOfBirth: birthday, timeOfBirth: birthday, widgetImage: widgetPicture, isOnWidget: isOnWidget,
 			celebratesBirthdays: celebratesBirthdays, photos: timeline.photos)
 	}
 
-	/// The widget picture a save stores: the circle framed from the primary photo, else that photo's portrait whole, as
-	/// the widget shows it until someone frames a circle. Without any photo, a widget picture shown alone stays.
 	var widgetPicture: PersonImage? {
 		guard let primary = primaryPhoto else { return widgetPhotoID == nil ? widgetImage : nil }
 		guard primary.id != widgetPhotoID else { return widgetImage }

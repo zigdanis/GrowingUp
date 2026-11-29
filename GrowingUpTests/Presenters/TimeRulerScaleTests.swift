@@ -3,7 +3,6 @@ import XCTest
 
 @testable import GrowingUp
 
-/// Where days lie along the time ruler's two scales, and which day each scale points at.
 final class TimeRulerScaleTests: XCTestCase {
 	private let scale = TimeRulerScale(
 		range: CalendarDay(year: 2020, month: 6, day: 3)...CalendarDay(year: 2029, month: 11, day: 28))
@@ -31,14 +30,12 @@ final class TimeRulerScaleTests: XCTestCase {
 	}
 
 	func testBothEndsOfAPartialFirstAndLastMonthAreReachable() {
-		// The range starts on June 3 and ends on November 28; a drag that keeps the 28th or the 1st must still land on them.
 		XCTAssertEqual(scale.day(atMonthOffset: 0, preservingDay: 28), CalendarDay(year: 2020, month: 6, day: 3), "Not June 28")
 		XCTAssertEqual(scale.day(atMonthOffset: -40, preservingDay: 28), scale.range.lowerBound, "The rubber band past the start")
 		XCTAssertEqual(scale.day(atMonthOffset: scale.monthLength, preservingDay: 1), CalendarDay(year: 2029, month: 11, day: 28), "Not November 1")
 		XCTAssertEqual(scale.day(atMonthOffset: scale.monthLength + 40, preservingDay: 1), scale.range.upperBound)
 		XCTAssertEqual(scale.settledMonthOffset(0, preservingDay: 28), scale.monthOffset(of: scale.range.lowerBound))
 		XCTAssertEqual(scale.settledMonthOffset(scale.monthLength, preservingDay: 1), scale.monthOffset(of: scale.range.upperBound))
-		// Inside the first and last months, the kept day of the month still counts.
 		let firstMonthEnd = TimeRulerScale.monthWidth - 1
 		XCTAssertEqual(scale.day(atMonthOffset: firstMonthEnd, preservingDay: 28), CalendarDay(year: 2020, month: 6, day: 28))
 		let lastMonthStart = scale.monthLength - TimeRulerScale.monthWidth

@@ -62,13 +62,11 @@ extension CoreDataPerson {
 			photos: storedPhotos)
 	}
 
-	/// The photo records, each identity once, by when they were added.
 	private var storedPhotos: [PersonPhoto] {
 		let records = (photos ?? []).compactMap(\.photo).sorted { ($0.addedAt, $0.id.uuidString) < ($1.addedAt, $1.id.uuidString) }
 		return PersonPhoto.kept(records)
 	}
 
-	/// Saves `parameters` with the primary photo's pictures as the main ones.
 	public func populate(with parameters: AddPersonParameters) {
 		name = parameters.name
 		birthdate = parameters.combinedDate()
@@ -83,8 +81,6 @@ extension CoreDataPerson {
 		appPicCrop = primary?.appPicCrop?.storedValue
 	}
 
-	/// Gives a person saved before photo timelines, with a picture but no photo records, that picture as one undated photo
-	/// added `now`; anyone else stays as they are.
 	public func convertLegacyPicture(now: Date = Date()) {
 		guard (photos ?? []).isEmpty, let picture = UUID(string: appPicId), let context = managedObjectContext,
 			let record = context.addEntity(withType: CoreDataPersonPhoto.self)
@@ -96,7 +92,6 @@ extension CoreDataPerson {
 		record.person = self
 	}
 
-	/// Runs `convertLegacyPicture(now:)` for everyone in `context` and saves.
 	public static func convertLegacyPictures(in context: NSManagedObjectContext, now: Date = Date()) throws {
 		let request = fetchRequest()
 		request.predicate = NSPredicate(format: "appPicId != nil AND photos.@count == 0")
@@ -106,7 +101,6 @@ extension CoreDataPerson {
 		if context.hasChanges { try context.save() }
 	}
 
-	/// Makes the photo records `timeline`: a record keeps its place by identity, and records of photos gone are deleted.
 	private func replacePhotos(with timeline: [PersonPhoto]) {
 		guard let context = managedObjectContext else { return }
 		var unused = photos ?? []

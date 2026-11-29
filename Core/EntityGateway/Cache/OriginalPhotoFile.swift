@@ -19,8 +19,6 @@ public enum OriginalPhotoFile {
 		return (image.cachingKey, png)
 	}
 
-	/// The file name and contents for the original photo `image` staged in `image.stagedOriginalURL`, as `encode(_:)`
-	/// wrote it there: HEIC, or PNG where the device cannot encode HEIC.
 	public static func staged(_ image: PersonImage) throws -> (name: String, data: Data) {
 		guard let url = image.stagedOriginalURL else { throw CoreError.missingValue }
 		let data = try Data(contentsOf: url, options: .mappedIfSafe)

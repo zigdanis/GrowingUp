@@ -1,25 +1,16 @@
 import Core
 import SwiftUI
 
-/// The time ruler's coarse scale: months 10 pt apart, each year's tick taller and labelled, today's cyan mark, photos as
-/// dots or rings and days of birth as cyan diamonds. Ticks before the person was born and after today are pale. A drag
-/// keeps the day of the month, as a date picker's wheel does; a tap on a mark moves to its day.
 struct TimeRulerMonthTrack: View {
 	static let height: CGFloat = 44
-	/// How close to a mark a tap counts as a tap on it: under half a month, so a tap beside a mark still picks its month.
 	private static let markReach: CGFloat = 4.5
-	/// The band of the scale the marks lie in, below the ticks; a tap above it, among the ticks and year labels, always
-	/// picks a month.
 	private static let markBand: ClosedRange<CGFloat> = 28...height
-	/// Where the marks lie across the scale.
 	private static let markY: CGFloat = 37
 
 	let scale: TimeRulerScale
 	let currentDay: CalendarDay
-	/// The day of the month a drag keeps, even through shorter months.
 	let preservedDay: Int
 	let today: CalendarDay
-	/// The person's day of birth on their page, before which the ticks are pale; nil in the mosaic.
 	let birthDay: CalendarDay?
 	let marks: [TimeRulerMark]
 	let followsInstantly: Bool
@@ -41,9 +32,8 @@ struct TimeRulerMonthTrack: View {
 		.frame(height: Self.height)
 	}
 
-	/// A tap on a photo or a day of birth, in the band the marks lie in, moves to its day; anywhere else, to that month.
 	private func tap(at offset: CGFloat, across height: CGFloat) {
-		let reachable = Self.markBand.contains(height) ? marks.filter { !$0.isBirthday || $0.isBirth } : []
+		let reachable = Self.markBand.contains(height) ? marks.filter { !$0.isBirthday || $0.isDayOfBirth } : []
 		let nearest = reachable.min { abs(scale.monthOffset(of: $0.day) - offset) < abs(scale.monthOffset(of: $1.day) - offset) }
 		if let nearest, abs(scale.monthOffset(of: nearest.day) - offset) <= Self.markReach {
 			onJump(nearest.day)
@@ -51,8 +41,6 @@ struct TimeRulerMonthTrack: View {
 			onJump(scale.day(atMonthOffset: offset, preservingDay: preservedDay))
 		}
 	}
-
-	// MARK: - Drawing
 
 	private var ink: Color { colorScheme == .dark ? .white : .black }
 
@@ -67,7 +55,7 @@ struct TimeRulerMonthTrack: View {
 			path.addLine(to: CGPoint(x: origin + todayX, y: 30))
 			context.stroke(path, with: .color(TimeTravelAccent.cyanInk(for: colorScheme)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
 		}
-		for mark in marks where !mark.isBirthday || mark.isBirth {
+		for mark in marks where !mark.isBirthday || mark.isDayOfBirth {
 			let position = scale.monthOffset(of: mark.day)
 			guard visible.contains(position) else { continue }
 			drawMark(mark, at: CGPoint(x: origin + position, y: Self.markY), in: &context)
@@ -87,7 +75,6 @@ struct TimeRulerMonthTrack: View {
 			path.move(to: CGPoint(x: tickX, y: isYear ? 12 : 21))
 			path.addLine(to: CGPoint(x: tickX, y: 29))
 			context.stroke(path, with: .color(ink.opacity(opacity)), lineWidth: isYear ? 1.5 : 1)
-			// The tick after the last month closes the scale; a year starting there lies past the range and gets no label.
 			guard isYear, index < scale.monthCount else { continue }
 			let label = Text(verbatim: String(year))
 				.font(.system(size: 11, weight: .semibold).monospacedDigit())
@@ -96,7 +83,6 @@ struct TimeRulerMonthTrack: View {
 		}
 	}
 
-	/// Ticks before the day of birth and after today are pale.
 	private func tickOpacity(of day: CalendarDay) -> Double {
 		if let birthDay, day < CalendarDay(year: birthDay.year, month: birthDay.month, day: 1) { return 0.18 }
 		return day > today ? 0.3 : 0.55

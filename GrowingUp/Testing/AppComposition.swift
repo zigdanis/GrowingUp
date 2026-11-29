@@ -59,7 +59,6 @@ enum AppComposition {
 				gateway: gateway, loadImage: images.load, loadOriginal: images.loadOriginal, loadThumbnail: images.loadThumbnail,
 				now: now, photoFixtures: photoFixtures, analytics: analytics,
 				backup: CoreDataPeopleBackupGateway(coreDataStack: stack, photosDirectory: root), widgetHinter: widgetHinter,
-				// Every run starts in the present on the test clock, and leaves no day behind for the next.
 				referenceClock: .ephemeral(now: now))
 		}
 

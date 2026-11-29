@@ -7,7 +7,6 @@ import XCTest
 @testable import GrowingUp
 
 final class PhotoCaptureDateTests: XCTestCase {
-	/// A one-pixel JPEG with `properties` as its metadata.
 	private func jpeg(_ properties: [CFString: Any]) throws -> Data {
 		let image = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in }.cgImage)
 		let data = NSMutableData()
@@ -60,7 +59,6 @@ final class PhotoCaptureDateTests: XCTestCase {
 
 	func testALibraryPhotoWithoutACaptureDateIsDatedByItsAssetUnlessItIsAScreenshot() {
 		let utc = calendar("UTC")
-		// 2024-07-01 09:30:15 UTC.
 		let added = Date(timeIntervalSince1970: 1_719_826_215)
 		let july = CalendarDay(year: 2024, month: 7, day: 1)
 		XCTAssertEqual(PhotoCaptureDate.fallbackDay(assetCreationDate: added, isScreenshot: false, now: now, calendar: utc), july)
@@ -76,7 +74,6 @@ final class PhotoCaptureDateTests: XCTestCase {
 
 	func testADayLaterThanTodayDatesNothing() throws {
 		let data = try jpeg([kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2024:07:02 00:00:00"]])
-		// 2024-07-01 09:30:15 UTC.
 		let today = Date(timeIntervalSince1970: 1_719_826_215)
 		XCTAssertNil(PhotoCaptureDate.extractDay(from: data, now: today, calendar: calendar("UTC")), "A camera whose clock runs ahead")
 		XCTAssertEqual(

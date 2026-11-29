@@ -85,7 +85,6 @@ final class BackupPresenter {
 			export = .idle
 			let isTooLarge = (error as? BackupError) == .tooLarge
 			alert = isTooLarge ? .exportTooLarge : .exportFailed
-			// A library too large for one file is a limit the alert explains, not a failure.
 			if !isTooLarge { analytics.report(AnalyticsFailure(operation: "export_data", error: error)) }
 		}
 	}

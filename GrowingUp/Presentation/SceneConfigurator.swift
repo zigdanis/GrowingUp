@@ -30,8 +30,6 @@ struct SceneConfigurator {
 	/// Shows the Home Screen widget hint on the mosaic; nil where it never shows: tests, previews and verification
 	/// launches other than `GROWINGUP_WIDGET_HINT=force`.
 	let widgetHinter: WidgetHinter?
-	/// The day the mosaic and the viewer look at people on. Only the live app keeps it between launches; tests, previews
-	/// and UI-test launches start in the present and keep nothing.
 	let referenceClock: ReferenceClock
 
 	init(
@@ -61,7 +59,6 @@ struct SceneConfigurator {
 		reorderUseCase = ReorderPersonsUseCaseImplementation(personsGateway: gateway)
 	}
 
-	/// An editing session for `person`, or a new person, dating photos in the reference clock's time zone.
 	func editor(
 		person: Person?, onMutation: @escaping (PersonMutation) -> Void
 	) -> PersonEditorPresenter {
@@ -102,7 +99,6 @@ struct SceneConfigurator {
 			gateway: CachePersonsGateway(coreDataGateway: gateway, imageStore: DiskImageStore()), analytics: analytics,
 			reviewPrompter: reviewPrompter, preservedStores: try? PreservedStoreLibrary.shared(), backup: backup,
 			iCloudBackup: backup.map { ICloudBackupService.live(gateway: $0, analytics: analytics) }, widgetHinter: widgetHinter,
-			// The app's own defaults, never the App Group: the widget cannot see the day, and always shows the present.
 			referenceClock: ReferenceClock(defaults: .standard, now: Date.init))
 	}
 }

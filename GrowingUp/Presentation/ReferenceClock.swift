@@ -2,30 +2,17 @@ import Core
 import Foundation
 import Observation
 
-/// The day the whole app looks at people on: nil for today, the live present, or a day in the past or the near future
-/// that the time ruler moved to. The mosaic, the viewer and the dock all read this one day.
-///
-/// The day is kept in the app's own `UserDefaults`, never the App Group the widget shares, so the widget always shows the
-/// present. It survives a relaunch, which `didLaunchShifted` reports once; a saved day that has become today returns the
-/// app to the present.
-///
-/// A drag along the ruler moves the day on every frame without writing it; the day is written once the drag settles,
-/// on a tap, or when the app leaves the foreground, through `flushPersistence()`.
 @MainActor
 @Observable
 final class ReferenceClock {
 	static let dayKey = "growingup.referenceDay"
-	/// How far past today the ruler reaches: far enough for a child's first school day.
 	static let futureMonths = 36
 
-	/// The day looked at; nil while the app shows the present.
 	private(set) var day: CalendarDay?
-	/// Whether the app launched on a day other than today, which the capsule points out once.
 	private(set) var didLaunchShifted: Bool
 	@ObservationIgnored let calendar: Calendar
 	@ObservationIgnored private let defaults: UserDefaults
 	@ObservationIgnored private let realNow: () -> Date
-	/// The suite of a clock that keeps nothing, removed with the clock.
 	@ObservationIgnored private let ephemeralSuite: String?
 
 	convenience init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent) {
@@ -48,8 +35,6 @@ final class ReferenceClock {
 		}
 	}
 
-	/// A clock that starts in the present and keeps its day only while it lives, for tests, previews and UI-test launches,
-	/// so no run leaks a day into the next.
 	static func ephemeral(now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent) -> ReferenceClock {
 		let suite = "growingup.ephemeralReferenceClock.\(UUID().uuidString)"
 		let defaults = UserDefaults(suiteName: suite) ?? .standard
@@ -65,18 +50,13 @@ final class ReferenceClock {
 
 	var today: CalendarDay { CalendarDay.today(now: realNow(), calendar: calendar) }
 
-	/// The day the app shows: the shifted day, else today.
 	var currentDay: CalendarDay { day ?? today }
 
-	/// The days the ruler covers for `persons`: from the eldest one's day of birth to `futureMonths` past today; nil
-	/// without anyone to look at.
 	static func range(for persons: [Person], today: CalendarDay, calendar: Calendar) -> ClosedRange<CalendarDay>? {
 		guard let eldest = persons.map({ $0.birthDay(in: calendar) }).min() else { return nil }
 		return min(eldest, today)...today.adding(months: futureMonths)
 	}
 
-	/// Keeps the saved day valid for `range`, as at launch and on every return to the app: without anyone it is gone, a day
-	/// that became today returns to the present, and one past either end moves to it.
 	func normalize(range: ClosedRange<CalendarDay>?) {
 		guard range == nil || day != nil else { return }
 		let launched = didLaunchShifted
@@ -84,10 +64,6 @@ final class ReferenceClock {
 		didLaunchShifted = launched && isShifted
 	}
 
-	/// Moves to `newDay`, kept within `range`; today, nil or no range at all returns to the present.
-	///
-	/// With `persist` false, as on every frame of a drag, the day changes in memory only until `flushPersistence()` writes
-	/// it: a drag that only passes through today leaves the day saved before it as it was until it settles.
 	func set(_ newDay: CalendarDay?, range: ClosedRange<CalendarDay>?, persist: Bool = true) {
 		didLaunchShifted = false
 		let clamped = newDay.flatMap { day in range.map { min(max(day, $0.lowerBound), $0.upperBound) } }
@@ -96,18 +72,14 @@ final class ReferenceClock {
 		if persist { flushPersistence() }
 	}
 
-	/// Writes the day in memory, as once a drag along the ruler settles or the app leaves the foreground; the present
-	/// forgets the saved day.
 	func flushPersistence() {
 		defaults.set(day?.isoString, forKey: Self.dayKey)
 	}
 
-	/// Returns to the present and forgets the saved day.
 	func resetToToday() {
 		set(nil, range: nil)
 	}
 
-	/// The relaunch reminder has been shown.
 	func acknowledgeRelaunch() {
 		didLaunchShifted = false
 	}

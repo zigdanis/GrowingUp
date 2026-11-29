@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The glass behind the time ruler's controls, in `shape`: Liquid Glass where available, else a frosted material with a
-/// hairline edge. Unlike the edit mode's dark glass, it follows the theme: light over the light mosaic, dark over a photo.
 struct TimeTravelGlass<GlassShape: Shape>: View {
 	let shape: GlassShape
 

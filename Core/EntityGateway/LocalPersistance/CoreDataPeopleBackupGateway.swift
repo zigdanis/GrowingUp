@@ -151,8 +151,7 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 		}
 	}
 
-	/// Fills a new record with `person` as the backup holds them, their pictures under their new identifiers. A person of
-	/// a version 1 backup has no timeline, so their one picture becomes an undated photo.
+	/// Fills a new record with `person` as the backup holds them, their pictures under their new identifiers.
 	private static func populate(_ record: CoreDataPerson, with person: BackupPerson, pictures: [UUID: UUID], order: Int64) throws {
 		record.id = person.id.uuidString
 		record.name = person.name

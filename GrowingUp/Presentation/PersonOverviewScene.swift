@@ -1,18 +1,10 @@
 import Core
 import SwiftUI
 
-/// One person's page in the viewer: their photo edge to edge, the age at the top and the next birthday at the bottom.
-///
-/// On another day the page shows the person as they were, or will be, then: the photo of that day crossfades in, the age
-/// counts whole days without ticking, and a quiet caption says when the photo was taken. Before their birth the page
-/// counts down to it over their monogram.
 struct PersonOverviewScene: View {
 	let person: Person
 	let isSelected: Bool
-	/// The day the viewer looks at, and the calendar that decides the day of a birth or a photo, as on the mosaic.
 	let clock: ReferenceClock
-	/// The time ruler's state: open over the page, a tap folds it instead of editing; closed to its clock button, it leaves
-	/// the birthday line its place.
 	let dock: TimeTravelDockState
 	let onDismissDock: () -> Void
 	/// Whether the viewer's edit mode lies over the pages, which the birthday haptics keep out of.
@@ -37,7 +29,6 @@ struct PersonOverviewScene: View {
 	@State private var isPlayingCelebration = false
 	/// VoiceOver lands on the age of a page the pager arrives at, such as after its "Next person" action.
 	@AccessibilityFocusState private var isAgeFocused: Bool
-	/// How far the caption keeps above the amber capsule, which grows with the text up to its own largest size.
 	@ScaledMetric(relativeTo: .headline)
 	private var captionClearance: CGFloat = 72
 	@Environment(\.accessibilityReduceMotion)
@@ -109,7 +100,6 @@ struct PersonOverviewScene: View {
 		}
 		.ignoresSafeArea(.container)
 		// The whole page is the way into edit mode; a tap never competes with the pager's swipes or the zoom's drag down.
-		// While the time ruler's dock is open, the first tap only folds it, as a tap beside a menu does.
 		.contentShape(Rectangle())
 		.onTapGesture {
 			if dock == .open { onDismissDock() } else { edit() }
@@ -142,7 +132,6 @@ struct PersonOverviewScene: View {
 			// Neighbouring pages also need fresh age and accessibility text after a saved change.
 			tick(changedPerson)
 		}
-		// Another day celebrates nothing; its age is worked out once per day rather than every second.
 		.onChange(of: referenceDay) { _, day in
 			if day != nil {
 				burstStarted = nil
@@ -160,8 +149,7 @@ struct PersonOverviewScene: View {
 			stopCelebrating()
 			presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: clock.today, isSelected: false)
 		}
-		// Restart with every saved change so the ticking loop never reads a stale birthday or celebration choice. Only the
-		// shown page in the present ticks every second.
+		// Restart with every saved change so the ticking loop never reads a stale birthday or celebration choice.
 		.task(id: ticksLive ? person : nil) {
 			while !Task.isCancelled {
 				tick(person)
@@ -175,8 +163,6 @@ struct PersonOverviewScene: View {
 
 	private var ticksLive: Bool { isSelected && referenceDay == nil }
 
-	/// Whether the caption shows: never over the open dock, and when it names a photo, only once that photo is on screen,
-	/// so a photo that failed to load never gets a date under the monogram. Before birth it names the day of birth.
 	private var showsCaption: Bool {
 		guard dock != .open, !presenter.footerText.isEmpty else { return false }
 		return presenter.isUnborn || (presenter.activePhotoID != nil && !presenter.showsMonogram)
@@ -212,8 +198,7 @@ struct PersonOverviewScene: View {
 			.layoutPriority(1)
 			Spacer(minLength: 24)
 			if referenceDay == nil, dock == .closed, person.celebratesBirthdays {
-				// At the largest text sizes the countdown wraps and the line grows rather than truncating it. It stops short of
-				// the clock button across from it.
+				// At the largest text sizes the countdown wraps and the line grows rather than truncating it.
 				BirthdayLine(birthdayText: presenter.birthdayText, isShown: isSelected)
 					.padding(.leading, 24)
 					.padding(.trailing, 24 + GlassCircleButton.diameter)
@@ -221,7 +206,6 @@ struct PersonOverviewScene: View {
 					// The line gets its full height first, ahead of the age above it.
 					.layoutPriority(2)
 			} else if referenceDay != nil, showsCaption {
-				// Above the amber capsule, which takes the birthday line's place.
 				Text(presenter.footerText)
 					.font(.subheadline.weight(.medium))
 					.foregroundStyle(.white.opacity(0.85))

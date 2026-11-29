@@ -4,8 +4,7 @@ import SwiftUI
 
 /// The viewer's page of an existing person, turned editable in place: the photo frames under a thirds grid, the name
 /// becomes a field, the birthday turns into date and time capsules, and round controls line the bottom. A new person
-/// gets the same screen, empty, with the keyboard up on the name. Above the controls, the photo timeline picks which of
-/// the person's photos is framed and when each was taken.
+/// gets the same screen, empty, with the keyboard up on the name.
 ///
 /// Only Cancel and Done leave it; `PersonViewer` locks its swipes meanwhile.
 struct PersonEditModeScene: View {
@@ -32,7 +31,7 @@ struct PersonEditModeScene: View {
 				// VoiceOver's escape gesture cancels, like the Cancel in the corner.
 				.accessibilityElement(children: .contain)
 				.accessibilityAction(.escape, cancel)
-			// A tall enough iPad window pops the pickers over their capsules instead; a photo's date has no capsule.
+			// A tall enough iPad window pops the pickers over their capsules instead.
 			if let popover = mode.popover, !popsOverCapsules || popover.isPhotoDate {
 				EditModePopoverCard(
 					mode: mode, popover: popover, maxWidth: min(window.width - safeAreaInsets.leading - safeAreaInsets.trailing, 440),
@@ -76,7 +75,6 @@ struct PersonEditModeScene: View {
 				}, onCancel: { photoRequest = nil }
 			)
 		}
-		// The circle opens on the region its picture shows, or the centred square a new one would be, of the primary photo.
 		.fullScreenCover(item: $widgetCropRequest) { request in
 			CropStep(
 				image: request.image, shape: .circle, initialCrop: request.initialCrop,
@@ -220,7 +218,6 @@ struct PersonEditModeScene: View {
 		mode.cancel()
 	}
 
-	/// Opens the circle on the primary photo, which the widget shows, whichever photo is framed.
 	private func frameWidgetPicture() {
 		guard let primaryID = mode.editor.primaryPhotoID else { return }
 		Task {

@@ -58,7 +58,6 @@ final class ImageCaptureCoordinator {
 		self.selectionOrigin = nil
 	}
 
-	/// Keeps the framed photo, with when the photo being framed was taken, for `cropDismissed()`.
 	func completedCrop(with framed: FramedPhoto) {
 		guard let picked = cropImage else { return }
 		var framed = framed

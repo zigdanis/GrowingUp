@@ -6,8 +6,7 @@ import SwiftUI
 /// open in the full-screen viewer, which swipes down back into the tile. "Add" zooms open a new person's empty edit mode
 /// the same way; while a long press reorders the mosaic, "Done" takes the button's place. After the last tile, the mosaic
 /// may offer the Home Screen widget hint, which opens the widget guide. An empty mosaic may offer to restore a backup
-/// from iCloud, as after a reinstall. Beside "Add", the clock button raises the time ruler, which shows everyone as they
-/// were, or will be, on another day; see `MosaicTimeTravelBar`.
+/// from iCloud, as after a reinstall.
 struct PeopleScene: View {
 	@Bindable var presenter: PeoplePresenter
 	let preferredColorScheme: ColorScheme?
@@ -25,7 +24,6 @@ struct PeopleScene: View {
 	@State private var isShowingWidgetGuide = false
 	/// The pinned people as the widget shows them, for the widget hint and its guide; nil while neither needs them.
 	@State private var widgetPreview: AgeEntry?
-	/// Whether the time ruler's calendar is open over the mosaic.
 	@State private var isShowingTimeCalendar = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
@@ -115,7 +113,6 @@ struct PeopleScene: View {
 		.task(id: scenePhase) {
 			guard scenePhase == .active else { return }
 			await presenter.load()
-			// A saved future day may have arrived, or today become the saved day, while the app was away.
 			presenter.normalizeReferenceDay()
 			// A load that only now succeeded may have set a store aside, and the widget may have while the app was away.
 			await preserved.refresh()
@@ -137,7 +134,7 @@ struct PeopleScene: View {
 				backup: backup, preserved: preserved, widgetPreview: widgetPreview, isShowingWidgetGuide: $isShowingSettingsWidgetGuide,
 				now: presenter.configurator.now, preservedStore: settingsPreservedStore)
 		}
-		// A widget link that opens a person takes the screen over, from Settings and from the mosaic's calendar alike.
+		// A widget link that opens a person takes the screen over.
 		.onChange(of: presenter.isViewing) { _, isViewing in
 			guard isViewing else { return }
 			showsSettings = false
@@ -161,7 +158,6 @@ struct PeopleScene: View {
 				hinter?.appEnteredBackground()
 				presenter.configurator.iCloudBackup?.flushPendingBackup()
 			default:
-				// A day a drag left in memory is written before the app may be suspended.
 				presenter.settleReferenceDay()
 				prompter?.appResignedActive()
 			}

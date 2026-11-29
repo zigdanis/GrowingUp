@@ -1,16 +1,11 @@
 import Core
 import SwiftUI
 
-/// When a photo was taken, as closely as anyone knows: a day, a month, a year, or an age. Day, month and year reach back
-/// to ten months before birth, so an ultrasound can be dated too.
 struct PhotoDateEditorCard: View {
 	let mode: PersonEditModePresenter
 	let photoID: UUID
-	/// The way the photo is dated; an undated photo starts on the calendar.
 	@State private var precision: PhotoDatePrecision
-	/// The year whose months the month grid shows.
 	@State private var monthGridYear: Int
-	/// The age the wheel shows, which dates the photo only once it is turned or "Set age" confirms it.
 	@State private var selectedAge: Int
 	@Environment(\.locale)
 	private var locale
@@ -51,7 +46,6 @@ struct PhotoDateEditorCard: View {
 			}
 			.pickerStyle(.segmented)
 			.accessibilityIdentifier("editor.photoDate.precision")
-			// Switching to Age dates nothing yet: the wheel opens on the age the photo's date gives, which "Set age" confirms.
 			.onChange(of: precision) { _, newValue in
 				guard newValue == .age, draft.precision != .age else { return }
 				selectedAge = mode.startingAge(of: draft)
@@ -82,7 +76,6 @@ struct PhotoDateEditorCard: View {
 		.tint(Color(uiColor: .appColor))
 	}
 
-	/// Restoring the capture day the photo records, and clearing a date set by mistake.
 	private func dateActions(_ draft: PersonPhotoDraft) -> some View {
 		HStack(spacing: 16) {
 			if let recorded = draft.exifDay, !(draft.precision == .day && draft.takenDay == recorded) {
@@ -98,7 +91,6 @@ struct PhotoDateEditorCard: View {
 				Button("Clear date") {
 					haptics.play(.selectionChanged)
 					mode.editor.setPhotoDate(id: photoID, precision: .none, takenDay: nil, ageYears: nil)
-					// The age wheel would show an age the photo no longer has.
 					if precision == .age { precision = .day }
 				}
 				.foregroundStyle(.secondary)
@@ -108,27 +100,22 @@ struct PhotoDateEditorCard: View {
 		.padding(.horizontal, 8)
 	}
 
-	// MARK: - Day
-
 	private func days(_ draft: PersonPhotoDraft) -> some View {
 		let calendar = mode.calendar
 		let today = mode.editor.photoToday
 		let earliest = mode.earliestPhotoDay
 		let selection = Binding<Date>(
 			get: {
-				// A day outside the range shows at its nearest one, the photo's date untouched.
 				let shown = (draft.precision == .day ? draft.takenDay : nil) ?? draft.exifDay ?? today
 				return min(max(shown, earliest), today).startOfDay(in: calendar)
 			},
 			set: { mode.editor.setPhotoDate(id: photoID, precision: .day, takenDay: CalendarDay(date: $0, calendar: calendar), ageYears: nil) })
-		// A photo may predate the birth, as an ultrasound does, but is never picked after today.
 		let range = earliest.startOfDay(in: calendar)...today.endOfDay(in: calendar)
 		return VStack(spacing: 8) {
 			DatePicker("Day", selection: selection, in: range, displayedComponents: .date)
 				.datePickerStyle(.graphical)
 				.labelsHidden()
 				.accessibilityIdentifier("editor.photoDate.day")
-			// A tap on the day the calendar shows changes nothing, so today has its own button unless it is the date.
 			if !(draft.precision == .day && draft.takenDay == today) {
 				Button("Today") {
 					haptics.play(.selectionChanged)
@@ -140,8 +127,6 @@ struct PhotoDateEditorCard: View {
 			}
 		}
 	}
-
-	// MARK: - Month
 
 	private func months(_ draft: PersonPhotoDraft) -> some View {
 		let today = mode.editor.photoToday
@@ -178,8 +163,6 @@ struct PhotoDateEditorCard: View {
 		.accessibilityIdentifier("editor.photoDate.month")
 	}
 
-	// MARK: - Year
-
 	private func years(_ draft: PersonPhotoDraft) -> some View {
 		ScrollViewReader { proxy in
 			ScrollView {
@@ -201,11 +184,8 @@ struct PhotoDateEditorCard: View {
 		.accessibilityIdentifier("editor.photoDate.year")
 	}
 
-	// MARK: - Age
-
 	private func ages(_ draft: PersonPhotoDraft) -> some View {
 		let selection = Binding<Int>(
-			// The wheel shows an age it offers, an age beyond them at its end, without dating the photo until it is turned.
 			get: { Self.clamped(draft.precision == .age ? draft.ageYears ?? selectedAge : selectedAge, to: mode.photoAges) },
 			set: { years in
 				selectedAge = years
@@ -220,7 +200,6 @@ struct PhotoDateEditorCard: View {
 			.pickerStyle(.wheel)
 			.frame(maxHeight: 160)
 			.accessibilityIdentifier("editor.photoDate.age")
-			// The wheel already shows an age, which turning it to would not change, as for a newborn's only one.
 			if draft.precision != .age {
 				Button("Set age") {
 					haptics.play(.selectionChanged)
@@ -233,12 +212,10 @@ struct PhotoDateEditorCard: View {
 		}
 	}
 
-	/// `value` within `range`, at its nearer end when outside it.
 	private static func clamped(_ value: Int, to range: ClosedRange<Int>) -> Int {
 		min(max(value, range.lowerBound), range.upperBound)
 	}
 
-	/// A cell of the month or year grid, filled while it is the photo's date.
 	private func choice(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
 		Button {
 			haptics.play(.selectionChanged)

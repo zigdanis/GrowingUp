@@ -1,9 +1,6 @@
 import Core
 import SwiftUI
 
-/// The system calendar in a card centred over a dim layer over a whole screen, the mosaic or the viewer, while `isShown`:
-/// opened from the dock's date, for landing on an exact day or jumping decades, as its month and year wheel takes two
-/// taps to a grandparent's childhood. It keeps to the ruler's range; a tap outside the card or Done closes it.
 struct TimeTravelCalendarOverlay: ViewModifier {
 	let presenter: PeoplePresenter
 	@Binding var isShown: Bool
@@ -36,7 +33,6 @@ struct TimeTravelCalendarOverlay: ViewModifier {
 
 	private func card(range: ClosedRange<CalendarDay>, currentDay: CalendarDay) -> some View {
 		VStack(spacing: 4) {
-			// The last day reaches to its last second, so a day whose midnight a daylight saving change skips is still within it.
 			DatePicker(
 				"Date", selection: selection(from: currentDay),
 				in: range.lowerBound.startOfDay(in: calendar)...range.upperBound.endOfDay(in: calendar), displayedComponents: .date

@@ -1,23 +1,15 @@
 import Core
 import SwiftUI
 
-/// The folded time ruler on another day: an amber capsule with the day, which opens the dock again, and a cyan "Today"
-/// beside it that returns to the present. Amber means "not today" and nothing else, so the shifted day can never hide.
-///
-/// After a launch on another day, the capsule pulses once and a pill above it says whether the day is past or future,
-/// for a few seconds; VoiceOver announces it instead of showing it. The reminder is spent the moment it starts, so no
-/// other capsule repeats it, and it stops wherever it is when the capsule goes away.
 struct TimeTravelCapsule: View {
 	let day: CalendarDay
 	let today: CalendarDay
-	/// Whether the app launched on this day, which the capsule points out once.
 	let showsRelaunchReminder: Bool
 	let onOpen: () -> Void
 	let onToday: () -> Void
 	let onAcknowledgeRelaunch: () -> Void
 	@State private var isPulsing = false
 	@State private var showsReminder = false
-	/// The reminder under way, which outlives the acknowledgement that clears `showsRelaunchReminder`.
 	@State private var reminder: UUID?
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
@@ -79,14 +71,12 @@ struct TimeTravelCapsule: View {
 		}
 		.onChange(of: showsRelaunchReminder, initial: true) { _, shows in
 			guard shows else { return }
-			// Spent at once: whatever happens to this capsule, the reminder never plays twice.
 			onAcknowledgeRelaunch()
 			reminder = UUID()
 		}
 		.task(id: reminder) { await remind() }
 	}
 
-	/// Points out the day the app launched on, once: a pulse and the pill, which a cancellation takes away at once.
 	private func remind() async {
 		guard reminder != nil else { return }
 		let date = TimeTravelFormat.longDate(day, locale: locale, calendar: calendar)

@@ -4,8 +4,6 @@ import XCTest
 
 @testable import GrowingUp
 
-/// The mosaic on another day: each tile shows the photo of that day, a person not yet born keeps their place as their
-/// monogram, and a person without a photo timeline keeps the pictures they have.
 @MainActor
 final class MosaicPicturesTimeTravelTests: XCTestCase {
 	func testTheCandidatesFollowTheDay() {
@@ -47,9 +45,6 @@ final class MosaicPicturesTimeTravelTests: XCTestCase {
 		XCTAssertEqual(requests, [earlier.appPicId, later.appPicId])
 	}
 
-	/// Scrubbed back to March 2022, the first tile waits on the photo of that day while the second person, born in 2023,
-	/// is not born yet: their portrait leaves the tile at once, never shown before their birth while the first one loads,
-	/// and their monogram follows.
 	func testAnUnbornTileDropsItsPortraitBeforeTheTilesAheadOfItHaveLoaded() async throws {
 		let earlier = photo(CalendarDay(year: 2021, month: 6, day: 1))
 		let later = photo(CalendarDay(year: 2024, month: 1, day: 10))
@@ -102,8 +97,6 @@ final class MosaicPicturesTimeTravelTests: XCTestCase {
 		XCTAssertEqual(presenter.picture(for: person)?.pictureID, earlier.appPicId)
 		XCTAssertEqual(requests, [earlier.appPicId, earlier.appPicId])
 	}
-
-	// MARK: - Helpers
 
 	private var child: Person {
 		var person = Person.createPerson()

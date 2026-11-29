@@ -2,8 +2,7 @@ import SwiftUI
 
 /// The milestone-first age over a person's photo: the name, the largest unit in huge type, the next unit and a live ticker.
 ///
-/// Only the ticker changes every second; the lines above it keep their size so nothing jumps while it counts. On another
-/// day the ticker's line turns amber, and before the person was born an amber "Before birth" heads a dimmed countdown.
+/// Only the ticker changes every second; the lines above it keep their size so nothing jumps while it counts.
 struct PersonAgeCard: View {
 	let name: String
 	let primaryValue: String
@@ -16,9 +15,7 @@ struct PersonAgeCard: View {
 	var isShown = true
 	/// Larger type for a wide iPad window, read from further away; the name keeps its size.
 	var isLarge = false
-	/// Whether the person is not yet born on the day shown, so the number counts down to their birth.
 	var isUnborn = false
-	/// Whether the page shows a day other than today.
 	var isShifted = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion

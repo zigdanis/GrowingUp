@@ -3,12 +3,9 @@ import XCTest
 
 @testable import Core
 
-/// A person's photo timeline through the Core Data gateway: every photo round-trips, records follow the photos by
-/// identity, and the main picture the widget shows is always the primary photo's.
 final class CoreDataPhotoTimelineTests: XCTestCase {
 	private let stack = InMemoryCoreDataStack()
 	private lazy var gateway = CoreDataPersonsGateway(coreDataStack: stack)
-	/// Midday on 2020-09-13 in every time zone the tests run in.
 	private let birthday = Date(timeIntervalSince1970: 1_599_998_400)
 
 	private func draft(
@@ -41,7 +38,6 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 		let baby = draft(.day, on: CalendarDay(year: 2021, month: 1, day: 5), added: 4)
 		let latest = draft(.month, on: CalendarDay(year: 2024, month: 6, day: 1), added: 1)
 		let atTwo = draft(.age, age: 2, added: 2)
-		// Undated, it ranks by the day it was added, in 2023.
 		let screenshot = draft(.none, added: 1_690_000_000)
 		let timeline = [screenshot, baby, latest, atTwo]
 		let added = try await gateway.add(parameters: parameters(photos: timeline))
@@ -92,7 +88,6 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 		let dayPhoto = draft(.day, on: CalendarDay(year: 2021, month: 12, day: 1), added: 2)
 		let added = try await gateway.add(parameters: parameters(photos: [atOne, dayPhoto]))
 		assertPrimary(added, is: dayPhoto)
-		// Born a year later, the photo at one moves past the other one.
 		let edited = try await gateway.edit(
 			person: added, with: parameters(photos: [atOne, dayPhoto], born: birthday.addingTimeInterval(365 * 86_400)))
 		assertPrimary(edited, is: atOne)
@@ -105,9 +100,6 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 		XCTAssertEqual(try photoRecords(), 0)
 	}
 
-	// MARK: - Upgrade
-
-	/// A store of the previous model holding one person with a framed photo, opened with the current model.
 	private func upgradedStore(
 		in directory: URL, picture: UUID, original: UUID, crop: PhotoCrop, createdDate: Date
 	) throws -> NSPersistentContainer {
@@ -138,8 +130,6 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 		try container.viewContext.performAndWait { try container.viewContext.count(for: CoreDataPersonPhoto.fetchRequest()) }
 	}
 
-	/// Once the store loads, a person framed before timelines has that picture as their one undated photo, identity,
-	/// original and region unchanged, and only once however often the store loads.
 	func testTheLaunchConversionMakesAnUpgradedPersonsPictureTheirOnlyPhoto() async throws {
 		let (picture, original) = (UUID(), UUID())
 		let crop = PhotoCrop(minX: 0.25, minY: 0, width: 0.5, height: 1)

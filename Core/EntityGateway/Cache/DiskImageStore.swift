@@ -43,7 +43,6 @@ public final class DiskImageStore: @unchecked Sendable, ImageStore {
 		}
 	}
 
-	/// The file `image` saves as: its staged file as it is, else its pixels encoded, as when the staged file is gone.
 	static func originalFile(of image: PersonImage) throws -> (name: String, data: Data) {
 		guard image.stagedOriginalURL != nil else { return try OriginalPhotoFile.encode(image) }
 		do {

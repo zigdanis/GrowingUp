@@ -22,8 +22,7 @@ final class BackupLibraryFixture {
 		try FileManager.default.removeItem(at: root)
 	}
 
-	/// Stores a person directly, with the photo files `pictures` names written as `<id>.<extension>` holding `bytes`. The
-	/// widget picture is `widgetPic`, or else the main picture.
+	/// Stores a person directly, with the photo files `pictures` names written as `<id>.<extension>` holding `bytes`.
 	@discardableResult
 	func addPerson(
 		name: String, birthday: Date = Date(timeIntervalSince1970: 1_600_000_000), order: Int64 = 0, onWidget: Bool = false,
@@ -50,7 +49,6 @@ final class BackupLibraryFixture {
 		return id
 	}
 
-	/// Stores `photos` as the timeline of the person with `id`, as a save of their timeline would.
 	func addPhotos(_ photos: [PersonPhoto], toPerson id: UUID) throws {
 		let context = stack.persistentContainer.newBackgroundContext()
 		try context.performAndWait {

@@ -2,7 +2,6 @@ import XCTest
 
 @testable import Core
 
-/// Which photo stands for a person today, and which shows them on any other day.
 final class PersonPhotoTimelineTests: XCTestCase {
 	private let calendar: Calendar = {
 		var calendar = Calendar(identifier: .gregorian)
@@ -15,7 +14,6 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		CalendarDay(year: year, month: month, day: day)
 	}
 
-	/// A photo added at noon on `added`, or at `addedAt` seconds into 2026.
 	private func photo(
 		_ precision: PhotoDatePrecision, on takenDay: CalendarDay? = nil, age: Int? = nil, added: CalendarDay? = nil,
 		addedAt: TimeInterval = 0, id: UUID = UUID()
@@ -26,7 +24,6 @@ final class PersonPhotoTimelineTests: XCTestCase {
 			source: precision == .none ? .unspecified : .manual, addedAt: addedDate)
 	}
 
-	/// Born at 21:00 on `birthday`, late in the day, which still counts as the day of birth.
 	private func person(_ photos: [PersonPhoto], born: CalendarDay? = nil, appPicId: UUID? = nil) -> Person {
 		Person(
 			id: UUID(), name: "Mia", birthday: (born ?? birthday).startOfDay(in: calendar).addingTimeInterval(21 * 3600), appPicId: appPicId,
@@ -41,10 +38,6 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", last)) ?? UUID()
 	}
 
-	// MARK: - Primary photo
-
-	/// An undated photo ranks by the day it was added, so one added before a photo dated later never replaces it, and one
-	/// added after it does.
 	func testThePrimaryPhotoIsTheLatestByEffectiveDayThenByWhenItWasAdded() {
 		let baby = photo(.day, on: day(2021, 1, 1), added: day(2026, 6, 1))
 		let screenshot = photo(.none, added: day(2025, 5, 1))
@@ -74,8 +67,6 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		XCTAssertNil(person([older, newer]).photo(on: nil, calendar: calendar))
 	}
 
-	// MARK: - Anchor days
-
 	func testApproximateDatesStartAtTheirPeriodOrOnTheBirthdayWithinIt() {
 		let anchor = { (photo: PersonPhoto) in photo.anchorDay(birthday: self.birthday) }
 		XCTAssertEqual(anchor(photo(.day, on: day(2022, 8, 9))), day(2022, 8, 9))
@@ -99,8 +90,6 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		XCTAssertEqual(primary([atOne, dayPhoto], born: day(2019, 12, 1)), dayPhoto)
 	}
 
-	// MARK: - Another day
-
 	func testAnotherDayShowsTheLatestPhotoTakenByThenElseTheEarliest() {
 		let baby = photo(.day, on: day(2021, 1, 1))
 		let toddler = photo(.month, on: day(2023, 5, 20))
@@ -115,8 +104,6 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		XCTAssertEqual(shown(day(2040, 1, 1)), five)
 		XCTAssertNil(person([]).photo(on: day(2022, 6, 1), calendar: calendar))
 	}
-
-	// MARK: - Kept photos
 
 	func testAPersonKeepsEachPhotoOnceAndAtMostTheLimit() {
 		let photos = (0..<30).map { photo(.none, addedAt: TimeInterval($0), id: id($0)) }

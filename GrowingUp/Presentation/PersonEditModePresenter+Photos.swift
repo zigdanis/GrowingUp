@@ -1,23 +1,17 @@
 import Core
 import Foundation
 
-/// The photo timeline in edit mode: what its row, thumbnails and date card say about each photo, and the dating and
-/// removal they offer.
 extension PersonEditModePresenter {
-	/// When `draft` was taken, such as "Apr 16, 2020", "June 2020", "2020" or "at 3 years"; nil while undated.
 	func dateText(of draft: PersonPhotoDraft) -> String? {
 		TimeTravelFormat.photoDate(
 			precision: draft.precision, takenDay: draft.takenDay, ageYears: draft.ageYears, locale: locale, calendar: calendar)
 	}
 
-	/// A thumbnail's caption, such as "Apr 2020", "2020" or "Age 3".
 	func caption(of draft: PersonPhotoDraft) -> String {
 		TimeTravelFormat.shortPhotoDate(
 			precision: draft.precision, takenDay: draft.takenDay, ageYears: draft.ageYears, locale: locale, calendar: calendar)
 	}
 
-	/// How old the person was in the photo, such as "1 month", or "Before birth"; nil while undated, and for a photo
-	/// dated by age, whose date already says it.
 	func ageText(of draft: PersonPhotoDraft) -> String? {
 		guard draft.precision != .age else { return nil }
 		let birth = editor.birthDay
@@ -27,18 +21,15 @@ extension PersonEditModePresenter {
 		return age.primary.localizedString(locale: locale)
 	}
 
-	/// Whether `draft` is the primary photo, which stands for the person today and on the widget.
 	func isPrimary(_ draft: PersonPhotoDraft) -> Bool {
 		draft.id == editor.primaryPhotoID
 	}
 
-	/// Beside the date pill: the age in the photo and whether it is the latest, such as "1 month · Latest".
 	func detailText(of draft: PersonPhotoDraft) -> String {
 		[ageText(of: draft), isPrimary(draft) ? String(localized: "Latest", locale: locale) : nil].compactMap { $0 }
 			.joined(separator: " · ")
 	}
 
-	/// The date card's live summary, such as "Apr 16, 2020 · 1 month · Latest — Today & widget".
 	func summaryText(of draft: PersonPhotoDraft) -> String {
 		var parts = [dateText(of: draft) ?? String(localized: "Not dated", locale: locale)]
 		if let age = ageText(of: draft) { parts.append(age) }
@@ -46,22 +37,16 @@ extension PersonEditModePresenter {
 		return parts.joined(separator: " · ")
 	}
 
-	/// An age on the date card's wheel, such as "3 years", or "Under 1" for a baby not a year old yet.
 	func ageChoice(_ years: Int) -> String {
 		TimeTravelFormat.shortPhotoDate(precision: .age, takenDay: nil, ageYears: years, locale: locale, calendar: calendar)
 	}
 
-	/// The ages a photo can be dated at: up to the person's age today; see `PersonEditorPresenter.maximumPhotoAge`.
 	var photoAges: ClosedRange<Int> { 0...editor.maximumPhotoAge }
 
-	/// The earliest day a photo can be dated on, ten months before birth, as for an ultrasound.
 	var earliestPhotoDay: CalendarDay { editor.birthDay.adding(months: -10) }
 
-	/// The years a photo can be dated in: from the year before birth, where an ultrasound may fall, to this year.
 	var photoYears: ClosedRange<Int> { earliestPhotoDay.year...editor.photoToday.year }
 
-	/// The age a photo dated another way starts at on the age wheel: the one it was dated at, else the whole years the
-	/// person was on its day, else 0, the youngest age, so a newborn's single choice is already made.
 	func startingAge(of draft: PersonPhotoDraft) -> Int {
 		if let years = draft.ageYears { return min(max(years, photoAges.lowerBound), photoAges.upperBound) }
 		let birth = editor.birthDay
@@ -72,15 +57,11 @@ extension PersonEditModePresenter {
 		return min(max(years, photoAges.lowerBound), photoAges.upperBound)
 	}
 
-	// MARK: - Actions
-
-	/// Opens the date card of the selected photo.
 	func showPhotoDate() {
 		guard let id = editor.selectedPhotoID else { return }
 		show(.photoDate(id))
 	}
 
-	/// Removes the photo with `id` from the timeline, closing its card.
 	func removePhoto(id: UUID) {
 		dismissPopover()
 		clearStatusMessage()

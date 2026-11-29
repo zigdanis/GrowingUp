@@ -2,8 +2,6 @@ import Core
 import Foundation
 import UIKit
 
-/// The newly picked originals of one editing session, kept on disk rather than in memory until the draft is saved or
-/// dropped. The folder goes with the session.
 final class StagedOriginalStore: @unchecked Sendable {
 	private static let queue = DispatchQueue(label: "pro.ziganshin.GrowingUp.staged-originals", qos: .utility)
 	let directory: URL
@@ -16,8 +14,6 @@ final class StagedOriginalStore: @unchecked Sendable {
 		try? FileManager.default.removeItem(at: directory)
 	}
 
-	/// Encodes `image` as the original `id` and writes it, off the main actor; the file's URL, which
-	/// `PersonImage.stagedOriginalURL` keeps.
 	func stage(_ image: UIImage, id: UUID) async throws -> URL {
 		let directory = directory
 		return try await withCheckedThrowingContinuation { continuation in

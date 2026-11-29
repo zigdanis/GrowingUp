@@ -17,7 +17,6 @@ public enum Constants {
 	/// The most people the app keeps; the mosaic offers no "Add" beyond it.
 	public static let peopleLimit = 20
 	public static let widgetPeopleLimit = 6
-	/// The most photos one person's timeline keeps.
 	public static let photosPerPersonLimit = 24
 	public static let widgetPersonIDKey = "personID"
 	public static let widgetPersonIndexKey = "personIndex"

@@ -20,7 +20,6 @@ final class PersonEditorAnalyticsTests: XCTestCase {
 				.birthdayPickerOpened(.date), .birthdayPickerOpened(.time), .photoPicked(source: .camera), .widgetPictureFramed,
 				.photoRemoved
 			])
-		// The picked photo joined the person's timeline; removing it leaves the photo they had.
 		XCTAssertEqual(mode.editor.photos.count, 1)
 	}
 

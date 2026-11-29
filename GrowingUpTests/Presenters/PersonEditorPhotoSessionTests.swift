@@ -3,10 +3,8 @@ import XCTest
 
 @testable import GrowingUp
 
-/// New originals wait on disk while the editor's session stays open, and leave with it.
 @MainActor
 final class PersonEditorPhotoSessionTests: XCTestCase {
-	/// 28 November 2026 at noon, when the session starts.
 	private let now = Date(timeIntervalSince1970: 1_795_867_200)
 
 	func testANewOriginalWaitsOnDiskOnceAnotherPhotoIsFramed() async throws {
@@ -36,9 +34,6 @@ final class PersonEditorPhotoSessionTests: XCTestCase {
 		XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path), "Cancel or a finished session leaves nothing behind")
 	}
 
-	// MARK: - Helpers
-
-	/// The staged file of the original of the photo with `id`, once its write lands.
 	private func stagedURL(of id: UUID, in editor: PersonEditorPresenter) async throws -> URL {
 		for _ in 0..<500 {
 			if let url = editor.photos.first(where: { $0.id == id })?.originalImage?.stagedOriginalURL { return url }

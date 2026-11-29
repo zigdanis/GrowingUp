@@ -52,7 +52,6 @@ final class BackupPresenterTests: XCTestCase {
 
 	func testALibraryTooLargeForOneBackupSaysSo() async {
 		var archive = BackupArchive(directory: directory)
-		// Smaller than any document, as a library past the real limit would be.
 		archive.maximumSize = 1
 		let presenter = BackupPresenter(
 			gateway: gateway, archive: archive, analytics: analytics, isLibraryLoaded: { true }, libraryRestored: {})

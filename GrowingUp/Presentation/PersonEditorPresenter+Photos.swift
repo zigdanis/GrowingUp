@@ -1,10 +1,7 @@
 import Core
 import UIKit
 
-/// The person's photos in the editing session, one of them selected for framing. The latest one is primary: it stands
-/// for the person today and on the widget.
 extension PersonEditorPresenter {
-	/// Every photo, the selected one with its current pictures.
 	var photos: [PersonPhotoDraft] { timeline.photos }
 
 	var orderedPhotos: [PersonPhotoDraft] { timeline.ordered(birthday: birthDay, calendar: calendar) }
@@ -13,28 +10,20 @@ extension PersonEditorPresenter {
 
 	var primaryPhotoID: UUID? { primaryPhoto?.id }
 
-	/// The photo being framed.
 	var selectedPhotoID: UUID? { selectedPhoto?.id }
 
 	var selectedPhoto: PersonPhotoDraft? { timeline.selected }
 
 	var canAddPhoto: Bool { photos.count < Constants.photosPerPersonLimit }
 
-	/// The latest day a photo can be dated on: the day the session started.
 	var photoToday: CalendarDay { CalendarDay(date: maximumBirthday, calendar: calendar) }
 
-	/// The edited day of birth, which dates a photo taken at an age.
 	var birthDay: CalendarDay { CalendarDay(date: birthday, calendar: calendar) }
 
-	/// The oldest age a photo can be dated at: the person's age today.
 	var maximumPhotoAge: Int {
 		max(0, calendar.dateComponents([.year], from: birthday, to: photoToday.endOfDay(in: calendar)).year ?? 0)
 	}
 
-	// MARK: - Timeline
-
-	/// Adds a newly picked photo from `source`, dated by the capture day it records, and selects it. Its original moves to
-	/// a staged file soon after, so it leaves memory once another photo is framed.
 	func addPhoto(_ framed: FramedPhoto, from source: ImageCaptureSource) {
 		guard canAddPhoto else { return }
 		let draft = newDraft(of: framed)
@@ -43,8 +32,6 @@ extension PersonEditorPresenter {
 		if let original = draft.originalImage { stage(original, pixels: framed.source) }
 	}
 
-	/// Writes the new original `image` to the session's staged folder, then lets the timeline drop its pixels; one that
-	/// fails to write stays in memory.
 	private func stage(_ image: PersonImage, pixels: UIImage) {
 		let store = stagedOriginals
 		Task { [weak self] in
@@ -57,14 +44,11 @@ extension PersonEditorPresenter {
 		}
 	}
 
-	/// Selects the photo with `id` for framing.
 	func selectPhoto(_ id: UUID) {
 		guard photos.contains(where: { $0.id == id }) else { return }
 		timeline.select(id)
 	}
 
-	/// Dates the photo with `id`, which may make another photo primary; a day matching the capture day the photo records
-	/// keeps that as its source.
 	func setPhotoDate(id: UUID, precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?) {
 		timeline.update(id) { draft in
 			draft.precision = precision
@@ -79,14 +63,11 @@ extension PersonEditorPresenter {
 		}
 	}
 
-	/// Removes the photo with `id`; the selection moves to the new primary photo.
 	func removePhoto(id: UUID) {
 		timeline.remove(id, birthday: birthDay, calendar: calendar)
 		analytics.track(.photoRemoved)
 	}
 
-	/// Replaces the main picture of the photo with `id`, selected or not, with a new framing of its source; false when the
-	/// photo is gone, as when it was removed while the framing rendered.
 	@discardableResult
 	func reframePhoto(id: UUID, framed: FramedPhoto) -> Bool {
 		guard photos.contains(where: { $0.id == id }) else { return false }
@@ -97,8 +78,6 @@ extension PersonEditorPresenter {
 		return true
 	}
 
-	/// The region of the primary photo's framing source the widget's circle opens on: the circle's own while it was framed
-	/// from that photo, else the centred square of the photo's main picture, which a new circle would be.
 	func widgetCropStart(photoSize: CGSize) -> PhotoCrop? {
 		guard let primary = primaryPhoto else { return nil }
 		if widgetPhotoID == primary.id, let crop = widgetImage?.crop { return crop }
@@ -106,14 +85,10 @@ extension PersonEditorPresenter {
 		return WidgetPictureDeriver.crop(centredIn: main, ofPhotoSized: photoSize)
 	}
 
-	/// The primary photo's framing source at full size, which the widget's circle is framed from whichever photo is
-	/// selected; nil without one or on failure.
 	func loadPrimaryFramingSource() async -> UIImage? {
 		guard let primary = primaryPhoto, primary.id != selectedPhotoID else { return await loadFramingSource() }
 		return await loadFullSize(primary.originalImage ?? primary.appImage)
 	}
-
-	// MARK: - Single photo
 
 	/// The photo both pictures are framed from: the original kept since it was picked, else, for a photo picked before
 	/// originals were kept, the main picture itself, whose discarded pixels are gone. Nil without a main picture.
@@ -129,8 +104,6 @@ extension PersonEditorPresenter {
 		return appImage.crop
 	}
 
-	/// Removes the selected photo together with the pictures framed from it; without any photo left, the widget picture
-	/// goes too, even one shown alone.
 	func removeMainPhoto() {
 		if let selected = selectedPhoto {
 			removePhoto(id: selected.id)
@@ -142,11 +115,8 @@ extension PersonEditorPresenter {
 		widgetPhotoID = nil
 	}
 
-	/// Replaces only the widget picture with a new framing of the primary photo's `framingSource`.
 	func setWidgetPhoto(_ framed: FramedPhoto) {
 		if let primary = primaryPhoto {
-			// The circle's region belongs to the primary photo's original, which a photo picked before originals were kept
-			// becomes now.
 			timeline.update(primary.id) { $0.keepAppImageAsOriginal() }
 		}
 		widgetImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
@@ -162,7 +132,6 @@ extension PersonEditorPresenter {
 		return framingSource?.id == source.id ? loaded : nil
 	}
 
-	/// `source` at its full size, decoded from its staged file or the store unless it is in memory; nil on failure.
 	private func loadFullSize(_ source: PersonImage) async -> UIImage? {
 		if let image = source.uiImage { return image }
 		do {
@@ -186,9 +155,6 @@ extension PersonEditorPresenter {
 		return self.widgetImage?.id == widgetImage.id ? loaded : nil
 	}
 
-	// MARK: - Pictures
-
-	/// A newly picked photo, kept whole as the original, dated by the day it was taken and added after every photo so far.
 	private func newDraft(of framed: FramedPhoto) -> PersonPhotoDraft {
 		let taken = framed.takenDay
 		let source: PhotoDateSource = taken == nil ? .unspecified : framed.dateSource == .exif ? .exif : .manual

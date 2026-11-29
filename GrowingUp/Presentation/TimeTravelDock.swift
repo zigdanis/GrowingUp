@@ -1,12 +1,6 @@
 import Core
 import SwiftUI
 
-/// The time ruler's floating glass panel at the bottom: a grabber, the day with how far it lies from today, which opens
-/// the calendar, "Today" while on another day, a collapse chevron and the two-scale ruler.
-///
-/// It follows the mosaic's theme and stays dark over the viewer's photos. A tap on the grabber, the chevron or a drag
-/// down on the panel folds it: away in the present, into the amber capsule on another day. The drag belongs to the panel
-/// alone, so it never starts the viewer's zoom back into the mosaic.
 struct TimeTravelDock: View {
 	static let maxWidth: CGFloat = 420
 	private static let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
@@ -14,13 +8,10 @@ struct TimeTravelDock: View {
 	let scale: TimeRulerScale
 	let currentDay: CalendarDay
 	let today: CalendarDay
-	/// The person's day of birth on their page, before which the ticks are pale; nil in the mosaic.
 	let birthDay: CalendarDay?
 	let marks: [TimeRulerMark]
 	let isShifted: Bool
-	/// Whether the ruler sets the day: false once the dock folds or the calendar opens over it; see `TimeRuler`.
 	let isActive: Bool
-	/// Moves to a day; `persist` is false while the ruler is dragged, whose day `onSettle` writes once it rests.
 	let onSelect: (_ day: CalendarDay, _ persist: Bool) -> Void
 	let onSettle: () -> Void
 	let onToday: () -> Void
@@ -39,7 +30,6 @@ struct TimeTravelDock: View {
 				grabber
 				header
 			}
-			// A drag down from the grabber or the header folds the panel too, alongside their own taps.
 			.simultaneousGesture(collapseDrag)
 			TimeRuler(
 				scale: scale, currentDay: currentDay, today: today, birthDay: birthDay, marks: marks, isShifted: isShifted,
@@ -116,7 +106,6 @@ struct TimeTravelDock: View {
 		.animation(.easeInOut(duration: 0.2), value: isShifted)
 	}
 
-	/// The glass, which swallows taps between the controls and folds the panel on a drag down.
 	private var background: some View {
 		TimeTravelGlass(shape: Self.shape)
 			.contentShape(Self.shape)
@@ -124,7 +113,6 @@ struct TimeTravelDock: View {
 			.highPriorityGesture(collapseDrag)
 	}
 
-	/// A mostly downward drag of more than 30 points, which folds the panel.
 	private var collapseDrag: some Gesture {
 		DragGesture(minimumDistance: 12).onEnded { drag in
 			if drag.translation.height > 30, drag.translation.height > abs(drag.translation.width) { onCollapse() }

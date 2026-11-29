@@ -20,7 +20,6 @@ final class MosaicPicturesPresenter {
 	@ObservationIgnored private var failedPictures: Set<UUID> = []
 	/// The people of the latest load, whose failed pictures a retry loads again.
 	@ObservationIgnored private var listed: [Person] = []
-	/// The day of the latest load, nil for today.
 	@ObservationIgnored private var listedDay: CalendarDay?
 	/// Counts the loads, so one that a newer load superseded never publishes over the newer pictures.
 	@ObservationIgnored private var generation = 0
@@ -31,7 +30,6 @@ final class MosaicPicturesPresenter {
 	private let maxAttempts: Int
 	private let analytics: AnalyticsGateway
 	private let uptime: () -> TimeInterval
-	/// The time zone days fall in, the reference clock's, so tiles and pages pick the same photo of a day.
 	private let calendar: Calendar
 
 	/// - Parameters:
@@ -41,7 +39,6 @@ final class MosaicPicturesPresenter {
 	///   - maxAttempts: how many times a picture that keeps failing is asked for before its tile keeps the fallback.
 	///   - analytics: receives how the launch's first load went.
 	///   - uptime: a monotonic clock in seconds, which times that load.
-	///   - calendar: the reference clock's calendar, whose time zone decides the day of a birth or a photo.
 	init(
 		loadThumbnail: @escaping (PersonImage, Int) async throws -> TileThumbnail, maxPixelSize: Int = 960, maxAttempts: Int = 3,
 		analytics: AnalyticsGateway = NoopAnalyticsGateway(), uptime: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
@@ -63,15 +60,11 @@ final class MosaicPicturesPresenter {
 		Array(persons.lazy.compactMap { self.pictures[$0.id]?.averageColor }.prefix(4))
 	}
 
-	/// Loads the missing or outdated pictures of `persons` as they look on `referenceDay`, or today for nil, and drops
-	/// those of people no longer listed; a person without a loadable photo, or not yet born on that day, gets their
-	/// monogram.
+	/// Loads the missing or outdated pictures of `persons` and drops those of people no longer listed; a person without a
+	/// loadable photo gets their monogram.
 	///
 	/// A newer load supersedes this one: from then on this one publishes nothing, so an older photo, monogram or removed
-	/// person never comes back over the newer ones, however fast the time ruler moves.
-	///
-	/// A tile with no photo to show on that day, as before the person was born, drops the photo it shows at once, before
-	/// the tiles ahead of it have loaded, so the person never shows before their birth while their monogram is drawn.
+	/// person never comes back over the newer ones.
 	func load(_ persons: [Person], referenceDay: CalendarDay? = nil) async {
 		report.begin(persons, at: uptime())
 		generation += 1
@@ -87,7 +80,6 @@ final class MosaicPicturesPresenter {
 			pictures[person.id] = nil
 		}
 		for (person, candidates) in zip(persons, candidatesByPerson) {
-			// A picture that failed for a tile ahead of this one is not asked for again.
 			let candidates = candidates.filter { !failedPictures.contains($0) }
 			// A cached fallback must not hide a new preferred picture, and a renamed person needs a new monogram.
 			if let current = pictures[person.id], current.pictureID == candidates.first, current.pictureID != nil || current.name == person.name {

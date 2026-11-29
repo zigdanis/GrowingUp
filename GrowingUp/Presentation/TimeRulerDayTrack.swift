@@ -1,16 +1,12 @@
 import Core
 import SwiftUI
 
-/// The time ruler's fine scale: days 15 pt apart, numbered, the 1st of a month named after it, a dot under a day with a
-/// photo and a cyan diamond on a birthday. The day under the needle is highlighted, today is cyan, and a tap on a day
-/// moves to it.
 struct TimeRulerDayTrack: View {
 	static let height: CGFloat = 44
 
 	let scale: TimeRulerScale
 	let currentDay: CalendarDay
 	let today: CalendarDay
-	/// The person's day of birth on their page, before which the days are pale; nil in the mosaic.
 	let birthDay: CalendarDay?
 	let marks: [TimeRulerMark]
 	let isShifted: Bool
@@ -36,8 +32,6 @@ struct TimeRulerDayTrack: View {
 		)
 		.frame(height: Self.height)
 	}
-
-	// MARK: - Drawing
 
 	private var ink: Color { colorScheme == .dark ? .white : .black }
 
@@ -66,7 +60,6 @@ struct TimeRulerDayTrack: View {
 		drawMarks(in: &context, origin: origin, indices: first...last)
 	}
 
-	/// The day's number, or the month's short name on its 1st; the next two days give it room.
 	private func label(for day: CalendarDay, opacity: Double, highlight: Color) -> Text? {
 		let isCurrent = day == currentDay
 		guard !(2...3).contains(day.day) || isCurrent else { return nil }
@@ -96,7 +89,6 @@ struct TimeRulerDayTrack: View {
 		}
 	}
 
-	/// Days before the day of birth and after today are pale.
 	private func opacity(of day: CalendarDay) -> Double {
 		if let birthDay, day < birthDay { return 0.2 }
 		return day > today ? 0.32 : 0.6

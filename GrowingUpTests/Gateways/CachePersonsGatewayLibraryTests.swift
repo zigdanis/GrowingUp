@@ -3,8 +3,6 @@ import XCTest
 @testable import Core
 @testable import GrowingUp
 
-/// Other people's pictures and changes one at a time: only a picture nobody in the library refers to any more is
-/// removed, and a stored picture is never written again.
 final class CachePersonsGatewayLibraryTests: XCTestCase {
 	private var sut: CachePersonsGateway!
 	private let coreDataGatewaySpy = PersonsGatewaySpy()
@@ -22,7 +20,6 @@ final class CachePersonsGatewayLibraryTests: XCTestCase {
 		Person(id: UUID(), name: "John", birthday: Date(), appPicId: appPicID, widgetPicId: widgetPicID, isOnWidget: false, createdDate: Date())
 	}
 
-	/// `person` as the store returns them once their main, widget and original pictures are these.
 	private func edited(_ person: Person, app: UUID?, widget: UUID?? = nil, original: UUID?? = nil) -> Person {
 		var edited = person
 		edited.appPicId = app
@@ -78,7 +75,6 @@ final class CachePersonsGatewayLibraryTests: XCTestCase {
 		var events = [String]()
 		coreDataGatewaySpy.onFetch = {
 			events.append("read")
-			// A suspension in the middle of a change, where another one would slip in if they were not serialized.
 			await Task.yield()
 		}
 		coreDataGatewaySpy.onEdit = { events.append("edit") }

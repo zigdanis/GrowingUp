@@ -16,11 +16,9 @@ final class PersonEditModePresenter {
 	private(set) var popover: PersonEditPopover?
 	/// Whether the removal alert is up.
 	var isConfirmingRemoval = false
-	/// A brief note after a photo was added: the capture date it brought, or that it brought none.
 	private(set) var statusMessage: String?
 	/// The photo being framed: the person's original, or a main picture saved before originals were kept; `nil` without a
-	/// main picture or until it loads. Right after another photo is selected it still holds the previous one's pixels
-	/// until the new one loads, so nothing flashes; `isLoadedPhotoCurrent` tells whether it is the selected photo's.
+	/// main picture or until it loads.
 	private(set) var photo: UIImage?
 	/// The widget picture shown as it is while no main photo shows, as the person's page shows it: only a main photo
 	/// is framed. `nil` while there is a main photo, without a widget picture, or until it loads.
@@ -34,22 +32,14 @@ final class PersonEditModePresenter {
 	private(set) var isFraming = false
 	/// Whether Done is rendering the framing and saving.
 	private(set) var isFinishing = false
-	/// Whether the framing of one photo is being rendered before another is framed, added or saved, or the circle's
-	/// photo is being prepared; thumbnails, the circle and Done wait for it, so no two of them interleave.
 	var isTransitioningPhoto: Bool { activeTransitions > 0 }
-	/// The transitions under way; overlapping ones, such as a photo added while the circle's photo loads, each hold the
-	/// others until the last one ends.
 	private var activeTransitions = 0
 	/// Where the photo rests between gestures; a gesture moves it from here.
 	private var restingFraming = PhotoFraming.identity
 	/// Where the photo shows what the saved main picture shows, as the viewer did: Done saves nothing new from here.
 	private(set) var savedFraming = PhotoFraming.identity
-	/// The photos given a new framing that no save has stored yet, whichever photo is framed now; a framing counts once
-	/// a save lands with its photo still on the timeline, a retry's included.
 	private var unsavedReframes: Set<UUID> = []
-	/// The framing being rendered into its photo's picture, which another commit waits for rather than rendering twice.
 	private var reframeCommit: Task<Void, Never>?
-	/// The timeline photo `photo` was loaded for, which `framing` belongs to; a reload of the same photo keeps it.
 	private var loadedTimelinePhotoID: UUID?
 	/// The whole window, safe areas included: the canvas the photo fills, as on the viewer's page.
 	private var canvas = CGSize.zero
@@ -74,7 +64,6 @@ final class PersonEditModePresenter {
 		self.locale = locale
 		self.idiom = idiom
 		self.onCancel = onCancel
-		// The edit mode frames the photo the viewer showed on its day, else the primary one.
 		if let referenceDay, let viewed = editor.person?.photo(on: referenceDay, calendar: calendar) {
 			editor.selectPhoto(viewed.id)
 		}
@@ -105,14 +94,11 @@ final class PersonEditModePresenter {
 	/// Whether the draft is a new person, who is only added by Done.
 	var isNewPerson: Bool { editor.person == nil }
 
-	/// The widget picture's button only makes sense with a primary photo to frame it from.
 	var showsWidgetPictureButton: Bool { editor.primaryPhoto != nil }
 
 	/// A new person has nobody to remove yet.
 	var showsRemoveButton: Bool { !isNewPerson }
 
-	/// Whether `photo` holds the selected photo's framing source, so gestures, the crop frame and a new framing belong to
-	/// it; false while another photo selected meanwhile is still loading.
 	var isLoadedPhotoCurrent: Bool { photo != nil && loadedTimelinePhotoID == editor.selectedPhotoID }
 
 	/// Whether the photo was moved or zoomed away from how the viewer showed it.
@@ -169,13 +155,10 @@ final class PersonEditModePresenter {
 		return await editor.remove()
 	}
 
-	/// Keeps the framing of the photo shown now before the photo flow opens to add another.
 	func prepareToAddPhoto() async {
 		await transition {}
 	}
 
-	/// Adds a newly picked photo from `source`, framed in the photo flow, to the timeline, and notes the capture date it
-	/// brought, or that it brought none; a photo just taken with the camera is dated today and needs no note.
 	func placePhoto(_ framed: FramedPhoto, from source: ImageCaptureSource) async {
 		await transition { [self] in
 			guard editor.canAddPhoto else { return }
@@ -189,11 +172,8 @@ final class PersonEditModePresenter {
 		}
 	}
 
-	/// The note after an added photo has been read.
 	func clearStatusMessage() { statusMessage = nil }
 
-	/// Frames the photo with `id`, rendering a moved or zoomed photo into its picture first so its new framing is kept.
-	/// A tap while another photo is still being switched to is dropped.
 	func selectPhoto(_ id: UUID) async {
 		guard !isTransitioningPhoto, id != editor.selectedPhotoID else { return }
 		await transition { [self] in
@@ -202,14 +182,11 @@ final class PersonEditModePresenter {
 		}
 	}
 
-	/// Removes the photo being framed, from the photo menu, and the note about it.
 	func removeSelectedPhoto() {
 		clearStatusMessage()
 		editor.removeMainPhoto()
 	}
 
-	/// The photo the widget's circle is framed from: always the primary photo, whichever one is selected, and never
-	/// pixels still showing from a photo selected before; nil while another photo is being switched to or Done saves.
 	func widgetFramingSource() async -> UIImage? {
 		guard !isTransitioningPhoto, !isFinishing else { return nil }
 		return await transition { [self] in
@@ -218,7 +195,6 @@ final class PersonEditModePresenter {
 		}
 	}
 
-	/// Runs `change` once the framing of the photo shown now is kept, with thumbnails, the circle and Done held meanwhile.
 	private func transition<T>(_ change: () async -> T) async -> T {
 		activeTransitions += 1
 		defer { activeTransitions -= 1 }
@@ -226,8 +202,6 @@ final class PersonEditModePresenter {
 		return await change()
 	}
 
-	/// Renders a moved or zoomed photo into the picture of the photo it shows, which stays that photo's even when another
-	/// is selected or the photo removed meanwhile; a commit already rendering is waited for rather than repeated.
 	private func commitPendingReframe() async {
 		if let reframeCommit {
 			await reframeCommit.value
@@ -240,7 +214,6 @@ final class PersonEditModePresenter {
 			guard editor.reframePhoto(id: targetID, framed: framed) else { return }
 			unsavedReframes.insert(targetID)
 			guard editor.selectedPhotoID == targetID else { return }
-			// The main picture now shows this framing; a gesture since keeps moving from where it rests.
 			savedFraming = committed
 			if !isFraming, framing == committed { restingFraming = committed }
 		}
@@ -249,8 +222,7 @@ final class PersonEditModePresenter {
 		reframeCommit = nil
 	}
 
-	/// Places a separately framed circle as the widget picture, framed from the primary photo with `primaryPhotoID`;
-	/// one framed from a photo that is no longer primary is dropped.
+	/// Places a separately framed circle as the widget picture.
 	func placeWidgetPicture(_ framed: FramedPhoto, primaryPhotoID: UUID?) {
 		guard primaryPhotoID == editor.primaryPhotoID else { return }
 		editor.setWidgetPhoto(framed)
@@ -268,7 +240,6 @@ final class PersonEditModePresenter {
 		// The same photo stays loaded, and framed as it was, when only a picture framed from it changed.
 		if isLoadedPhotoCurrent { return }
 		let loaded = await editor.loadFramingSource()
-		// Another photo selected meanwhile loads in its own turn; these pixels are not its.
 		guard !Task.isCancelled, editor.selectedPhotoID == targetTimelineID else { return }
 		let isAnotherPhoto = loaded == nil || targetTimelineID != loadedTimelinePhotoID
 		photo = loaded
@@ -294,7 +265,6 @@ final class PersonEditModePresenter {
 		let wasReframed = restingFraming != savedFraming
 		canvas = size
 		self.safeAreaInsets = safeAreaInsets
-		// A photo selected meanwhile places itself once it has loaded.
 		guard isLoadedPhotoCurrent, let geometry = photo.flatMap(geometry(of:)) else { return }
 		savedFraming = framingOfSavedPicture(in: geometry)
 		guard wasReframed else {
@@ -324,10 +294,7 @@ final class PersonEditModePresenter {
 	}
 }
 
-// MARK: - Gestures
-
 extension PersonEditModePresenter {
-	/// The geometry of the photo the gestures may move: the selected one, once it has loaded.
 	private var currentGeometry: CropGeometry? {
 		isLoadedPhotoCurrent ? photo.flatMap(geometry(of:)) : nil
 	}
@@ -340,7 +307,6 @@ extension PersonEditModePresenter {
 		framing.offset = geometry.rubberBandOffset(proposed, scale: framing.scale)
 	}
 
-	/// Ends a drag; one whose photo changed meanwhile, as when another photo was selected, only ends the gesture.
 	func endDrag() {
 		guard let geometry = currentGeometry else {
 			isFraming = false
@@ -358,7 +324,6 @@ extension PersonEditModePresenter {
 		framing.offset = geometry.rubberBandOffset(framing.offset, scale: framing.scale)
 	}
 
-	/// Ends a pinch; one whose photo changed meanwhile, as when another photo was selected, only ends the gesture.
 	func endMagnify() {
 		guard let geometry = currentGeometry else {
 			isFraming = false
@@ -370,13 +335,12 @@ extension PersonEditModePresenter {
 		isFraming = false
 	}
 
-	/// Puts the photo back as the viewer showed it, as a double tap does; nothing while the selected photo loads.
+	/// Puts the photo back as the viewer showed it.
 	func resetFraming() {
 		guard isLoadedPhotoCurrent else { return }
 		restAtSavedFraming()
 	}
 
-	/// Places the photo where the saved main picture shows it, with no gesture under way.
 	private func restAtSavedFraming() {
 		framing = savedFraming
 		restingFraming = savedFraming

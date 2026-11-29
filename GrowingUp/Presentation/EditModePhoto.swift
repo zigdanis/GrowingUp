@@ -21,8 +21,6 @@ struct EditModePhoto: View {
 					// The zoom, where 100% shows as much of the photo as the screen holds.
 					.accessibilityValue(Text(Double(mode.framing.scale), format: .percent.precision(.fractionLength(0))))
 					.accessibilityIdentifier("editor.appPhoto.loaded")
-				// The crop frame and the gestures belong to the selected photo only; while one selected meanwhile loads, the
-				// previous photo stays on screen rather than flashing black, but cannot be framed.
 				if mode.isLoadedPhotoCurrent {
 					guides(geometry.frameRect)
 						.accessibilityHidden(true)

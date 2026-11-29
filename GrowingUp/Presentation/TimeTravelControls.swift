@@ -1,8 +1,6 @@
 import Core
 import SwiftUI
 
-/// The time ruler at the bottom of the mosaic or the viewer: the screen's own controls in the present, the amber capsule
-/// on another day, or the open dock, whose scales mark `persons`' photos and birthdays.
 struct TimeTravelControls<Closed: View, Compact: View>: View {
 	let presenter: PeoplePresenter
 	let persons: [Person]
@@ -11,9 +9,7 @@ struct TimeTravelControls<Closed: View, Compact: View>: View {
 	let showsRelaunchReminder: Bool
 	let dockBottomPadding: CGFloat
 	@Binding var isShowingCalendar: Bool
-	/// The controls in the present, given the action that raises the dock.
 	@ViewBuilder let closed: (_ open: @escaping () -> Void) -> Closed
-	/// The capsule laid out as the screen places it.
 	@ViewBuilder let compact: (_ capsule: TimeTravelCapsule) -> Compact
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
@@ -25,7 +21,7 @@ struct TimeTravelControls<Closed: View, Compact: View>: View {
 		switch presenter.timeTravelDock {
 		case .closed:
 			closed(open)
-		case .compact:
+		case .capsule:
 			if let day = clock.day {
 				compact(
 					TimeTravelCapsule(

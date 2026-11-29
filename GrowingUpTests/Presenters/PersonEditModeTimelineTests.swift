@@ -4,8 +4,6 @@ import XCTest
 
 @testable import GrowingUp
 
-/// Edit mode across several photos: a framing is kept whichever photo is framed next, one switch runs at a time, the
-/// circle opens on the primary photo, and the date card's choices.
 @MainActor
 final class PersonEditModeTimelineTests: XCTestCase {
 	private let phone = CGSize(width: 300, height: 600)
@@ -20,8 +18,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 	private let earliest = PersonPhoto(
 		id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .year,
 		takenDay: CalendarDay(year: 2019, month: 1, day: 1), source: .manual, addedAt: Date(timeIntervalSince1970: 1_700_000_002))
-
-	// MARK: - Framing across photos
 
 	func testAFramingIsKeptAndCountedAfterAnotherPhotoIsFramed() async throws {
 		let mode = await framedMode()
@@ -65,7 +61,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		mode.drag(by: CGSize(width: 40, height: 0))
 		mode.endDrag()
 
-		// Queued behind the switch below, which holds every other one until its framing is rendered.
 		let overlapping = Task { await mode.selectPhoto(self.earlier.id) }
 		await mode.selectPhoto(earliest.id)
 		await overlapping.value
@@ -90,8 +85,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		XCTAssertTrue(saved)
 		XCTAssertFalse(analytics.events.contains(.photoReframed), "Its photo was removed before the save")
 	}
-
-	// MARK: - A photo still loading
 
 	func testAPhotoSelectedBeforeItLoadsIsNeverFramedWithTheShownPhotosPixels() async throws {
 		let mode = await framedMode()
@@ -152,7 +145,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		})
 		await mode.selectPhoto(earlier.id)
 		await mode.loadPhoto()
-		// The circle opens on the primary photo, which is not the one framed now, so it loads.
 		gated = latest.originalPicId
 		let circle = Task { await mode.widgetFramingSource() }
 		while !mode.isTransitioningPhoto { await Task.yield() }
@@ -165,8 +157,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		XCTAssertNotNil(source)
 		XCTAssertFalse(mode.isTransitioningPhoto)
 	}
-
-	// MARK: - Circle
 
 	func testTheCircleOpensOnItsOwnRegionOrTheCentredSquareOfANewPrimaryPhoto() async throws {
 		let mode = await framedMode()
@@ -197,8 +187,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		XCTAssertNotEqual(mode.editor.widgetPicture?.id, earlier.appPicId)
 		XCTAssertEqual(mode.editor.widgetPicture?.crop, .whole)
 	}
-
-	// MARK: - Date card
 
 	func testTheDateCardReachesBeforeBirthStartsTheAgeWheelAndClearsADate() async throws {
 		let mode = await framedMode()
@@ -248,9 +236,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		XCTAssertEqual(mode.startingAge(of: undated), 0)
 	}
 
-	// MARK: - Helpers
-
-	/// Edit mode on a person with three dated photos, the latest framed and loaded on a phone.
 	private func framedMode(loadOriginal: ((PersonImage) async throws -> UIImage)? = nil) async -> PersonEditModePresenter {
 		var person = Person.createPerson()
 		person.birthday = Calendar.current.date(from: DateComponents(year: 2018, month: 3, day: 2))!
@@ -265,7 +250,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		return mode
 	}
 
-	/// Edit mode on `person`, saving through `gateway` and tracking into `analytics`.
 	private func makeMode(person: Person, loadOriginal: ((PersonImage) async throws -> UIImage)? = nil) -> PersonEditModePresenter {
 		gateway.fetchPersonsResultToBeReturned = .success([person])
 		gateway.editPersonResultToBeReturned = .success(person)
@@ -286,7 +270,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 	}
 }
 
-/// A gesture whose photo changed before it ended still ends, so the next photo never opens mid-framing.
 extension PersonEditModeTimelineTests {
 	func testAGestureEndingAfterAnotherPhotoWasSelectedEndsTheFraming() async throws {
 		let mode = await framedMode()

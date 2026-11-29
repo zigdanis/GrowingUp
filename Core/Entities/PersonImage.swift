@@ -15,8 +15,6 @@ public struct PersonImage: @unchecked Sendable, Equatable {
 	/// The region of the person's original photo this picture shows; nil for the original itself, and for a picture
 	/// framed before originals were kept, whose region is unknown.
 	public var crop: PhotoCrop?
-	/// A new original written to a temporary file while the editor is open, rather than held in memory as `uiImage`;
-	/// saving it moves the file's contents into the image store. See `OriginalPhotoFile`.
 	public var stagedOriginalURL: URL?
 	public var cachingKey: String {
 		return id.uuidString + ".png"
