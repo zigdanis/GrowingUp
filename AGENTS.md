@@ -19,6 +19,10 @@ GitHub's macOS runners are shared by all of Danis's repositories (about five at 
 - **Iterate on compile errors and failing unit tests on MacPro, not by pushing.** From Linux, copy the worktree without `marketing/` to a scratch directory over `ssh macpro.remote` (rsync), build there with `xcodebuild build-for-testing`, and delete the directory afterwards. A build takes no simulator slot but counts toward MacPro's health; running the tests takes the slot. The `simulator-queue` skill covers both; use `-only-testing` for the touched classes. Push once the build and those tests pass.
 - **Heavy jobs only on request:** Duo UI journeys (above); the Simulator App build, which `scripts/simulator-app.sh` dispatches itself when an agent needs the app; TestFlight, only when a release is authorized. Never rerun a green job for an unchanged commit; superseded runs on the same branch cancel themselves.
 
+## Data Migrations
+
+- When an update must migrate or merge user data and it can take noticeable time, show a full-screen progress screen like Telegram's "Optimizing Database" ([reference](migrations/progress-screen-reference.png)): app icon, a short title, one line on why, "keep the app open" and a percentage progress bar. It builds trust and makes the switch from the old data to the new one easier to organize.
+
 ## Code Style
 
 - Grow the system in layers. Start from the smallest version that works end to end, and add each new capability on top of a product that already works. Never trade a working product for unfinished complexity.
