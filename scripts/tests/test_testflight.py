@@ -281,3 +281,29 @@ class TestflightNotesTest(unittest.TestCase):
                                          {'source_sha': 'a' * 40, 'operation': 'deploy'})
         self.assertIn('https://example.test/run/123', output.getvalue())
         self.assertIn('already queued', warning.getvalue())
+
+
+class MatchDeployKeyTest(unittest.TestCase):
+    VARIABLES = {'variables': [{'name': 'MATCH_GIT_URL', 'value': 'git@github.com:owner/certs.git'},
+                               {'name': 'MATCH_GIT_DEPLOY_KEY', 'value': 'ssh-ed25519 AAAAexpected comment'}]}
+
+    def check(self, keys, variables=VARIABLES):
+        with (patch.object(testflight, 'api', return_value=variables),
+              patch.object(testflight, 'gh', return_value=json.dumps(keys)) as gh,
+              contextlib.redirect_stdout(io.StringIO())):
+            testflight.require_match_deploy_key()
+        gh.assert_called_once_with('api', 'repos/owner/certs/keys?per_page=100')
+
+    def test_accepts_the_registered_public_key(self):
+        self.check([{'key': 'ssh-ed25519 AAAAother'}, {'key': 'ssh-ed25519 AAAAexpected'}])
+
+    def test_refuses_a_certificates_repository_without_that_key(self):
+        for keys in ([], [{'key': 'ssh-ed25519 AAAAother'}]):
+            with self.subTest(keys=keys), self.assertRaisesRegex(RuntimeError, 'owner/certs has no deploy key'):
+                self.check(keys)
+
+    def test_refuses_missing_variables_before_querying_keys(self):
+        with (patch.object(testflight, 'api', return_value={'variables': self.VARIABLES['variables'][:1]}),
+              patch.object(testflight, 'gh') as gh, self.assertRaisesRegex(RuntimeError, 'MATCH_GIT_DEPLOY_KEY')):
+            testflight.require_match_deploy_key()
+        gh.assert_not_called()

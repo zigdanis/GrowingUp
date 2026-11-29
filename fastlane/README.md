@@ -48,6 +48,15 @@ numbers in the developer's working copy.
 - Cloud: `scripts/testflight setup cloud` checks the existing master-only
   `testflight` GitHub environment. Keep Apple/Match credentials in that environment;
   `scripts/testflight-secrets.py` securely imports them when setup is needed.
+- Cloud Match access: Actions clone `zigdanis/zigdanis-certificates` with a read-only
+  deploy key there named "GrowingUp TestFlight (GitHub Actions)". Its private half is
+  the `testflight` secret `MATCH_GIT_PRIVATE_KEY`; its public half is the repository
+  variable `MATCH_GIT_DEPLOY_KEY`, which `setup cloud` (and every cloud command) checks
+  against the repository's deploy keys. To rotate it, create an ed25519 pair in an
+  owner-only temporary directory, add the public half as a read-only deploy key, then
+  `gh secret set MATCH_GIT_PRIVATE_KEY --env testflight < key`,
+  `gh variable set MATCH_GIT_DEPLOY_KEY --body "$(cut -d' ' -f1,2 key.pub)"`, delete
+  the old deploy key and the temporary files.
 
 ## Continue or inspect a release
 
