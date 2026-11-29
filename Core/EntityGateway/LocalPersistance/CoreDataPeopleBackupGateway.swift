@@ -216,10 +216,11 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 	}
 
 	/// What makes two people the same when their identifiers differ, as when someone was added again by hand after a
-	/// reinstall: the same name, ignoring case and surrounding spaces, and the same day of birth.
+	/// reinstall: the same name, ignoring case and surrounding spaces, and the same day of birth, named as the Gregorian
+	/// calendar names it here, so no other calendar of the device, such as the Japanese one, whose year 2 is both Heisei 2,
+	/// 1990, and Reiwa 2, 2020, makes two days one.
 	static func matchKey(name: String, birthday: Date) -> String {
-		let day = Calendar.current.dateComponents([.year, .month, .day], from: birthday)
 		let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-		return "\(normalized)|\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"
+		return "\(normalized)|\(CalendarDay(date: birthday).isoString)"
 	}
 }

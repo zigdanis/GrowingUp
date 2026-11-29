@@ -111,11 +111,13 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 	private func reconciled(_ parameters: AddPersonParameters, editing baseline: Person, over stored: Person) throws -> AddPersonParameters {
 		let photosDiverged = photosDiffer(stored, from: baseline)
 		let fieldsDiverged =
-			!isSameInstant(stored.birthday, baseline.birthday) || stored.name != baseline.name
+			!isSameInstant(stored.birthday, baseline.birthday) || trimmed(stored.name) != trimmed(baseline.name)
 			|| stored.celebratesBirthdays != baseline.celebratesBirthdays || stored.isOnWidget != baseline.isOnWidget
 		guard photosDiverged || fieldsDiverged else { return parameters }
 		var merged = parameters
-		merged.name = try merge(parameters.name, baseline: baseline.name, stored: stored.name, matches: ==)
+		// The editor saves its name trimmed, so a name stored with spaces around it, as before names were trimmed, is no
+		// change of its own.
+		merged.name = try merge(parameters.name, baseline: baseline.name, stored: stored.name) { trimmed($0) == trimmed($1) }
 		merged.celebratesBirthdays = try merge(
 			parameters.celebratesBirthdays, baseline: baseline.celebratesBirthdays, stored: stored.celebratesBirthdays, matches: ==)
 		merged.isOnWidget = try merge(parameters.isOnWidget, baseline: baseline.isOnWidget, stored: stored.isOnWidget, matches: ==)
@@ -126,9 +128,11 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 			merged.timeOfBirth = birthday
 		}
 		guard photosDiverged else {
-			// This edit's photos, chosen with its own birthday, now saved with the one the other edit stored.
+			// This edit's photos, chosen with its own birthday, now saved with the one the other edit stored. They are checked
+			// as this edit saw them, against the birthday it opened them with, as an age ahead of today it left alone may be.
 			guard !isSameInstant(birthday, chosenBirthday) else { return merged }
-			let photos = try parameters.savedTimeline(replacing: stored.photos, storedBirthday: stored.birthday, now: now(), calendar: calendar)
+			let photos = try parameters.savedTimeline(
+				replacing: stored.photos, storedBirthday: baseline.birthday, now: now(), calendar: calendar)
 			try ensureBirthdayKeepsPrimaryPhoto(of: photos.map(\.photo), from: chosenBirthday, to: birthday)
 			return merged
 		}
@@ -144,6 +148,11 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 		guard !matches(stored, baseline) else { return incoming }
 		guard matches(incoming, baseline) || matches(incoming, stored) else { throw CoreError.personChanged }
 		return stored
+	}
+
+	/// `name` without the spaces and line breaks around it, as the editor saves it.
+	private func trimmed(_ name: String) -> String {
+		name.trimmingCharacters(in: .whitespacesAndNewlines)
 	}
 
 	/// Whether two birthdays are the same in the whole seconds the store keeps of them.

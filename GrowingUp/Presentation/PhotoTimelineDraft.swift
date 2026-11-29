@@ -26,6 +26,9 @@ struct PhotoTimelineDraft: Equatable {
 	private var widgetPictures: [UUID: PersonImage] = [:]
 	/// The photos whose picture in `widgetPictures` was derived rather than framed by hand or saved earlier.
 	private var derivedWidgetPhotoIDs: Set<UUID> = []
+	/// The age each photo dated by one was given, as it was saved or last dated in this session, which a younger birthday
+	/// may bring down for now; a birthday moved back gives it back. See `requestedAgeYears(of:)`.
+	private var requestedAges: [UUID: Int] = [:]
 	/// When a picture set without a selected photo, as by a test, counts as added.
 	private let now: Date
 
@@ -44,6 +47,9 @@ struct PhotoTimelineDraft: Equatable {
 		}
 		stored = drafts
 		self.now = now
+		for draft in drafts where draft.precision == .age {
+			requestedAges[draft.id] = draft.ageYears
+		}
 		let primary = person.flatMap {
 			PersonPhoto.primary(of: drafts.map(\.photo), birthday: $0.birthDay(in: calendar), today: .today(now: now, calendar: calendar), calendar: calendar)
 		}
@@ -114,6 +120,7 @@ struct PhotoTimelineDraft: Equatable {
 	mutating func replaceSelected(with draft: PersonPhotoDraft) {
 		commit()
 		if let index = stored.firstIndex(where: { $0.id == selectedID }) {
+			requestedAges[stored[index].id] = nil
 			stored[index] = draft
 		} else {
 			stored.append(draft)
@@ -127,6 +134,7 @@ struct PhotoTimelineDraft: Equatable {
 		commit()
 		stored.removeAll { $0.id == id }
 		forgetWidgetPicture(of: id)
+		requestedAges[id] = nil
 		guard selectedID == id || selectedID == nil else { return }
 		assignSelection(nil)
 		assignSelection(primary(birthday: birthday, today: today, calendar: calendar)?.id)
@@ -173,6 +181,20 @@ struct PhotoTimelineDraft: Equatable {
 			appImage = stored[index].appImage
 			originalImage = stored[index].originalImage
 		}
+	}
+
+	// MARK: - Requested ages
+
+	/// The age the photo with `id` was dated at, as it was saved or last dated in this session, before any birthday the
+	/// person has not reached it with brought it down; nil for a photo not dated by an age.
+	func requestedAgeYears(of id: UUID) -> Int? {
+		requestedAges[id]
+	}
+
+	/// Notes the date the photo with `id` was given by hand: an age it should keep whenever the birthday allows, or for
+	/// any other date, none.
+	mutating func noteRequestedDate(of id: UUID, precision: PhotoDatePrecision, ageYears: Int?) {
+		requestedAges[id] = precision == .age ? ageYears : nil
 	}
 
 	// MARK: - Widget picture

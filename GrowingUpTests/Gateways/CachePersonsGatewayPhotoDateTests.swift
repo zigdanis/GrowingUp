@@ -93,4 +93,47 @@ final class CachePersonsGatewayPhotoDateTests: XCTestCase {
 			XCTAssertEqual($0 as? CoreError, .invalidPhotoDate, "Dated anew")
 		}
 	}
+
+	/// Dated December 2026 and 2027 on December 1 in Tokyo, then opened on November 28 in Los Angeles, where both still
+	/// lie ahead: a corrected birthday saves them as they are, since neither moves with it. Another photo dated ahead, or
+	/// one of them dated anew, is still refused.
+	func testAStoredMonthOrYearAheadOfTodaySavesAsItIsWhenTheBirthdayChanges() async throws {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = .gmt
+		let noon = { (year: Int, month: Int, day: Int) in calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))! }
+		let now = noon(2026, 11, 28)
+		sut = CachePersonsGateway(coreDataGateway: coreDataGatewaySpy, imageStore: imageStoreSpy, calendar: calendar, now: { now })
+		let december = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .month, takenDay: CalendarDay(year: 2026, month: 12, day: 1), source: .manual, addedAt: now)
+		let nextYear = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .year, takenDay: CalendarDay(year: 2027, month: 1, day: 1), source: .manual,
+			addedAt: now.addingTimeInterval(1))
+		let stored = Person(
+			id: UUID(), name: "John", birthday: noon(2020, 3, 15), appPicId: nextYear.appPicId, widgetPicId: nil, isOnWidget: false,
+			createdDate: now, photos: [december, nextYear])
+		coreDataGatewaySpy.library = [stored]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(stored)
+		func corrected(_ photos: [PersonPhotoDraft]) -> AddPersonParameters {
+			AddPersonParameters(
+				name: "John", dayOfBirth: noon(2020, 3, 10), timeOfBirth: noon(2020, 3, 10), appImage: PersonImage(id: nextYear.appPicId),
+				widgetImage: nil, isOnWidget: false, photos: photos)
+		}
+
+		_ = try await sut.edit(person: stored, with: corrected(stored.photos.map(PersonPhotoDraft.init)))
+
+		let written = try XCTUnwrap(coreDataGatewaySpy.addPersonParameters)
+		XCTAssertEqual(written.combinedDate(in: calendar), noon(2020, 3, 10), "The corrected birthday is saved")
+		XCTAssertEqual(written.photos?.map(\.photo), stored.photos, "with the photos as they were")
+		let newcomer = PersonPhotoDraft(
+			id: UUID(), appImage: PersonImage(id: UUID()), precision: .month, takenDay: CalendarDay(year: 2026, month: 12, day: 1), source: .manual,
+			addedAt: now)
+		var redated = PersonPhotoDraft(december)
+		redated.takenDay = CalendarDay(year: 2027, month: 2, day: 1)
+		for (change, photos) in [("A new photo", stored.photos.map(PersonPhotoDraft.init) + [newcomer]), ("Dated anew", [redated, PersonPhotoDraft(nextYear)])]
+		{
+			XCTAssertThrowsError(try corrected(photos).savedTimeline(replacing: stored.photos, storedBirthday: stored.birthday, now: now, calendar: calendar)) {
+				XCTAssertEqual($0 as? CoreError, .invalidPhotoDate, change)
+			}
+		}
+	}
 }

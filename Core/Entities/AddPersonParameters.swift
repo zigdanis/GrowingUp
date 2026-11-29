@@ -50,12 +50,14 @@ public extension AddPersonParameters {
 
 	/// The day of `dayOfBirth` and the time of `timeOfBirth` as `calendar` counts them, with the era, which the year of a
 	/// calendar such as the Japanese one needs to name a single year: without it, Heisei 2, 1990, would read as Reiwa 2,
-	/// 2020.
+	/// 2020. A leap month, as the Chinese calendar has, is kept too: without it, March 22, 2023, the first day of the leap
+	/// second month, would read as the first day of the ordinary second month, February 20.
 	func dateComponents(in calendar: Calendar = .current) -> DateComponents {
 		var components = DateComponents()
 		let yearMonthDay = calendar.dateComponents([.era, .year, .month, .day], from: dayOfBirth)
 		let hourMinuteSecond = calendar.dateComponents([.hour, .minute, .second], from: timeOfBirth)
 		components.setValue(yearMonthDay.era, for: .era)
+		components.isLeapMonth = yearMonthDay.isLeapMonth
 		components.setValue(yearMonthDay.year, for: .year)
 		components.setValue(yearMonthDay.month, for: .month)
 		components.setValue(yearMonthDay.day, for: .day)
@@ -66,7 +68,14 @@ public extension AddPersonParameters {
 	}
 
 	/// The birthday as the store keeps it: the day of `dayOfBirth` at the time of `timeOfBirth`, in whole seconds.
+	///
+	/// One instant for both, as the editor sends and a birthday left alone keeps, is that instant itself: taking it apart
+	/// and putting it back together could move it, as to the first of the two hours a clock repeats when daylight saving
+	/// time ends.
 	func combinedDate(in calendar: Calendar = .current) -> Date {
+		guard dayOfBirth != timeOfBirth else {
+			return Date(timeIntervalSinceReferenceDate: floor(dayOfBirth.timeIntervalSinceReferenceDate))
+		}
 		let components = dateComponents(in: calendar)
 		guard let combined = calendar.date(from: components) else {
 			Logging.logError(CoreError.failedToCreateDate)
@@ -103,8 +112,9 @@ public extension AddPersonParameters {
 	/// precision, such as an age beyond `PersonPhoto.maximumAgeYears`, or a month, a year or an age that starts after
 	/// today, such as an age the person has not reached; see `PersonPhoto.hasApproximateDateAhead(of:birthday:calendar:)`.
 	///
-	/// A photo `current` holds with the same date, saved with a person born on the same day, saves as it is even ahead of
-	/// today: today moved back since it was dated, as after a flight west on the birthday that reached its age.
+	/// A photo `current` holds with the same date saves as it is even ahead of today: today moved back since it was dated,
+	/// as after a flight west. An age, which moves with the birthday, does only when the person was saved born on the same
+	/// day, as on the birthday that reached it; a month or a year, which does not, whatever the birthday now is.
 	func savedTimeline(
 		replacing current: [PersonPhoto], storedBirthday: Date? = nil, now: Date = Date(), calendar: Calendar = .current
 	) throws -> [PersonPhotoDraft] {
@@ -117,9 +127,11 @@ public extension AddPersonParameters {
 		let isSameBirthday = storedBirthday.map { CalendarDay(date: $0, calendar: calendar) == birthday } ?? false
 		let stored = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 		for draft in timeline where draft.photo.hasApproximateDateAhead(of: today, birthday: birthday, calendar: calendar) {
-			guard isSameBirthday, let kept = stored[draft.id], kept.precision == draft.precision, kept.takenDay == draft.takenDay,
-				kept.ageYears == draft.ageYears
-			else { throw CoreError.invalidPhotoDate }
+			let keptUnchanged = stored[draft.id].map {
+				$0.precision == draft.precision && $0.takenDay == draft.takenDay && $0.ageYears == draft.ageYears
+			}
+			let allowedWhileAhead = keptUnchanged == true && (draft.precision == .age ? isSameBirthday : storedBirthday != nil)
+			guard allowedWhileAhead else { throw CoreError.invalidPhotoDate }
 		}
 		return timeline
 	}

@@ -363,3 +363,62 @@ extension CoreDataPhotoTimelineTests {
 		XCTAssertEqual(remaining.photos.count, 2)
 	}
 }
+
+/// A birthday left alone saves as it was, on any calendar, and one edited keeps its era and leap month.
+extension CoreDataPhotoTimelineTests {
+	/// March 22, 2023 is the first day of the leap second month of the Chinese calendar: saved on the Gregorian calendar,
+	/// then renamed on the Chinese one without touching the birthday, it stays March 22, never the first day of the
+	/// ordinary second month, February 20.
+	func testARenameOnTheChineseCalendarKeepsABirthdayInALeapMonth() throws {
+		var gregorian = Calendar(identifier: .gregorian)
+		gregorian.timeZone = .gmt
+		var chinese = Calendar(identifier: .chinese)
+		chinese.timeZone = .gmt
+		let born = try XCTUnwrap(gregorian.date(from: DateComponents(year: 2023, month: 3, day: 22, hour: 12)))
+		XCTAssertEqual(chinese.dateComponents([.month, .day], from: born).isLeapMonth, true)
+		let now = Date(timeIntervalSince1970: 1_795_867_200)
+		let context = stack.persistentContainer.viewContext
+		let renamed = try context.performAndWait {
+			let record = CoreDataPerson(context: context)
+			try record.populate(with: parameters(photos: [], born: born), now: now, calendar: gregorian)
+			var rename = parameters(photos: [], born: record.birthdate)
+			rename.name = "Mila"
+			try record.populate(with: rename, now: now, calendar: chinese)
+			try context.save()
+			return record.person
+		}
+		XCTAssertEqual(renamed.name, "Mila")
+		XCTAssertEqual(renamed.birthday, born, "Not February 20, 2023")
+	}
+
+	/// A time picked for a birthday in a leap month of the Chinese calendar keeps that day.
+	func testATimeEditedOnTheChineseCalendarKeepsALeapMonth() throws {
+		var chinese = Calendar(identifier: .chinese)
+		chinese.timeZone = .gmt
+		var gregorian = Calendar(identifier: .gregorian)
+		gregorian.timeZone = .gmt
+		let day = try XCTUnwrap(gregorian.date(from: DateComponents(year: 2023, month: 3, day: 22, hour: 12)))
+		let time = try XCTUnwrap(gregorian.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 15, minute: 30)))
+		let edited = AddPersonParameters(name: "Mia", dayOfBirth: day, timeOfBirth: time, appImage: nil, widgetImage: nil, isOnWidget: false)
+
+		XCTAssertEqual(edited.dateComponents(in: chinese).isLeapMonth, true)
+		XCTAssertEqual(
+			edited.combinedDate(in: chinese), gregorian.date(from: DateComponents(year: 2023, month: 3, day: 22, hour: 15, minute: 30)))
+	}
+
+	/// 1:30 comes twice in New York on November 1, 2026, when daylight saving time ends: a birthday at the second 1:30,
+	/// left alone, stays at it rather than move an hour back to the first.
+	func testABirthdayLeftAloneKeepsTheRepeatedHourItIsIn() throws {
+		var newYork = Calendar(identifier: .gregorian)
+		newYork.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+		// 06:30 UTC, 1:30 EST, an hour after 1:30 EDT.
+		let born = Date(timeIntervalSince1970: 1_793_514_600)
+		let unchanged = AddPersonParameters(name: "Mia", dayOfBirth: born, timeOfBirth: born, appImage: nil, widgetImage: nil, isOnWidget: false)
+
+		XCTAssertEqual(unchanged.combinedDate(in: newYork), born)
+		let subsecond = born.addingTimeInterval(0.75)
+		XCTAssertEqual(
+			AddPersonParameters(name: "Mia", dayOfBirth: subsecond, timeOfBirth: subsecond, appImage: nil, widgetImage: nil, isOnWidget: false)
+				.combinedDate(in: newYork), born, "In whole seconds")
+	}
+}

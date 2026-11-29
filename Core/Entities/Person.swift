@@ -78,14 +78,26 @@ public struct Person: Equatable, Hashable, Sendable {
 		PersonPhoto.timeline(of: photos, birthday: birthDay(in: calendar), today: today, calendar: calendar)
 	}
 
-	/// The photo that stands for the person today; see `PersonPhoto.primary(of:birthday:today:calendar:)`.
+	/// The photo that stands for the person today: the one whose portrait is `appPicId`, which a save or a restore stored
+	/// together with the widget picture framed from it, so the app and the widget show the same photo even once the day
+	/// of birth reads differently here, as after a flight across time zones. Without such a photo, as for a timeline
+	/// nobody has saved yet, it is `PersonPhoto.primary(of:birthday:today:calendar:)`.
 	public func primaryPhoto(today: CalendarDay, calendar: Calendar = .current) -> PersonPhoto? {
-		PersonPhoto.primary(of: photos, birthday: birthDay(in: calendar), today: today, calendar: calendar)
+		storedPrimaryPhoto ?? PersonPhoto.primary(of: photos, birthday: birthDay(in: calendar), today: today, calendar: calendar)
 	}
 
-	/// The photo that shows the person on `referenceDay`; see `PersonPhoto.photo(on:of:birthday:today:calendar:)`.
+	/// The photo that shows the person on `referenceDay`: from today on the primary photo, see
+	/// `primaryPhoto(today:calendar:)`, and before it `PersonPhoto.photo(on:of:birthday:today:calendar:)`.
 	public func photo(for referenceDay: CalendarDay, today: CalendarDay, calendar: Calendar = .current) -> PersonPhoto? {
-		PersonPhoto.photo(on: referenceDay, of: photos, birthday: birthDay(in: calendar), today: today, calendar: calendar)
+		let birthDay = birthDay(in: calendar)
+		if referenceDay >= today, referenceDay >= birthDay, let storedPrimaryPhoto { return storedPrimaryPhoto }
+		return PersonPhoto.photo(on: referenceDay, of: photos, birthday: birthDay, today: today, calendar: calendar)
+	}
+
+	/// The photo whose portrait is the stored `appPicId`; nil when no photo has it.
+	private var storedPrimaryPhoto: PersonPhoto? {
+		guard let appPicId else { return nil }
+		return photos.first { $0.appPicId == appPicId }
 	}
 
 	public var dateComponents: DateComponents {
@@ -98,9 +110,9 @@ public struct Person: Equatable, Hashable, Sendable {
 		return AgeCalculator.ageComponents(from: birthday, to: date)
 	}
 
+	/// The start of the day of birth; the era and a leap month, as the Japanese and Chinese calendars have, are kept.
 	public var dayOfBirth: Date {
-		let dayComponents = Calendar.current.dateComponents([.era, .year, .month, .day], from: birthday)
-		return Calendar.current.date(from: dayComponents) ?? Date()
+		Calendar.current.startOfDay(for: birthday)
 	}
 
 	public var timeOfBirth: Date {

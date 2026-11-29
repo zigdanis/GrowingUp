@@ -343,4 +343,18 @@ extension CoreDataPeopleBackupGatewayTests {
 		XCTAssertEqual(try target.storedPeople().first?.photos.map(\.id), [photo.id])
 		XCTAssertEqual(try target.photoFiles().count, 1)
 	}
+
+	/// People match by name and the Gregorian day of birth, whatever calendar the device uses: June 1 of Heisei 2, 1990,
+	/// and of Reiwa 2, 2020, share a year, a month and a day on the Japanese calendar, yet stay two birthdays.
+	func testPeopleMatchByTheGregorianDayOfBirthOnAnyCalendar() throws {
+		var japanese = Calendar(identifier: .japanese)
+		japanese.timeZone = .current
+		let heisei2 = try XCTUnwrap(japanese.date(from: DateComponents(era: 235, year: 2, month: 6, day: 1, hour: 12)))
+		let reiwa2 = try XCTUnwrap(japanese.date(from: DateComponents(era: 236, year: 2, month: 6, day: 1, hour: 12)))
+		XCTAssertEqual(
+			japanese.dateComponents([.year, .month, .day], from: heisei2), japanese.dateComponents([.year, .month, .day], from: reiwa2))
+
+		XCTAssertEqual(CoreDataPeopleBackupGateway.matchKey(name: " Mia ", birthday: heisei2), "mia|1990-06-01")
+		XCTAssertEqual(CoreDataPeopleBackupGateway.matchKey(name: "Mia", birthday: reiwa2), "mia|2020-06-01")
+	}
 }

@@ -87,26 +87,34 @@ extension PersonEditorPresenter {
 	/// nothing.
 	func updatePhotoDate(id: UUID, precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?, source: PhotoDateSource) {
 		guard precision != .age || ageYears != nil else { return }
+		guard photos.contains(where: { $0.id == id }) else { return }
 		let oldest = maximumPhotoAge
+		let years = precision == .age ? ageYears.map { min(max($0, 0), oldest) } : nil
 		timeline.update(id) { draft in
 			draft.precision = precision
 			draft.takenDay = precision == .day || precision == .month || precision == .year ? takenDay : nil
-			draft.ageYears = precision == .age ? ageYears.map { min(max($0, 0), oldest) } : nil
+			draft.ageYears = years
 			draft.source = precision == .none ? .unspecified : source
 		}
+		timeline.noteRequestedDate(of: id, precision: precision, ageYears: years)
 		syncWidgetPicture()
 	}
 
-	/// Brings every photo dated at an age the person has not reached, as one dated at six once the birthday moves a year
-	/// later, down to `maximumPhotoAge`, so no photo is dated ahead of today, which no save accepts, and the primary photo,
-	/// with the widget picture, moves as the new dates say.
+	/// Dates every photo dated by an age at the age it was given, as saved or last dated in this session, or at
+	/// `maximumPhotoAge` when the person has not reached that age with the edited birthday: one dated at six comes down
+	/// to five once the birthday moves a year later, so no photo is dated ahead of today, which no save accepts, and goes
+	/// back to six when the birthday moves back. The primary photo, with the widget picture, moves as the dates say.
 	func keepPhotoAgesReached() {
 		let oldest = maximumPhotoAge
-		let ahead = photos.filter { $0.precision == .age && ($0.ageYears ?? 0) > oldest }
-		guard !ahead.isEmpty else { return }
-		for draft in ahead {
-			timeline.update(draft.id) { $0.ageYears = oldest }
+		var changed = false
+		for draft in photos where draft.precision == .age {
+			guard let requested = timeline.requestedAgeYears(of: draft.id) ?? draft.ageYears else { continue }
+			let years = min(requested, oldest)
+			guard years != draft.ageYears else { continue }
+			timeline.update(draft.id) { $0.ageYears = years }
+			changed = true
 		}
+		guard changed else { return }
 		syncWidgetPicture()
 	}
 

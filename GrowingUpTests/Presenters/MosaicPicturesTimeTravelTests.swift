@@ -132,6 +132,49 @@ final class MosaicPicturesTimeTravelTests: XCTestCase {
 		XCTAssertNotEqual(before, after, "A new today reloads the tiles, whose primary photo may change with it")
 	}
 
+	/// Born at 00:30 UTC on June 15, 2010, with a photo dated at ten and one taken on June 14, 2020, added later: in UTC,
+	/// where the person was saved, ten falls on June 15, 2020, so that photo is primary and the widget was framed from it.
+	/// In Los Angeles the person was born on June 14, so the June 14 photo would rank last; the app keeps the photo stored
+	/// as primary, which the widget shows, today and on any later day, while an earlier day still shows its own photo.
+	func testAfterAFlightWestTheAppKeepsThePhotoTheWidgetShows() throws {
+		var utc = Calendar(identifier: .gregorian)
+		utc.timeZone = .gmt
+		var losAngeles = Calendar(identifier: .gregorian)
+		losAngeles.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+		let added = Date(timeIntervalSince1970: 1_700_000_000)
+		let baby = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .day, takenDay: CalendarDay(year: 2011, month: 1, day: 1), addedAt: added)
+		let atTen = PersonPhoto(id: UUID(), appPicId: UUID(), precision: .age, ageYears: 10, addedAt: added.addingTimeInterval(1))
+		let june14 = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .day, takenDay: CalendarDay(year: 2020, month: 6, day: 14), addedAt: added.addingTimeInterval(2))
+		var person = Person.createPerson()
+		person.birthday = try XCTUnwrap(utc.date(from: DateComponents(year: 2010, month: 6, day: 15, minute: 30)))
+		person.photos = [baby, atTen, june14]
+		XCTAssertEqual(
+			PersonPhoto.primary(of: person.photos, birthday: person.birthDay(in: utc), today: today, calendar: utc), atTen,
+			"Saved in UTC with the photo at ten as primary")
+		person.appPicId = atTen.appPicId
+		XCTAssertEqual(person.birthDay(in: losAngeles), CalendarDay(year: 2010, month: 6, day: 14))
+		XCTAssertEqual(
+			PersonPhoto.primary(of: person.photos, birthday: person.birthDay(in: losAngeles), today: today, calendar: losAngeles), june14,
+			"Ranked anew in Los Angeles, the June 14 photo would win")
+
+		let later = today.adding(days: 40)
+		XCTAssertEqual(person.primaryPhoto(today: today, calendar: losAngeles), atTen)
+		XCTAssertEqual(person.photo(for: today, today: today, calendar: losAngeles), atTen)
+		XCTAssertEqual(person.photo(for: later, today: today, calendar: losAngeles), atTen)
+		XCTAssertEqual(
+			PersonPictureCandidates.ids(of: person, on: nil, today: today, calendar: losAngeles), [atTen.appPicId, person.widgetPicId].compactMap { $0 },
+			"The app shows the photo the widget was framed from")
+		XCTAssertEqual(PersonPictureCandidates.ids(of: person, on: later, today: today, calendar: losAngeles), [atTen.appPicId])
+		XCTAssertEqual(
+			PersonPictureCandidates.ids(of: person, on: CalendarDay(year: 2015, month: 1, day: 1), today: today, calendar: losAngeles), [baby.appPicId],
+			"An earlier day still shows the photo taken by then")
+
+		person.appPicId = UUID()
+		XCTAssertEqual(person.primaryPhoto(today: today, calendar: losAngeles), june14, "Without a stored primary photo, the timeline decides")
+	}
+
 	// MARK: - Helpers
 
 	private var child: Person {

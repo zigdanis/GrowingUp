@@ -73,7 +73,7 @@ final class PersonEditorPresenter {
 		onError: @escaping () -> Void = {}, onMutation: @escaping (PersonMutation) -> Void
 	) {
 		self.calendar = calendar
-		let birthday = person?.birthday ?? Calendar.current.startOfDay(for: now)
+		let birthday = person?.birthday ?? calendar.startOfDay(for: now)
 		self.person = person
 		maximumBirthday = now
 		self.clock = clock
@@ -83,7 +83,7 @@ final class PersonEditorPresenter {
 		self.analytics = analytics
 		name = person?.name ?? ""
 		self.birthday = birthday
-		birthTimeIsKnown = birthday != Calendar.current.startOfDay(for: birthday)
+		birthTimeIsKnown = birthday != calendar.startOfDay(for: birthday)
 		isOnWidget = person?.isOnWidget ?? false
 		celebratesBirthdays = person?.celebratesBirthdays ?? true
 		timeline = PhotoTimelineDraft(person: person, now: now, calendar: calendar)
@@ -109,7 +109,6 @@ final class PersonEditorPresenter {
 	var dayOfBirth: Date {
 		get { birthday }
 		set {
-			let calendar = Calendar.current
 			guard birthTimeIsKnown else {
 				setBirthday(calendar.startOfDay(for: newValue))
 				return
@@ -124,7 +123,7 @@ final class PersonEditorPresenter {
 		get { birthday }
 		set {
 			birthTimeIsKnown = true
-			let time = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+			let time = calendar.dateComponents([.hour, .minute], from: newValue)
 			updateBirthday(day: birthday, hour: time.hour ?? 0, minute: time.minute ?? 0, second: 0)
 		}
 	}
@@ -147,15 +146,34 @@ final class PersonEditorPresenter {
 
 	/// Image identity decides equality here: every newly picked or reframed picture gets a new identifier. The whole
 	/// timeline is saved, with the primary photo's pictures as the main ones; which photo is selected is no change.
+	///
+	/// Once another photo stands for the person, the `.legacy` photo it took over from is saved as an ordinary undated
+	/// one, as the store would save it on this day: a save that reaches the store after midnight then keeps the primary
+	/// photo the editor framed the widget picture from, where a `.legacy` photo would count as taken on the new day and
+	/// take the main picture back. The draft itself keeps the `.legacy` photo, so a save that fails changes nothing.
 	private var parameters: AddPersonParameters {
 		let primary = primaryPhoto
 		return AddPersonParameters(
 			name: trimmedName, dayOfBirth: birthday, timeOfBirth: birthday, appImage: primary?.appImage, widgetImage: widgetImage,
-			isOnWidget: isOnWidget, celebratesBirthdays: celebratesBirthdays, originalImage: primary?.originalImage, photos: timeline.photos)
+			isOnWidget: isOnWidget, celebratesBirthdays: celebratesBirthdays, originalImage: primary?.originalImage,
+			photos: Self.settlingLegacy(timeline.photos, primary: primary))
 	}
 
+	/// `photos` with every `.legacy` photo an ordinary undated one, unless it is `primary`; see `PersonPhoto.settlingLegacy`.
+	private static func settlingLegacy(_ photos: [PersonPhotoDraft], primary: PersonPhotoDraft?) -> [PersonPhotoDraft] {
+		guard let primary, primary.source != .legacy else { return photos }
+		return photos.map { draft in
+			guard draft.source == .legacy else { return draft }
+			var settled = draft
+			settled.source = .unspecified
+			return settled
+		}
+	}
+
+	/// Moves the birthday to the time `hour`, `minute` and `second` on the day of `day`, which keeps its era and leap
+	/// month, as `calendar` counts them, since only the time of that day is set.
 	private func updateBirthday(day: Date, hour: Int, minute: Int, second: Int) {
-		guard let date = Calendar.current.date(bySettingHour: hour, minute: minute, second: second, of: day) else { return }
+		guard let date = calendar.date(bySettingHour: hour, minute: minute, second: second, of: day) else { return }
 		setBirthday(date)
 	}
 
@@ -168,7 +186,7 @@ final class PersonEditorPresenter {
 
 	/// Keeps the birthday in the past; an unknown time stays at midnight.
 	private func clamped(_ date: Date) -> Date {
-		min(date, birthTimeIsKnown ? maximumBirthday : Calendar.current.startOfDay(for: maximumBirthday))
+		min(date, birthTimeIsKnown ? maximumBirthday : calendar.startOfDay(for: maximumBirthday))
 	}
 
 	func load() async {

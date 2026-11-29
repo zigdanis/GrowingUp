@@ -228,4 +228,53 @@ final class CachePersonsGatewayStaleEditTests: XCTestCase {
 		XCTAssertEqual(written.combinedDate(in: utc), later.birthday, "The newer birthday stays")
 		XCTAssertEqual(written.photos?.last?.ageYears, 5)
 	}
+
+	/// Born November 29, 2020, with a photo dated at six, opened on November 28, 2026 west of where the sixth birthday has
+	/// begun, so the age lies ahead of today. One editor corrects the birthday to November 28; another, opened before,
+	/// only renames the person. Its photos are checked against the birthday it opened them with, which they were saved
+	/// with, so the new name saves with the corrected birthday and the photo at six.
+	func testANameFromAStaleEditorSavesBesideAnAgeAheadOfTodayAndTheCorrectedBirthday() async throws {
+		let now = noon(2026, 11, 28)
+		sut = CachePersonsGateway(coreDataGateway: coreDataGatewaySpy, imageStore: imageStoreSpy, calendar: utc, now: { now })
+		let atSix = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .age, ageYears: 6, source: .manual,
+			addedAt: noon(2026, 11, 27))
+		let stale = Person(
+			id: UUID(), name: "John", birthday: noon(2020, 11, 29), appPicId: atSix.appPicId, widgetPicId: UUID(), isOnWidget: false,
+			createdDate: noon(2024, 1, 1), originalPicId: atSix.originalPicId, appPicCrop: atSix.appPicCrop, photos: [atSix])
+		XCTAssertTrue(
+			atSix.hasApproximateDateAhead(of: .today(now: now, calendar: utc), birthday: stale.birthDay(in: utc), calendar: utc))
+		var corrected = stale
+		corrected.birthday = noon(2020, 11, 28)
+		coreDataGatewaySpy.library = [corrected]
+		var renamed = corrected
+		renamed.name = "Johnny"
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(renamed)
+
+		_ = try await sut.edit(person: stale, with: staleEdit(of: stale) { $0.name = "Johnny" })
+
+		let written = try XCTUnwrap(coreDataGatewaySpy.addPersonParameters)
+		XCTAssertEqual(written.name, "Johnny", "The new name is saved")
+		XCTAssertEqual(written.combinedDate(in: utc), corrected.birthday, "The corrected birthday stays")
+		XCTAssertEqual(written.photos?.map(\.photo), [atSix], "The photo at six stays")
+		XCTAssertEqual(written.widgetImage?.id, stale.widgetPicId)
+	}
+
+	/// A name stored with spaces around it, as before names were trimmed, which another edit saved trimmed while turning
+	/// the celebrations off: a new name from an editor opened before is no conflict with that.
+	func testANameStoredWithSpacesAroundItIsNoConflictOnceAnotherEditTrimmedIt() async throws {
+		var stale = staleWithBirthday()
+		stale.name = " John\n"
+		var trimmed = stale
+		trimmed.name = "John"
+		trimmed.celebratesBirthdays = false
+		coreDataGatewaySpy.library = [trimmed]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(trimmed)
+
+		_ = try await sut.edit(person: stale, with: staleEdit(of: stale) { $0.name = "Johnny" })
+
+		let written = try XCTUnwrap(coreDataGatewaySpy.addPersonParameters)
+		XCTAssertEqual(written.name, "Johnny")
+		XCTAssertFalse(written.celebratesBirthdays, "The celebrations the other edit turned off stay off")
+	}
 }

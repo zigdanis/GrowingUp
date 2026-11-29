@@ -191,8 +191,9 @@ extension PersonPhoto {
 	/// A photo whose precision lacks the value it needs counts as undated.
 	///
 	/// Every dated photo ranks by `unclampedAnchorDay(birthday:calendar:)`, never by a day clamped to today: a day that
-	/// moved with the clock would carry a photo ahead of today past the others one midnight after another, and the app,
-	/// which saved its main picture on one day, and the widget, which reads the timeline on the next, would disagree.
+	/// moved with the clock would carry a photo ahead of today past the others one midnight after another, and the app's
+	/// mosaic and the person's page, which read the timeline anew each day, would stop showing the photo whose picture the
+	/// widget keeps in the stored `widgetPicId`, saved on the day it was chosen.
 	private static func chronology(
 		of photos: [PersonPhoto], birthday: CalendarDay, calendar: Calendar
 	) -> (dated: [Anchored], undated: [PersonPhoto]) {
