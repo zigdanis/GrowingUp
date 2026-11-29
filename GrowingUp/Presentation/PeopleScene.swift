@@ -108,7 +108,9 @@ struct PeopleScene: View {
 			await backup.lookForBackupToRestore(libraryIsEmpty: presenter.persons.isEmpty)
 		}
 		.task(
-			id: MosaicPicturesRequest(persons: presenter.persons, referenceDay: presenter.referenceClock.day, today: presenter.referenceClock.today)
+			id: MosaicPicturesRequest(
+				persons: presenter.persons, referenceDay: presenter.referenceClock.day, today: presenter.referenceClock.today,
+				calendarIdentity: presenter.referenceClock.calendarIdentity)
 		) {
 			let clock = presenter.referenceClock
 			await pictures.load(presenter.persons, referenceDay: clock.day, today: clock.today)

@@ -14,7 +14,17 @@ extension PersonEditorPresenter {
 	/// The photos in timeline order: dated ones from the earliest, then undated ones as they were added.
 	var orderedPhotos: [PersonPhotoDraft] { timeline.ordered(birthday: birthDay, today: photoToday, calendar: calendar) }
 
-	var primaryPhoto: PersonPhotoDraft? { timeline.primary(birthday: birthDay, today: photoToday, calendar: calendar) }
+	/// The photo that stands for the person: the one they were saved with while the birthday and every photo's date are
+	/// as saved, else the latest dated one; see `PhotoTimelineDraft.primary(birthday:today:calendar:keepsSaved:)`.
+	var primaryPhoto: PersonPhotoDraft? {
+		timeline.primary(birthday: birthDay, today: photoToday, calendar: calendar, keepsSaved: keepsSavedBirthday)
+	}
+
+	/// Whether the birthday is the one the person was saved with, in the whole seconds the store keeps.
+	var keepsSavedBirthday: Bool {
+		guard let saved = person?.birthday else { return false }
+		return floor(saved.timeIntervalSinceReferenceDate) == floor(birthday.timeIntervalSinceReferenceDate)
+	}
 
 	var primaryPhotoID: UUID? { primaryPhoto?.id }
 
@@ -29,7 +39,8 @@ extension PersonEditorPresenter {
 	/// after midnight is not one from the future. No photo may be dated later. It reads `observedToday`, so a view
 	/// showing it redraws at midnight.
 	var photoToday: CalendarDay {
-		max(CalendarDay(date: maximumBirthday, calendar: calendar), observedToday, CalendarDay.today(now: clock(), calendar: calendar))
+		if let savingToday { return savingToday }
+		return max(CalendarDay(date: maximumBirthday, calendar: calendar), observedToday, CalendarDay.today(now: clock(), calendar: calendar))
 	}
 
 	/// The edited day of birth, which dates a photo taken at an age.
@@ -103,19 +114,34 @@ extension PersonEditorPresenter {
 	/// Dates every photo dated by an age at the age it was given, as saved or last dated in this session, or at
 	/// `maximumPhotoAge` when the person has not reached that age with the edited birthday: one dated at six comes down
 	/// to five once the birthday moves a year later, so no photo is dated ahead of today, which no save accepts, and goes
-	/// back to six when the birthday moves back. The primary photo, with the widget picture, moves as the dates say.
+	/// back to six when the birthday moves back, or once midnight makes six reachable again. The primary photo, with the
+	/// widget picture, moves as the dates say.
+	///
+	/// With the day of birth the person was saved with, a photo given the age it was saved at keeps it even when today
+	/// reads as the day before that birthday, as after a flight west: the store accepts that age unchanged, and a new time
+	/// of birth alone moves no photo. Any other age stays within the one reached.
 	func keepPhotoAgesReached() {
 		let oldest = maximumPhotoAge
+		let savedAges = savedPhotoAges
 		var changed = false
 		for draft in photos where draft.precision == .age {
 			guard let requested = timeline.requestedAgeYears(of: draft.id) ?? draft.ageYears else { continue }
-			let years = min(requested, oldest)
+			let years = requested == savedAges[draft.id] ? requested : min(requested, oldest)
 			guard years != draft.ageYears else { continue }
 			timeline.update(draft.id) { $0.ageYears = years }
 			changed = true
 		}
 		guard changed else { return }
 		syncWidgetPicture()
+	}
+
+	/// The age each photo dated by one was saved at, while the edited day of birth is the one it was saved with; empty
+	/// once the day of birth changed, or for a new person.
+	private var savedPhotoAges: [UUID: Int] {
+		guard let person, person.birthDay(in: calendar) == birthDay else { return [:] }
+		return Dictionary(
+			person.photos.compactMap { photo in photo.precision == .age ? photo.ageYears.map { (photo.id, $0) } : nil },
+			uniquingKeysWith: { first, _ in first })
 	}
 
 	/// Removes the photo with `id`; the selection moves to the new primary photo, which the widget picture follows.

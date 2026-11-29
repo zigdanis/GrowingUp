@@ -25,7 +25,7 @@
 "Unable to add more than 6 persons" = "В виджет можно добавить не больше 6 человек.";
 "Unable to add more than 20 people" = "В приложении помещается не больше 20 человек.";
 "Unable to keep more than 24 photos of one person" = "У одного человека может быть не больше 24 фото.";
-"Unable to save a photo with a date it cannot have" = "Некорректная дата фото. Выберите дату не позже сегодняшней или возраст до 200 лет.";
+"Unable to save a photo with a date it cannot have" = "Некорректная дата фото. Выберите дату не позже сегодняшней или возраст, которого человек уже достиг.";
 "Unable to save a person another edit changed meanwhile" = "Данные этого человека изменились, пока вы их редактировали. Закройте редактор и откройте карточку снова.";
 "Failed initializing Core Data stack" = "Не удалось открыть хранилище данных";
 "Failed to get App Group URL" = "Не удалось открыть общее хранилище приложения и виджета";

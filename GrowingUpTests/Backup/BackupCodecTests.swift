@@ -223,9 +223,9 @@ extension BackupCodecTests {
 	}
 
 	/// Saved on March 11, when the legacy photo still counted as taken that day and stood for the person over one taken
-	/// on March 10, and restored where it is still March 10: the March 10 photo, added later, now stands for them, and the
-	/// main and widget pictures follow it, so the app and the widget show the same photo.
-	func testALegacyPhotoTakenOverOnlyWhereTheRestoreRunsHandsBothPicturesToTheNewPrimary() throws {
+	/// on March 10, and restored where it is still March 10: the legacy photo the backup's main picture is stays primary,
+	/// with the circle framed from it, so the app and the widget show the same photo as before the backup.
+	func testALegacyPhotoTheBackupStoodForStaysPrimaryWhereverTheRestoreRuns() throws {
 		var calendar = Calendar(identifier: .gregorian)
 		calendar.timeZone = .gmt
 		let march10 = CalendarDay(year: 2026, month: 3, day: 10)
@@ -236,71 +236,73 @@ extension BackupCodecTests {
 			precision: .day, takenDay: march10, source: .exif, exifDay: march10,
 			addedAt: march10.adding(days: 1).startOfDay(in: calendar).addingTimeInterval(9 * 3600))
 		let widgetCrop = PhotoCrop(minX: 0.2, minY: 0.1, width: 0.5, height: 0.375)
+		let widget = UUID()
 		let person = BackupPerson(
 			Person(
-				id: UUID(), name: "Mia", birthday: createdDate, appPicId: legacy.appPicId, widgetPicId: legacy.appPicId, isOnWidget: true,
+				id: UUID(), name: "Mia", birthday: createdDate, appPicId: legacy.appPicId, widgetPicId: widget, isOnWidget: true,
 				createdDate: createdDate, originalPicId: legacy.originalPicId, appPicCrop: legacy.appPicCrop, widgetPicCrop: widgetCrop,
 				photos: [legacy, taken]))
 		let birthDay = CalendarDay(date: createdDate, calendar: calendar)
 		XCTAssertEqual(
-			PersonPhoto.primary(of: [legacy, taken], birthday: birthDay, today: march10.adding(days: 1), calendar: calendar), legacy,
-			"On March 11 the legacy photo stood for the person")
+			PersonPhoto.primary(of: [legacy, taken], birthday: birthDay, today: march10, calendar: calendar), taken,
+			"Ranked anew on March 10, the March 10 photo would win")
 
 		let restored = try person.restorable(today: march10, calendar: calendar)
 
-		XCTAssertEqual(restored.photos?.first { $0.id == legacy.id }?.source, .unspecified, "The legacy photo was taken over")
-		XCTAssertEqual(restored.appPicId, taken.appPicId)
-		XCTAssertEqual(restored.originalPicId, taken.originalPicId)
-		XCTAssertEqual(restored.appPicCrop, taken.appPicCrop)
-		XCTAssertEqual(restored.widgetPicId, taken.appPicId, "The widget shows the same photo as the app")
-		XCTAssertNil(restored.widgetPicCrop, "The circle framed from the legacy photo goes with it")
-		let photos = try XCTUnwrap(restored.photos).map(\.photo)
-		XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: birthDay, today: march10, calendar: calendar)?.id, taken.id)
-		XCTAssertEqual(
-			PersonPhoto.primary(of: photos, birthday: birthDay, today: march10.adding(days: 1), calendar: calendar)?.id, taken.id,
-			"and stays primary the next day")
+		XCTAssertEqual(restored.photos?.first { $0.id == legacy.id }?.source, .legacy)
+		XCTAssertEqual(restored.appPicId, legacy.appPicId)
+		XCTAssertEqual(restored.originalPicId, legacy.originalPicId)
+		XCTAssertEqual(restored.widgetPicId, widget, "The widget keeps the circle framed from it")
+		XCTAssertEqual(restored.widgetPicCrop, widgetCrop)
 	}
 }
 
-/// A backup whose main picture is not the photo that stands for the person, as an earlier version could save one.
+/// A backup made or restored where the photos rank differently from where the person was saved.
 extension BackupCodecTests {
-	/// Saved by an earlier version that ranked an age ahead of today as today: the photo taken today was the main picture,
-	/// though the age, which ranks by its own day now, stands for the person. Restored, both the main and the widget
-	/// pictures are the age photo's, so the app and the widget show the same photo; a circle framed from the main
-	/// picture's own photo stays.
-	func testARestoreHandsBothPicturesToThePhotoThatStandsForThePerson() throws {
-		var calendar = Calendar(identifier: .gregorian)
-		calendar.timeZone = .gmt
+	/// Born at 00:30 UTC on June 15, 2010, and saved in UTC, where the photo at ten falls on June 15, 2020, after one taken
+	/// on June 14, and stands for the person with a circle framed by hand; in Los Angeles they were born on June 14, where
+	/// the June 14 photo, added later, would rank first. A backup made and restored there keeps the photo at ten and its
+	/// circle; only one whose portrait file or timeline entry is gone hands both pictures to the June 14 photo.
+	func testABackupKeepsTheStoredPrimaryPhotoAndItsCircleWhereverItRuns() throws {
+		var utc = Calendar(identifier: .gregorian)
+		utc.timeZone = .gmt
+		var losAngeles = utc
+		losAngeles.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
 		let today = CalendarDay(year: 2026, month: 11, day: 28)
-		let born = calendar.date(from: DateComponents(year: 2021, month: 3, day: 15, hour: 12))!
-		let atSix = PersonPhoto(
-			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .age, ageYears: 6, source: .manual,
-			addedAt: Date(timeIntervalSince1970: 1_700_000_000))
-		let takenToday = PersonPhoto(
-			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: PhotoCrop(minX: 0.1, minY: 0, width: 0.8, height: 1),
-			precision: .day, takenDay: today, source: .exif, exifDay: today, addedAt: Date(timeIntervalSince1970: 1_795_867_200))
+		let born = try XCTUnwrap(utc.date(from: DateComponents(year: 2010, month: 6, day: 15, minute: 30)))
+		let added = Date(timeIntervalSince1970: 1_700_000_000)
+		let atTen = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .age, ageYears: 10, source: .manual, addedAt: added)
+		let june14 = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .day,
+			takenDay: CalendarDay(year: 2020, month: 6, day: 14), source: .manual, addedAt: added.addingTimeInterval(1))
 		let widgetCrop = PhotoCrop(minX: 0.2, minY: 0.1, width: 0.5, height: 0.375)
 		let person = BackupPerson(
 			Person(
-				id: UUID(), name: "Mia", birthday: born, appPicId: takenToday.appPicId, widgetPicId: UUID(), isOnWidget: true,
-				createdDate: born, originalPicId: takenToday.originalPicId, appPicCrop: takenToday.appPicCrop, widgetPicCrop: widgetCrop,
-				photos: [atSix, takenToday]))
-		let birthDay = CalendarDay(date: born, calendar: calendar)
-		XCTAssertEqual(PersonPhoto.primary(of: [atSix, takenToday], birthday: birthDay, today: today, calendar: calendar), atSix)
+				id: UUID(), name: "Mia", birthday: born, appPicId: atTen.appPicId, widgetPicId: UUID(), isOnWidget: true,
+				createdDate: born, originalPicId: atTen.originalPicId, appPicCrop: atTen.appPicCrop, widgetPicCrop: widgetCrop,
+				photos: [atTen, june14]))
+		let photos = [atTen, june14]
+		XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: CalendarDay(date: born, calendar: utc), today: today, calendar: utc), atTen)
+		let birthDayThere = CalendarDay(date: born, calendar: losAngeles)
+		XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: birthDayThere, today: today, calendar: losAngeles), june14)
 
-		let restored = try person.restorable(today: today, calendar: calendar)
+		let exported = person.keepingPictures(Set(person.pictureIds), today: today, calendar: losAngeles)
+		let restored = try person.restorable(today: today, calendar: losAngeles)
 
-		XCTAssertEqual(restored.appPicId, atSix.appPicId)
-		XCTAssertEqual(restored.originalPicId, atSix.originalPicId)
-		XCTAssertEqual(restored.appPicCrop, atSix.appPicCrop)
-		XCTAssertEqual(restored.widgetPicId, atSix.appPicId, "The widget shows the same photo as the app")
-		XCTAssertNil(restored.widgetPicCrop, "The circle framed from the photo taken today goes with it")
+		for kept in [exported, restored] {
+			XCTAssertEqual(kept.appPicId, atTen.appPicId)
+			XCTAssertEqual(kept.widgetPicId, person.widgetPicId, "The circle framed by hand stays")
+			XCTAssertEqual(kept.widgetPicCrop, widgetCrop)
+		}
 
-		var consistent = person
-		consistent.photos = [BackupPersonPhoto(takenToday)]
-		let kept = try consistent.restorable(today: today, calendar: calendar)
-		XCTAssertEqual(kept.appPicId, takenToday.appPicId)
-		XCTAssertEqual(kept.widgetPicId, person.widgetPicId, "A circle framed from the primary photo itself stays")
-		XCTAssertEqual(kept.widgetPicCrop, widgetCrop)
+		let withoutFile = person.keepingPictures(Set(person.pictureIds).subtracting([atTen.appPicId]), today: today, calendar: losAngeles)
+		var withoutEntry = person
+		withoutEntry.photos = [BackupPersonPhoto(june14)]
+		for handedOver in [withoutFile, try withoutEntry.restorable(today: today, calendar: losAngeles)] {
+			XCTAssertEqual(handedOver.appPicId, june14.appPicId)
+			XCTAssertEqual(handedOver.widgetPicId, june14.appPicId, "The widget shows the same photo as the app")
+			XCTAssertNil(handedOver.widgetPicCrop)
+		}
 	}
 }

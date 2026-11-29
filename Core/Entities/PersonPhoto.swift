@@ -156,9 +156,12 @@ extension PersonPhoto {
 	public static func settlingLegacy(
 		_ photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current
 	) -> [PersonPhoto] {
-		guard let primary = primary(of: photos, birthday: birthday, today: today, calendar: calendar), primary.source != .legacy else {
-			return photos
-		}
+		settlingLegacy(photos, primary: primary(of: photos, birthday: birthday, today: today, calendar: calendar))
+	}
+
+	/// `photos` with every `.legacy` photo an ordinary undated one once `primary`, another photo, stands for the person.
+	public static func settlingLegacy(_ photos: [PersonPhoto], primary: PersonPhoto?) -> [PersonPhoto] {
+		guard let primary, primary.source != .legacy else { return photos }
 		return photos.map { photo in
 			guard photo.source == .legacy else { return photo }
 			var settled = photo

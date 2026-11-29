@@ -278,3 +278,45 @@ final class CachePersonsGatewayStaleEditTests: XCTestCase {
 		XCTAssertFalse(written.celebratesBirthdays, "The celebrations the other edit turned off stay off")
 	}
 }
+
+/// A stale birthday beside the primary photo another edit stored, which ranks differently here.
+extension CachePersonsGatewayStaleEditTests {
+	/// Another edit stored the photo at four as primary, with the widget picture framed from it, where it ranked first;
+	/// here the June 2025 photo ranks first with either birthday. A stale editor's new birthday would leave the photo at
+	/// four primary beside a timeline that ranks another first, so it is refused rather than compared ranking to ranking.
+	func testABirthdayFromAStaleEditorIsCheckedAgainstTheStoredPrimaryPhoto() async throws {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = .gmt
+		sut = CachePersonsGateway(
+			coreDataGateway: coreDataGatewaySpy, imageStore: imageStoreSpy, calendar: calendar, now: { self.noon(2026, 11, 28) })
+		let june = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .day,
+			takenDay: CalendarDay(year: 2025, month: 6, day: 10), source: .exif, addedAt: noon(2025, 6, 11))
+		let atFour = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .age, ageYears: 4, source: .manual,
+			addedAt: noon(2025, 7, 1))
+		let stale = Person(
+			id: UUID(), name: "John", birthday: noon(2020, 1, 15), appPicId: june.appPicId, widgetPicId: june.appPicId, isOnWidget: true,
+			createdDate: noon(2024, 1, 1), originalPicId: june.originalPicId, appPicCrop: june.appPicCrop, photos: [june])
+		var saved = stale
+		saved.photos = [june, atFour]
+		saved.appPicId = atFour.appPicId
+		saved.originalPicId = atFour.originalPicId
+		saved.widgetPicId = atFour.appPicId
+		let today = CalendarDay(year: 2026, month: 11, day: 28)
+		XCTAssertEqual(PersonPhoto.primary(of: saved.photos, birthday: saved.birthDay(in: calendar), today: today, calendar: calendar), june)
+		coreDataGatewaySpy.library = [saved]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(saved)
+		var parameters = staleEdit(of: stale)
+		parameters.dayOfBirth = noon(2019, 1, 15)
+		parameters.timeOfBirth = noon(2019, 1, 15)
+
+		do {
+			_ = try await sut.edit(person: stale, with: parameters)
+			XCTFail("The stored primary photo would no longer stand for the person with the new birthday")
+		} catch {
+			XCTAssertEqual(error as? CoreError, .personChanged)
+		}
+		XCTAssertFalse(coreDataGatewaySpy.editPersonCalled)
+	}
+}

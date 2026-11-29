@@ -82,6 +82,10 @@ extension CoreDataPerson {
 	/// another photo took over from is saved as an ordinary undated one, so it never reclaims its place on a later day;
 	/// see `PersonPhoto.settlingLegacy`. A timeline beyond `Constants.photosPerPersonLimit` photos, or with a date no
 	/// photo can have, throws before anything changes.
+	///
+	/// The photo stored as primary stays primary while `parameters` still give it as the main picture, in any framing:
+	/// the widget picture was framed from it, so the app and the widget keep showing one photo even when the photos rank
+	/// differently here and now, as after a flight across time zones. Otherwise the latest dated photo is primary.
 	public func populate(with parameters: AddPersonParameters, now: Date = Date(), calendar: Calendar = .current) throws {
 		let current = storedPhotos
 		// A new record has no birthday yet, and no photos to keep.
@@ -91,14 +95,16 @@ extension CoreDataPerson {
 		let combined = parameters.combinedDate(in: calendar)
 		let birthday = CalendarDay(date: combined, calendar: calendar)
 		let today = CalendarDay.today(now: now, calendar: calendar)
-		let timeline = PersonPhoto.settlingLegacy(drafts, birthday: birthday, today: today, calendar: calendar)
+		let storedPrimaryID = current.first { $0.appPicId == UUID(string: appPicId) }?.id
+		let kept = drafts.first { $0.appPicId == parameters.appImage?.id && $0.id == storedPrimaryID }
+		let primary = kept ?? PersonPhoto.primary(of: drafts, birthday: birthday, today: today, calendar: calendar)
+		let timeline = PersonPhoto.settlingLegacy(drafts, primary: primary)
 		name = parameters.name
 		birthdate = combined
 		widgetPicId = parameters.widgetImage?.id.uuidString
 		widgetPicCrop = parameters.widgetImage?.crop?.storedValue
 		celebratesBirthdays = parameters.celebratesBirthdays
 		replacePhotos(with: timeline)
-		let primary = PersonPhoto.primary(of: timeline, birthday: birthday, today: today, calendar: calendar)
 		appPicId = primary?.appPicId.uuidString
 		originalPicId = primary?.originalPicId?.uuidString
 		appPicCrop = primary?.appPicCrop?.storedValue

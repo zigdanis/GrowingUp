@@ -350,3 +350,101 @@ extension PersonEditorTimelineTests {
 		XCTAssertEqual(stored.primaryPhoto(today: tomorrow, calendar: utc)?.id, fresh.id)
 	}
 }
+
+/// A day of birth kept across time zones and midnight, and a save that crosses midnight.
+extension PersonEditorTimelineTests {
+	/// Born at noon UTC on November 29, 2020, with a photo saved at six on the sixth birthday, and edited in Los Angeles,
+	/// where it is still November 28: a new time of birth alone keeps the photo at six, which the store accepts unchanged.
+	func testATimeOfBirthCorrectedAfterAFlightWestKeepsTheAgeAPhotoWasSavedAt() async throws {
+		var utc = Calendar(identifier: .gregorian)
+		utc.timeZone = .gmt
+		var losAngeles = utc
+		losAngeles.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+		// 06:00 UTC on November 29, 2026: 22:00 on November 28 in Los Angeles.
+		let later = Date(timeIntervalSince1970: 1_795_932_000)
+		let atSix = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .age, ageYears: 6, source: .manual, addedAt: now)
+		var person = storedPerson(photos: [atSix])
+		person.birthday = try XCTUnwrap(utc.date(from: DateComponents(year: 2020, month: 11, day: 29, hour: 12)))
+		let configurator = SceneConfigurator(gateway: PersonsGatewaySpy(), now: { later })
+		let editor = PersonEditorPresenter(
+			person: person, addUseCase: configurator.addUseCase, editUseCase: configurator.editUseCase, removeUseCase: configurator.removeUseCase,
+			fetchUseCase: configurator.fetchUseCase, now: later, clock: { later }, calendar: losAngeles, onMutation: { _ in })
+		await editor.load()
+		XCTAssertEqual(editor.maximumPhotoAge, 5, "In Los Angeles the sixth birthday is tomorrow")
+
+		editor.timeOfBirth = try XCTUnwrap(losAngeles.date(from: DateComponents(year: 2020, month: 11, day: 29, hour: 5)))
+
+		XCTAssertEqual(editor.birthDay, person.birthDay(in: losAngeles), "The same day of birth")
+		XCTAssertEqual(editor.photos.first?.ageYears, 6)
+		XCTAssertTrue(editor.isDirty)
+		let parameters = AddPersonParameters(
+			name: editor.name, dayOfBirth: editor.birthday, timeOfBirth: editor.birthday, appImage: nil, widgetImage: nil, isOnWidget: false,
+			celebratesBirthdays: true, originalImage: nil, photos: editor.photos)
+		XCTAssertNoThrow(
+			try parameters.savedTimeline(replacing: person.photos, storedBirthday: person.birthday, now: later, calendar: losAngeles))
+	}
+
+	/// A photo at six comes down to five when the sixth birthday moves to tomorrow, and goes back to six at midnight.
+	func testMidnightGivesBackAnAgeAYoungerBirthdayBroughtDown() async throws {
+		var utc = Calendar(identifier: .gregorian)
+		utc.timeZone = .gmt
+		var current = Date(timeIntervalSince1970: 1_795_910_340)
+		let gateway = PersonsGatewaySpy()
+		gateway.fetchPersonsResultToBeReturned = .success([])
+		let configurator = SceneConfigurator(gateway: gateway, now: { current })
+		let editor = PersonEditorPresenter(
+			person: nil, addUseCase: configurator.addUseCase, editUseCase: configurator.editUseCase, removeUseCase: configurator.removeUseCase,
+			fetchUseCase: configurator.fetchUseCase, now: current, clock: { current }, calendar: utc, onMutation: { _ in })
+		await editor.load()
+		editor.dayOfBirth = try XCTUnwrap(utc.date(from: DateComponents(year: 2018, month: 3, day: 2)))
+		editor.addPhoto(framed(), from: .photos)
+		let id = try XCTUnwrap(editor.selectedPhotoID)
+		editor.updatePhotoDate(id: id, precision: .age, takenDay: nil, ageYears: 6, source: .manual)
+		editor.dayOfBirth = try XCTUnwrap(utc.date(from: DateComponents(year: 2020, month: 11, day: 29)))
+		XCTAssertEqual(editor.photos.first?.ageYears, 5)
+
+		current = current.addingTimeInterval(120)
+		editor.refreshToday()
+
+		XCTAssertEqual(editor.photos.first?.ageYears, 6, "Six is reachable on the new day")
+	}
+
+	/// A person saved before timelines gets a photo taken today, pinned to the widget, and midnight passes while the save
+	/// checks the widget's places: the save still sends the new photo as the main picture beside the circle framed from
+	/// it, where the `.legacy` photo would count as taken on the new day and take the main picture alone.
+	func testASaveThatCrossesMidnightWhileCheckingTheWidgetSendsOnePhotoForTheAppAndTheWidget() async throws {
+		var utc = Calendar(identifier: .gregorian)
+		utc.timeZone = .gmt
+		var current = Date(timeIntervalSince1970: 1_795_910_340)
+		let legacyPicture = UUID()
+		var person = Person.createPerson()
+		person.birthday = try XCTUnwrap(utc.date(from: DateComponents(year: 2018, month: 3, day: 2, hour: 12)))
+		person.createdDate = Date(timeIntervalSince1970: 1_600_000_000)
+		person.appPicId = legacyPicture
+		person.photos = []
+		person.isOnWidget = true
+		let gateway = PersonsGatewaySpy()
+		gateway.fetchPersonsResultToBeReturned = .success([person])
+		gateway.editPersonResultToBeReturned = .success(person)
+		let configurator = SceneConfigurator(gateway: gateway, now: { current })
+		let editor = PersonEditorPresenter(
+			person: person, addUseCase: configurator.addUseCase, editUseCase: configurator.editUseCase, removeUseCase: configurator.removeUseCase,
+			fetchUseCase: configurator.fetchUseCase, now: current, clock: { current }, calendar: utc, onMutation: { _ in })
+		await editor.load()
+		editor.addPhoto(framed(takenOn: day(2026, 11, 28)), from: .photos)
+		let fresh = try XCTUnwrap(editor.selectedPhoto)
+		let widget = try XCTUnwrap(editor.widgetImage)
+		gateway.onFetchWidgetPersons = {
+			current = current.addingTimeInterval(120)
+			editor.refreshToday()
+		}
+
+		let saved = await editor.save()
+
+		XCTAssertTrue(saved)
+		XCTAssertEqual(gateway.addPersonParameters.appImage?.id, fresh.appImage.id)
+		XCTAssertEqual(gateway.addPersonParameters.widgetImage?.id, widget.id)
+		XCTAssertEqual(gateway.addPersonParameters.photos?.first { $0.id == legacyPicture }?.source, .unspecified)
+	}
+}

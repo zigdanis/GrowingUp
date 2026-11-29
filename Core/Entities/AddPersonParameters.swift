@@ -137,10 +137,12 @@ public extension AddPersonParameters {
 	}
 
 	/// Whether saving these parameters over `person`, as the editor last saw them, changes their photos: the timeline, or
-	/// for a save without one the main picture with its original and region, and the widget picture with its region
-	/// either way. Throws like `savedTimeline(replacing:storedBirthday:now:calendar:)`.
+	/// for a save without one the main picture with its original and region, and the widget picture with its region and
+	/// the photo given as the main picture either way. Throws like `savedTimeline(replacing:storedBirthday:now:calendar:)`.
 	func changesPhotos(of person: Person, now: Date = Date(), calendar: Calendar = .current) throws -> Bool {
 		guard widgetImage?.id == person.widgetPicId, widgetImage?.crop == person.widgetPicCrop else { return true }
+		// Another photo given as the main picture changes which one stands for the person.
+		guard appImage?.id == person.appPicId else { return true }
 		guard photos != nil else {
 			return appImage?.id != person.appPicId || appImage?.crop != person.appPicCrop || originalImage?.id != person.originalPicId
 		}

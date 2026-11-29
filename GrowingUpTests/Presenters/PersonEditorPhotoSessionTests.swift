@@ -164,43 +164,6 @@ final class PersonEditorPhotoSessionTests: XCTestCase {
 
 	// MARK: - A saved circle
 
-	func testTheSavedCircleStaysWithThePhotoItWasFramedFromWhenAnotherIsPrimaryToday() async throws {
-		// The person was saved with `framedFrom` primary, before a change of day made `primaryToday` the latest.
-		let framedFrom = stored(precision: .day, takenDay: day(2021, 6, 1))
-		let primaryToday = stored(precision: .day, takenDay: day(2024, 1, 10))
-		var person = storedPerson(photos: [framedFrom, primaryToday])
-		person.appPicId = framedFrom.appPicId
-		person.originalPicId = framedFrom.originalPicId
-		var originals: [UUID] = []
-		let configurator = SceneConfigurator(
-			gateway: PersonsGatewaySpy(),
-			loadOriginal: { image in
-				originals.append(image.id)
-				return Self.image(width: 900, height: 1200)
-			}, now: { [now] in now })
-		let editor = configurator.editor(person: person, onMutation: { _ in })
-		await editor.load()
-
-		XCTAssertEqual(editor.primaryPhotoID, primaryToday.id)
-		XCTAssertEqual(editor.timeline.widgetPhotoID, framedFrom.id, "The saved circle belongs to the photo it was framed from")
-		XCTAssertNil(editor.timeline.widgetPicture(of: primaryToday.id), "and is never taken for the primary photo's own")
-
-		await editor.deriveWidgetPictureForPrimaryIfNeeded()
-
-		XCTAssertEqual(originals, [try XCTUnwrap(primaryToday.originalPicId)], "Derived from the primary photo's original")
-		let widget = try XCTUnwrap(editor.widgetImage)
-		XCTAssertNotEqual(widget.id, person.widgetPicId)
-		XCTAssertTrue(editor.widgetPictureIsDerived)
-		XCTAssertEqual(editor.timeline.widgetPhotoID, primaryToday.id)
-
-		editor.updatePhotoDate(id: framedFrom.id, precision: .day, takenDay: day(2025, 1, 1), ageYears: nil, source: .manual)
-
-		XCTAssertEqual(editor.primaryPhotoID, framedFrom.id)
-		XCTAssertEqual(editor.widgetImage?.id, person.widgetPicId, "The saved circle comes back with its own photo")
-		XCTAssertEqual(editor.widgetImage?.crop, person.widgetPicCrop)
-		XCTAssertFalse(editor.widgetPictureIsDerived)
-	}
-
 	func testAPhotoThatBecomesPrimaryAgainGetsItsOwnCircleBack() async throws {
 		// A circle saved earlier.
 		let older = stored(precision: .day, takenDay: day(2021, 6, 1))
@@ -315,5 +278,51 @@ final class PersonEditorPhotoSessionTests: XCTestCase {
 			UIColor.orange.setFill()
 			context.fill(CGRect(origin: .zero, size: size))
 		}
+	}
+}
+
+/// A saved circle where the photos rank differently from where the person was saved.
+extension PersonEditorPhotoSessionTests {
+	/// The person was saved with `framedFrom` primary, though `latest` ranks later here and now, as after a flight across
+	/// time zones: the saved photo and its circle stay until a date changes, which hands the place to `latest` with a circle
+	/// of its own; dated later still, the saved photo gets its circle back.
+	func testTheSavedPhotoKeepsItsPlaceAndCircleUntilADateChanges() async throws {
+		let framedFrom = stored(precision: .day, takenDay: day(2021, 6, 1))
+		let latest = stored(precision: .day, takenDay: day(2024, 1, 10))
+		var person = storedPerson(photos: [framedFrom, latest])
+		person.appPicId = framedFrom.appPicId
+		person.originalPicId = framedFrom.originalPicId
+		var originals: [UUID] = []
+		let configurator = SceneConfigurator(
+			gateway: PersonsGatewaySpy(),
+			loadOriginal: { image in
+				originals.append(image.id)
+				return Self.image(width: 900, height: 1200)
+			}, now: { [now] in now })
+		let editor = configurator.editor(person: person, onMutation: { _ in })
+		await editor.load()
+		await editor.deriveWidgetPictureForPrimaryIfNeeded()
+
+		XCTAssertEqual(editor.primaryPhotoID, framedFrom.id, "The photo the person was saved with")
+		XCTAssertEqual(editor.selectedPhotoID, framedFrom.id)
+		XCTAssertEqual(editor.widgetImage?.id, person.widgetPicId)
+		XCTAssertTrue(originals.isEmpty, "No new circle")
+		XCTAssertFalse(editor.isDirty)
+
+		editor.updatePhotoDate(id: latest.id, precision: .day, takenDay: day(2024, 1, 11), ageYears: nil, source: .manual)
+		await editor.deriveWidgetPictureForPrimaryIfNeeded()
+
+		XCTAssertEqual(editor.primaryPhotoID, latest.id, "A date changed: the latest photo stands for the person")
+		XCTAssertEqual(originals, [try XCTUnwrap(latest.originalPicId)], "Derived from the primary photo's original")
+		XCTAssertNotEqual(editor.widgetImage?.id, person.widgetPicId)
+		XCTAssertTrue(editor.widgetPictureIsDerived)
+		XCTAssertEqual(editor.timeline.widgetPhotoID, latest.id)
+
+		editor.updatePhotoDate(id: framedFrom.id, precision: .day, takenDay: day(2025, 1, 1), ageYears: nil, source: .manual)
+
+		XCTAssertEqual(editor.primaryPhotoID, framedFrom.id)
+		XCTAssertEqual(editor.widgetImage?.id, person.widgetPicId, "The saved circle comes back with its own photo")
+		XCTAssertEqual(editor.widgetImage?.crop, person.widgetPicCrop)
+		XCTAssertFalse(editor.widgetPictureIsDerived)
 	}
 }

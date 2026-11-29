@@ -219,7 +219,8 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 			let request = CoreDataPerson.fetchRequest()
 			let record = try XCTUnwrap(context.fetch(request).first { $0.id == personID })
 			XCTAssertEqual(record.person.photos, [legacy])
-			try record.populate(with: parameters(photos: [PersonPhotoDraft(legacy), fresh]), now: now, calendar: utc)
+			// The editor gives the new photo as the main picture.
+			try record.populate(with: parameters(photos: [fresh, PersonPhotoDraft(legacy)]), now: now, calendar: utc)
 			try context.save()
 		}
 
@@ -351,7 +352,8 @@ extension CoreDataPhotoTimelineTests {
 			}
 		}
 
-		let tookOver = try save([PersonPhotoDraft(legacy), baby, fresh], now)
+		// The editor gives the new photo as the main picture.
+		let tookOver = try save([fresh, PersonPhotoDraft(legacy), baby], now)
 		XCTAssertEqual(tookOver.appPicId, fresh.appImage.id)
 		XCTAssertEqual(tookOver.photos.first { $0.id == legacy.id }?.source, .unspecified)
 

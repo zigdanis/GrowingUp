@@ -137,8 +137,10 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 			return merged
 		}
 		guard try !parameters.changesPhotos(of: baseline, now: now(), calendar: calendar) else { throw CoreError.personChanged }
-		// The other edit's photos, saved with its birthday, now with this edit's one.
-		try ensureBirthdayKeepsPrimaryPhoto(of: stored.photos, from: stored.birthday, to: birthday)
+		// The other edit's photos, saved with its birthday, now with this edit's one, keep the primary photo it stored.
+		try ensureBirthdayKeepsPrimaryPhoto(
+			of: stored.photos, from: stored.birthday, to: birthday,
+			primary: stored.primaryPhoto(today: .today(now: now(), calendar: calendar), calendar: calendar))
 		return merged.keepingPhotos(of: stored)
 	}
 
@@ -162,13 +164,16 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 
 	/// Throws `CoreError.personChanged` when `photos`, whose primary photo and widget picture were settled for a person born
 	/// at `previous`, would have another primary photo with a person born at `birthday`, or a month, a year or an age
-	/// newly ahead of today, which no save accepts.
-	private func ensureBirthdayKeepsPrimaryPhoto(of photos: [PersonPhoto], from previous: Date, to birthday: Date) throws {
+	/// newly ahead of today, which no save accepts. `primary`, when given, is the photo stored as primary, which the widget
+	/// picture was framed from, in place of the one `photos` rank first with `previous`.
+	private func ensureBirthdayKeepsPrimaryPhoto(
+		of photos: [PersonPhoto], from previous: Date, to birthday: Date, primary: PersonPhoto? = nil
+	) throws {
 		let today = CalendarDay.today(now: now(), calendar: calendar)
 		let before = CalendarDay(date: previous, calendar: calendar)
 		let after = CalendarDay(date: birthday, calendar: calendar)
 		guard before != after else { return }
-		let primaryBefore = PersonPhoto.primary(of: photos, birthday: before, today: today, calendar: calendar)
+		let primaryBefore = primary ?? PersonPhoto.primary(of: photos, birthday: before, today: today, calendar: calendar)
 		let primaryAfter = PersonPhoto.primary(of: photos, birthday: after, today: today, calendar: calendar)
 		let aheadAfter = photos.contains { photo in
 			photo.hasApproximateDateAhead(of: today, birthday: after, calendar: calendar)

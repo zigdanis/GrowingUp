@@ -127,9 +127,30 @@ final class MosaicPicturesTimeTravelTests: XCTestCase {
 
 	func testTheRequestChangesWhenMidnightMovesToday() {
 		let persons = [child]
-		let before = MosaicPicturesRequest(persons: persons, referenceDay: nil, today: today)
-		let after = MosaicPicturesRequest(persons: persons, referenceDay: nil, today: CalendarDay(year: 2026, month: 11, day: 29))
+		let before = MosaicPicturesRequest(persons: persons, referenceDay: nil, today: today, calendarIdentity: "gregorian GMT")
+		let after = MosaicPicturesRequest(
+			persons: persons, referenceDay: nil, today: CalendarDay(year: 2026, month: 11, day: 29), calendarIdentity: "gregorian GMT")
 		XCTAssertNotEqual(before, after, "A new today reloads the tiles, whose primary photo may change with it")
+	}
+
+	/// A new time zone on the same day changes what the clock publishes, and so the request, as it can move a photo dated
+	/// by age to another day.
+	func testTheClockPublishesANewTimeZoneOnTheSameDay() throws {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = .gmt
+		let clock = ReferenceClock.ephemeral(now: { Date(timeIntervalSince1970: 1_795_867_200) }, calendar: calendar)
+		let before = clock.calendarIdentity
+		let zone = NSTimeZone.default
+		defer { NSTimeZone.default = zone }
+		NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+		let autoupdating = ReferenceClock.ephemeral(now: { Date(timeIntervalSince1970: 1_795_867_200) }, calendar: .autoupdatingCurrent)
+		let inLosAngeles = autoupdating.calendarIdentity
+		NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+		autoupdating.refreshToday()
+
+		XCTAssertEqual(before, "gregorian GMT")
+		XCTAssertNotEqual(autoupdating.calendarIdentity, inLosAngeles, "Same day, new time zone")
+		XCTAssertEqual(autoupdating.today, CalendarDay(year: 2026, month: 11, day: 28))
 	}
 
 	/// Born at 00:30 UTC on June 15, 2010, with a photo dated at ten and one taken on June 14, 2020, added later: in UTC,

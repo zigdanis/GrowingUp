@@ -20,6 +20,8 @@ class PersonsGatewaySpy: PersonsGateway {
 	var fetchPersonsCount = 0
 	/// Runs inside `fetchPersons()` before its result, such as to hold a read open or to throw `CancellationError`.
 	var onFetch: (@MainActor () async throws -> Void)?
+	/// Runs while `fetchWidgetPersons()` is in progress, as a save checks the widget's places.
+	var onFetchWidgetPersons: (@MainActor () async -> Void)?
 	var fetchPersonsResultToBeReturned: Result<[Person], CoreError>!
 	/// The stored people `fetchPersons()` lists while no result is set; an add, edit or removal that lands changes it.
 	var library: [Person] = []
@@ -52,7 +54,8 @@ class PersonsGatewaySpy: PersonsGateway {
 	}
 
 	func fetchWidgetPersons() async throws -> [Person] {
-		try fetchPersonsResultToBeReturned.get()
+		await onFetchWidgetPersons?()
+		return try fetchPersonsResultToBeReturned.get()
 	}
 
 	func edit(person: Person, with parameters: AddPersonParameters) async throws -> Person {

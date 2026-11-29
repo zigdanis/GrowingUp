@@ -54,6 +54,9 @@ final class PersonEditorPresenter {
 	/// can take it along. A widget picture framed separately, or one saved earlier, is never re-derived.
 	var widgetPictureIsDerived: Bool { timeline.widgetIsDerived }
 	private var birthTimeIsKnown: Bool
+	/// Today while a save is in progress, held from its start, so the primary photo, the widget picture framed from it
+	/// and the pictures saved as the main ones are those of one day, even when midnight passes before the save lands.
+	private(set) var savingToday: CalendarDay?
 	/// The persisted fields as they were when `load()` finished; `isDirty` compares against it.
 	private var baseline: AddPersonParameters?
 	private let addUseCase: AddPersonUseCase
@@ -214,9 +217,17 @@ final class PersonEditorPresenter {
 			return false
 		}
 		isBusy = true
-		defer { isBusy = false }
-		// A stored photo that became primary in this session gives the widget its picture now.
-		await deriveWidgetPictureForPrimaryIfNeeded()
+		savingToday = photoToday
+		defer {
+			isBusy = false
+			savingToday = nil
+			// Midnight may have passed while the day was held, making an age brought down reachable again.
+			keepPhotoAgesReached()
+		}
+		// One snapshot of the draft is saved and becomes the baseline: the primary photo's pictures with the widget picture
+		// framed from that photo, taken before the wait for the widget's places, so a new time zone meanwhile, which reads
+		// the day of birth anew, can't pair one photo's portrait with another's circle.
+		let submitted = await snapshotForSave()
 		do {
 			if isOnWidget {
 				let pinned = try await fetchUseCase.fetchWidgetPersons()
@@ -226,12 +237,12 @@ final class PersonEditorPresenter {
 			}
 			let saved: Person
 			if let person {
-				saved = try await editUseCase.edit(person: person, with: parameters)
+				saved = try await editUseCase.edit(person: person, with: submitted)
 			} else {
-				saved = try await addUseCase.add(parameters: parameters)
+				saved = try await addUseCase.add(parameters: submitted)
 			}
 			// The draft now matches what is stored, so the same change cannot be saved twice.
-			baseline = parameters
+			baseline = submitted
 			onMutation(.saved(saved))
 			return true
 		} catch is CancellationError {
@@ -247,10 +258,20 @@ final class PersonEditorPresenter {
 		return false
 	}
 
+	/// The parameters to save once a stored photo that became primary in this session has given the widget its picture;
+	/// derived again should the time zone change which photo is primary while the first picture loaded.
+	private func snapshotForSave() async -> AddPersonParameters {
+		await deriveWidgetPictureForPrimaryIfNeeded()
+		if let primary = primaryPhotoID, primary != timeline.widgetPhotoID { await deriveWidgetPictureForPrimaryIfNeeded() }
+		return parameters
+	}
+
 	/// Midnight passed, or the clock or time zone changed, while the session stayed open: today moves on, and with it the
 	/// latest day a photo can be dated on.
 	func refreshToday() {
 		observedToday = CalendarDay.today(now: clock(), calendar: calendar)
+		// An age a younger birthday brought down may be reachable again.
+		keepPhotoAgesReached()
 	}
 
 	/// Removes the person; true when the removal landed.

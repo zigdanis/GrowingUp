@@ -27,6 +27,9 @@ final class ReferenceClock {
 	/// Today as the clock last read it: at launch, and again on `refreshToday()`, such as when midnight passes or the
 	/// time zone changes, so the views that show today redraw with it.
 	private(set) var observedToday: CalendarDay
+	/// The calendar and time zone that read days, as last observed, such as "gregorian America/Los_Angeles": a new time
+	/// zone on the same day still changes it, so whatever reads the photos' days, which it may move, loads again.
+	private(set) var calendarIdentity: String
 	@ObservationIgnored let calendar: Calendar
 	@ObservationIgnored private let defaults: UserDefaults
 	@ObservationIgnored private let realNow: () -> Date
@@ -48,6 +51,7 @@ final class ReferenceClock {
 		self.calendar = calendar
 		let today = CalendarDay.today(now: now(), calendar: calendar)
 		observedToday = today
+		calendarIdentity = Self.identity(of: calendar)
 		let saved = defaults.string(forKey: Self.dayKey).flatMap(CalendarDay.init(isoString:))
 		let wasFuture = defaults.bool(forKey: Self.wasFutureKey)
 		if let saved, saved != today, !(wasFuture && saved <= today) {
@@ -121,6 +125,13 @@ final class ReferenceClock {
 	func refreshToday() {
 		let real = CalendarDay.today(now: realNow(), calendar: calendar)
 		if real != observedToday { observedToday = real }
+		let identity = Self.identity(of: calendar)
+		if identity != calendarIdentity { calendarIdentity = identity }
+	}
+
+	/// The identifier and time zone of `calendar`, which an autoupdating calendar reads anew each time.
+	private static func identity(of calendar: Calendar) -> String {
+		"\(calendar.identifier) \(calendar.timeZone.identifier)"
 	}
 
 	/// Moves to `newDay`, kept within `range`; today, nil or no range at all returns to the present.

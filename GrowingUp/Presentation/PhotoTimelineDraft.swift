@@ -31,13 +31,19 @@ struct PhotoTimelineDraft: Equatable {
 	private var requestedAges: [UUID: Int] = [:]
 	/// When a picture set without a selected photo, as by a test, counts as added.
 	private let now: Date
+	/// The photo whose portrait the person was saved with, which stands for them while the photos keep the dates they
+	/// were saved with; nil for a new person or one whose saved portrait no photo has. See `primary(birthday:today:calendar:keepsSaved:)`.
+	private let savedPrimaryID: UUID?
+	/// The photos as the person was saved with them, by identity, whose dates decide the primary photo.
+	private let savedPhotos: [UUID: PersonPhotoDraft]
 
 	/// The timeline of `person`, or an empty one for a new person, with the primary photo selected. A person saved
 	/// before photos had a timeline has their one picture as an undated photo, as the store reads it.
 	///
-	/// Their saved widget picture belongs to the photo it was framed from, the one whose portrait the person was saved
-	/// with, which is primary no longer when today has moved on since, as after a flight west. The circle then stays with
-	/// that photo, and the photo primary now gets its own; see `PersonEditorPresenter.deriveWidgetPictureForPrimaryIfNeeded()`.
+	/// The photo whose portrait the person was saved with is selected, and their saved widget picture belongs to it: it
+	/// stays primary, however the photos rank here and now, until the session changes a date or the photos; see
+	/// `primary(birthday:today:calendar:keepsSaved:)`. A photo that becomes primary then gets its own circle; see
+	/// `PersonEditorPresenter.deriveWidgetPictureForPrimaryIfNeeded()`.
 	init(person: Person?, now: Date, calendar: Calendar = .current) {
 		var drafts = person?.photos.map(PersonPhotoDraft.init) ?? []
 		if drafts.isEmpty, let person, let appPicId = person.appPicId {
@@ -53,10 +59,13 @@ struct PhotoTimelineDraft: Equatable {
 		let primary = person.flatMap {
 			PersonPhoto.primary(of: drafts.map(\.photo), birthday: $0.birthDay(in: calendar), today: .today(now: now, calendar: calendar), calendar: calendar)
 		}
-		let framedFrom = drafts.first { $0.appImage.id == person?.appPicId }?.id ?? primary?.id
+		let savedPrimaryID = drafts.first { $0.appImage.id == person?.appPicId }?.id
+		self.savedPrimaryID = savedPrimaryID
+		savedPhotos = Dictionary(drafts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+		let framedFrom = savedPrimaryID ?? primary?.id
 		widgetPhotoID = framedFrom
 		if let framedFrom, let saved = PersonImage(id: person?.widgetPicId, crop: person?.widgetPicCrop) { widgetPictures[framedFrom] = saved }
-		select(primary?.id)
+		select(framedFrom)
 	}
 
 	/// Every photo with the selected one's current pictures, in the order they were kept.
@@ -95,10 +104,29 @@ struct PhotoTimelineDraft: Equatable {
 	}
 
 	/// The photo that stands for the person today and on the widget: the latest dated one, else the undated one added last.
-	func primary(birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current) -> PersonPhotoDraft? {
+	///
+	/// While `keepsSaved`, as with the birthday the person was saved with, and while every photo keeps the date it was
+	/// saved with, it is the photo the person was saved with, as `Person.primaryPhoto(today:calendar:)` reads it: the
+	/// ranking may read differently here and now, as after a flight across time zones, but nothing the session changed
+	/// moves the person's main and widget pictures to another photo.
+	func primary(birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current, keepsSaved: Bool = false) -> PersonPhotoDraft? {
 		let drafts = photos
+		if keepsSaved, let savedPrimaryID, let saved = drafts.first(where: { $0.id == savedPrimaryID }), ranksAsSaved(drafts) {
+			return saved
+		}
 		let primary = PersonPhoto.primary(of: drafts.map(\.photo), birthday: birthday, today: today, calendar: calendar)
 		return drafts.first { $0.id == primary?.id }
+	}
+
+	/// Whether `drafts` are the saved photos with the dates they were saved with, whatever their pictures now are, which a
+	/// new framing changes but which never rank one photo above another.
+	private func ranksAsSaved(_ drafts: [PersonPhotoDraft]) -> Bool {
+		drafts.count == savedPhotos.count
+			&& drafts.allSatisfy { draft in
+				guard let saved = savedPhotos[draft.id] else { return false }
+				return saved.precision == draft.precision && saved.takenDay == draft.takenDay && saved.ageYears == draft.ageYears
+					&& saved.source == draft.source && saved.addedAt == draft.addedAt
+			}
 	}
 
 	// MARK: - Changes
