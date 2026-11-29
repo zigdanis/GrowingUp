@@ -7,6 +7,7 @@
 //  and live refresh on library changes (incl. full <-> limited transitions).
 //
 
+import Core
 import Photos
 import PhotosUI
 import SwiftUI
@@ -113,10 +114,10 @@ final class PhotoGridViewModel: NSObject {
 
 	// MARK: - Single selection -> working image
 
-	func select(_ asset: PhotoAsset, completion: @escaping (UIImage) -> Void) {
+	func select(_ asset: PhotoAsset, completion: @escaping (PickedPhoto) -> Void) {
 		guard !isPreparingSelection else { return }
 		if let previewImage = asset.previewImage {
-			completion(previewImage)
+			completion(PickedPhoto(image: previewImage))
 			return
 		}
 		guard let photoAsset = asset.asset else { return }
@@ -127,9 +128,14 @@ final class PhotoGridViewModel: NSObject {
 			do {
 				let (data, orientation) = try await imageData(for: photoAsset)
 				let image = try await WorkingImage.decode(data, orientation: orientation)
+				let now = Date()
+				let takenDay =
+					PhotoCaptureDate.extractDay(from: data, now: now)
+					?? PhotoCaptureDate.fallbackDay(
+						assetCreationDate: photoAsset.creationDate, isScreenshot: photoAsset.mediaSubtypes.contains(.photoScreenshot), now: now)
 				try Task.checkCancellation()
 				resetSelection()
-				completion(image)
+				completion(PickedPhoto(image: image, takenDay: takenDay, dateSource: .exif))
 			} catch {
 				// A selection cancelled by the user was already reset by `cancelSelection`.
 				if !Task.isCancelled { failSelection() }

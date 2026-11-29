@@ -48,9 +48,12 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 			}
 		}
 		// A picture whose file is gone already shows nothing here; the backup says so instead of naming a missing photo.
+		let kept = people.map { $0.keepingPictures(stored) }
+		let referenced = Set(kept.flatMap(\.pictureIds))
+		photos.removeAll { PhotoFileName.id(of: $0.name).map { !referenced.contains($0) } ?? true }
+		sources = sources.filter { file, _ in photos.contains { $0.file == file } }
 		let document = BackupDocument(
-			createdAt: createdAt, appVersion: appVersion, deviceModel: deviceModel,
-			people: people.map { $0.keepingPictures(stored) }, photos: photos)
+			createdAt: createdAt, appVersion: appVersion, deviceModel: deviceModel, people: kept, photos: photos)
 		return LibrarySnapshot(document: document, photoSources: sources)
 	}
 
@@ -85,7 +88,8 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 		var summary = RestoreSummary(peopleAdded: 0, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: stored.isEmpty)
 		let photosByPicture = Dictionary(grouping: backup.document.photos) { PhotoFileName.id(of: $0.name) }
 		let people = backup.document.people.sorted { ($0.displayOrder, $0.createdDate) < ($1.displayOrder, $1.createdDate) }
-		for person in people {
+		for backupPerson in people {
+			let person = backupPerson.keepingPictures(Set(backupPerson.pictureIds))
 			let key = Self.matchKey(name: person.name, birthday: person.birthday)
 			guard !ids.contains(person.id), !keys.contains(key) else {
 				summary.peopleAlreadyPresent += 1
@@ -98,7 +102,7 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 			let pictures = try writePictures(of: person, from: backup, photos: photosByPicture, written: &written)
 			guard let record = context.addEntity(withType: CoreDataPerson.self) else { throw CoreError.coreDataAddFailed }
 			order += 1
-			Self.populate(record, with: person, pictures: pictures, order: order)
+			try Self.populate(record, with: person, pictures: pictures, order: order)
 			if person.isOnWidget, pinned < Constants.widgetPeopleLimit {
 				record.accessToWidget = try AccessToWidget.sharedInstance(in: context)
 				pinned += 1
@@ -148,7 +152,7 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 	}
 
 	/// Fills a new record with `person` as the backup holds them, their pictures under their new identifiers.
-	private static func populate(_ record: CoreDataPerson, with person: BackupPerson, pictures: [UUID: UUID], order: Int64) {
+	private static func populate(_ record: CoreDataPerson, with person: BackupPerson, pictures: [UUID: UUID], order: Int64) throws {
 		record.id = person.id.uuidString
 		record.name = person.name
 		record.birthdate = person.birthday
@@ -160,6 +164,14 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 		record.appPicCrop = record.appPicId == nil ? nil : person.appPicCrop?.storedValue
 		record.widgetPicCrop = record.widgetPicId == nil ? nil : person.widgetPicCrop?.storedValue
 		record.displayOrder = order
+		for photo in (person.photos ?? []).compactMap({ $0.renamingPictures { pictures[$0] } }) {
+			guard let photoRecord = record.managedObjectContext?.addEntity(withType: CoreDataPersonPhoto.self) else {
+				throw CoreError.coreDataAddFailed
+			}
+			photoRecord.populate(with: photo)
+			photoRecord.person = record
+		}
+		record.convertLegacyPicture()
 	}
 
 	private func fetchPeople() async throws -> [Person] {

@@ -1,0 +1,119 @@
+import Core
+import UIKit
+import XCTest
+
+@testable import GrowingUp
+
+@MainActor
+final class MosaicPicturesTimeTravelTests: XCTestCase {
+	func testTheCandidatesFollowTheDay() {
+		let earlier = photo(CalendarDay(year: 2021, month: 6, day: 1))
+		let later = photo(CalendarDay(year: 2024, month: 1, day: 10))
+		var person = child
+		person.photos = [earlier, later]
+		person.appPicId = later.appPicId
+		XCTAssertEqual(
+			PersonPictureCandidates.ids(of: person, on: nil), [later.appPicId, person.widgetPicId].compactMap { $0 },
+			"Today: the stored main picture, then the widget picture")
+		XCTAssertEqual(PersonPictureCandidates.ids(of: person, on: CalendarDay(year: 2022, month: 3, day: 1)), [earlier.appPicId])
+		XCTAssertEqual(PersonPictureCandidates.ids(of: person, on: CalendarDay(year: 2019, month: 3, day: 1)), [], "Not born yet")
+		var legacy = child
+		legacy.photos = []
+		XCTAssertEqual(
+			PersonPictureCandidates.ids(of: legacy, on: CalendarDay(year: 2022, month: 3, day: 1)),
+			[legacy.appPicId, legacy.widgetPicId].compactMap { $0 }, "Without a timeline, a person keeps their pictures on any day")
+	}
+
+	func testEachTileLoadsThePhotoOfTheDayAndTheUnbornShowTheirMonogram() async throws {
+		let earlier = photo(CalendarDay(year: 2021, month: 6, day: 1))
+		let later = photo(CalendarDay(year: 2024, month: 1, day: 10))
+		var person = child
+		person.photos = [earlier, later]
+		person.appPicId = later.appPicId
+		var requests: [UUID] = []
+		let presenter = MosaicPicturesPresenter(loadThumbnail: { picture, _ in
+			requests.append(picture.id)
+			return TileThumbnail(image: Self.picture(), isFromCache: false)
+		})
+		await presenter.load([person], referenceDay: CalendarDay(year: 2022, month: 3, day: 1))
+		XCTAssertEqual(presenter.picture(for: person)?.pictureID, earlier.appPicId)
+		await presenter.load([person], referenceDay: CalendarDay(year: 2019, month: 3, day: 1))
+		let monogram = try XCTUnwrap(presenter.picture(for: person))
+		XCTAssertNil(monogram.pictureID, "Before birth the tile shows the monogram, never a later photo")
+		await presenter.load([person], referenceDay: nil)
+		XCTAssertEqual(presenter.picture(for: person)?.pictureID, later.appPicId)
+		XCTAssertEqual(requests, [earlier.appPicId, later.appPicId])
+	}
+
+	func testAnUnbornTileDropsItsPortraitBeforeTheTilesAheadOfItHaveLoaded() async throws {
+		let earlier = photo(CalendarDay(year: 2021, month: 6, day: 1))
+		let later = photo(CalendarDay(year: 2024, month: 1, day: 10))
+		var first = child
+		first.photos = [earlier, later]
+		first.appPicId = later.appPicId
+		var unborn = Person.createPerson()
+		unborn.birthday = CalendarDay(year: 2023, month: 4, day: 1).startOfDay().addingTimeInterval(8 * 3600)
+		unborn.photos = []
+		var isHeld = false
+		var held: CheckedContinuation<Void, Never>?
+		let presenter = MosaicPicturesPresenter(loadThumbnail: { _, _ in
+			if isHeld { await withCheckedContinuation { held = $0 } }
+			return TileThumbnail(image: Self.picture(), isFromCache: false)
+		})
+		await presenter.load([first, unborn], referenceDay: nil)
+		XCTAssertEqual(presenter.picture(for: unborn)?.pictureID, unborn.appPicId, "Today the tile shows their portrait")
+
+		isHeld = true
+		let loading = Task { await presenter.load([first, unborn], referenceDay: CalendarDay(year: 2022, month: 3, day: 1)) }
+		while held == nil { await Task.yield() }
+		XCTAssertNil(presenter.picture(for: unborn), "Not born yet, the portrait is gone while the first tile still loads")
+		XCTAssertEqual(presenter.picture(for: first)?.pictureID, later.appPicId, "The first tile keeps its photo until the next one loads")
+
+		held?.resume()
+		await loading.value
+		XCTAssertEqual(presenter.picture(for: first)?.pictureID, earlier.appPicId)
+		let monogram = try XCTUnwrap(presenter.picture(for: unborn))
+		XCTAssertNil(monogram.pictureID, "Then the monogram")
+	}
+
+	func testAPhotoOfTheDayThatFailsGivesWayToTheMonogramAndIsRetriedOnTheSameDay() async throws {
+		let earlier = photo(CalendarDay(year: 2021, month: 6, day: 1))
+		let later = photo(CalendarDay(year: 2024, month: 1, day: 10))
+		var person = child
+		person.photos = [earlier, later]
+		person.appPicId = later.appPicId
+		var failing = true
+		var requests: [UUID] = []
+		let presenter = MosaicPicturesPresenter(loadThumbnail: { picture, _ in
+			requests.append(picture.id)
+			if failing { throw CoreError.missingValue }
+			return TileThumbnail(image: Self.picture(), isFromCache: false)
+		})
+		let day = CalendarDay(year: 2022, month: 3, day: 1)
+		await presenter.load([person], referenceDay: day)
+		XCTAssertNil(try XCTUnwrap(presenter.picture(for: person)).pictureID, "Not another day's photo")
+		failing = false
+		await presenter.retryFailedPictures()
+		XCTAssertEqual(presenter.picture(for: person)?.pictureID, earlier.appPicId)
+		XCTAssertEqual(requests, [earlier.appPicId, earlier.appPicId])
+	}
+
+	private var child: Person {
+		var person = Person.createPerson()
+		person.birthday = CalendarDay(year: 2020, month: 6, day: 3).startOfDay().addingTimeInterval(8 * 3600)
+		return person
+	}
+
+	private func photo(_ day: CalendarDay) -> PersonPhoto {
+		PersonPhoto(id: UUID(), appPicId: UUID(), precision: .day, takenDay: day, addedAt: Date(timeIntervalSince1970: 0))
+	}
+
+	private static func picture() -> UIImage {
+		let format = UIGraphicsImageRendererFormat()
+		format.scale = 1
+		return UIGraphicsImageRenderer(size: CGSize(width: 9, height: 16), format: format).image { context in
+			UIColor.systemTeal.setFill()
+			context.fill(CGRect(x: 0, y: 0, width: 9, height: 16))
+		}
+	}
+}

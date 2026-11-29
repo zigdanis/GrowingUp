@@ -52,7 +52,8 @@ final class CachePersonsGatewayTests: XCTestCase {
 		let person = person(appPicID: oldAppID, widgetPicID: nil)
 		let newAppImage = PersonImage(uiImage: UIImage())
 		let parameters = parameters(appImage: newAppImage, widgetImage: nil)
-		coreDataGatewaySpy.editPersonResultToBeReturned = .success(person)
+		coreDataGatewaySpy.library = [person]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(edited(person, app: newAppImage.id))
 		var events = [String]()
 		imageStoreSpy.onSave = { events.append("save") }
 		coreDataGatewaySpy.onEdit = { events.append("database") }
@@ -113,8 +114,17 @@ final class CachePersonsGatewayTests: XCTestCase {
 		appImage: PersonImage?, widgetImage: PersonImage?, originalImage: PersonImage? = nil
 	) -> AddPersonParameters {
 		AddPersonParameters(
-			name: "John", dayOfBirth: Date(), timeOfBirth: Date(),
-			appImage: appImage, widgetImage: widgetImage, isOnWidget: false, originalImage: originalImage)
+			name: "John", dayOfBirth: Date(), timeOfBirth: Date(), appImage: appImage, widgetImage: widgetImage, isOnWidget: false,
+			originalImage: originalImage)
+	}
+
+	private func edited(_ person: Person, app: UUID?, widget: UUID?? = nil, original: UUID?? = nil) -> Person {
+		var edited = person
+		edited.appPicId = app
+		if let widget { edited.widgetPicId = widget }
+		if let original { edited.originalPicId = original }
+		edited.photos = []
+		return edited
 	}
 
 	private func person(appPicID: UUID?, widgetPicID: UUID?, originalPicID: UUID? = nil) -> Person {
@@ -137,7 +147,7 @@ extension CachePersonsGatewayTests {
 
 		_ = try await sut.add(parameters: parameters)
 		XCTAssertEqual(events, ["save", "save", "save", "database"])
-		XCTAssertEqual(imageStoreSpy.savedImages.map(\.id), [parameters.appImage?.id, parameters.widgetImage?.id].compactMap { $0 })
+		XCTAssertEqual(imageStoreSpy.savedImages.map(\.id), [parameters.widgetImage?.id, parameters.appImage?.id].compactMap { $0 })
 		XCTAssertEqual(imageStoreSpy.savedOriginals.map(\.id), [original.id], "The original is stored as an original")
 	}
 
@@ -161,7 +171,8 @@ extension CachePersonsGatewayTests {
 		let widgetID = UUID()
 		let person = person(appPicID: legacyAppID, widgetPicID: widgetID)
 		let reframed = PersonImage(uiImage: UIImage(), crop: PhotoCrop(minX: 0.1, minY: 0.1, width: 0.5, height: 0.8))
-		coreDataGatewaySpy.editPersonResultToBeReturned = .success(person)
+		coreDataGatewaySpy.library = [person]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(edited(person, app: reframed.id, original: legacyAppID))
 
 		_ = try await sut.edit(
 			person: person,
@@ -176,9 +187,10 @@ extension CachePersonsGatewayTests {
 		let widgetID = UUID()
 		let originalID = UUID()
 		let person = person(appPicID: appID, widgetPicID: widgetID, originalPicID: originalID)
-		coreDataGatewaySpy.editPersonResultToBeReturned = .success(person)
+		coreDataGatewaySpy.library = [person]
 		let reframed = PersonImage(uiImage: UIImage(), crop: .whole)
-		_ = try await sut.edit(
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(edited(person, app: reframed.id))
+		let afterReframe = try await sut.edit(
 			person: person,
 			with: parameters(appImage: reframed, widgetImage: PersonImage(id: widgetID), originalImage: PersonImage(id: originalID)))
 		XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [appID], "Only the replaced main picture goes")
@@ -187,8 +199,10 @@ extension CachePersonsGatewayTests {
 		let replaced = parameters(
 			appImage: PersonImage(uiImage: UIImage()), widgetImage: PersonImage(uiImage: UIImage()),
 			originalImage: PersonImage(uiImage: UIImage()))
-		_ = try await sut.edit(person: person, with: replaced)
-		XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [appID, widgetID, originalID], "A new photo replaces all three")
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(
+			edited(afterReframe, app: replaced.appImage?.id, widget: replaced.widgetImage?.id, original: replaced.originalImage?.id))
+		_ = try await sut.edit(person: afterReframe, with: replaced)
+		XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [reframed.id, widgetID, originalID], "A new photo replaces all three")
 	}
 
 	func testRemovalDeletesEveryStoredFileOnce() async throws {
@@ -197,5 +211,92 @@ extension CachePersonsGatewayTests {
 		coreDataGatewaySpy.removePersonResultToBeReturned = .success(())
 		try await sut.remove(person: person(appPicID: sharedID, widgetPicID: sharedID, originalPicID: originalID))
 		XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [sharedID, originalID])
+	}
+}
+
+extension CachePersonsGatewayTests {
+	private func photo(_ day: Int, original: UUID? = UUID()) -> PersonPhoto {
+		PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: original, precision: .day, takenDay: CalendarDay(year: 2022, month: 1, day: day),
+			source: .manual, addedAt: Date(timeIntervalSince1970: TimeInterval(day)))
+	}
+
+	private func person(timeline: [PersonPhoto], widgetPicID: UUID? = UUID()) -> Person {
+		let primary = timeline.last
+		var person = person(appPicID: primary?.appPicId, widgetPicID: widgetPicID, originalPicID: primary?.originalPicId)
+		person.photos = timeline
+		return person
+	}
+
+	func testATimelineStoresEachNewPictureAndOriginalOnceBeforeCoreData() async throws {
+		let first = PersonPhotoDraft(
+			id: UUID(), appImage: PersonImage(uiImage: UIImage()), originalImage: PersonImage(uiImage: UIImage()), addedAt: Date())
+		let second = PersonPhotoDraft(
+			id: UUID(), appImage: PersonImage(uiImage: UIImage()), originalImage: PersonImage(uiImage: UIImage()), addedAt: Date())
+		let stored = PersonPhotoDraft(photo(1))
+		var parameters = parameters(appImage: nil, widgetImage: PersonImage(uiImage: UIImage()))
+		parameters.photos = [first, second, stored]
+		coreDataGatewaySpy.addPersonResultToBeReturned = .success(Person.createPerson())
+		var events = [String]()
+		imageStoreSpy.onSave = { events.append("save") }
+		coreDataGatewaySpy.onAdd = { events.append("database") }
+
+		_ = try await sut.add(parameters: parameters)
+
+		XCTAssertEqual(events, ["save", "save", "save", "save", "save", "database"])
+		XCTAssertEqual(imageStoreSpy.savedImages.map(\.id), [try XCTUnwrap(parameters.widgetImage).id, first.appImage.id, second.appImage.id])
+		XCTAssertEqual(imageStoreSpy.savedOriginals.map(\.id), [first, second].compactMap(\.originalImage?.id))
+	}
+
+	func testAFailedTimelineSaveRollsBackEveryFileItStored() async {
+		let photos = (0..<3).map { _ in
+			PersonPhotoDraft(id: UUID(), appImage: PersonImage(uiImage: UIImage()), originalImage: PersonImage(uiImage: UIImage()), addedAt: Date())
+		}
+		var parameters = parameters(appImage: nil, widgetImage: nil)
+		parameters.photos = photos
+		imageStoreSpy.saveErrorAtCall = 5
+
+		do {
+			_ = try await sut.add(parameters: parameters)
+			XCTFail("Expected image save failure")
+		} catch {
+			XCTAssertFalse(coreDataGatewaySpy.addPersonCalled)
+			let stored = imageStoreSpy.savedImages.map(\.id) + imageStoreSpy.savedOriginals.map(\.id)
+			XCTAssertEqual(stored.count, 4)
+			XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), stored)
+		}
+	}
+
+	func testAnEditRemovesOnlyThePhotosTheTimelineNoLongerHas() async throws {
+		let shared = UUID()
+		let kept = photo(1, original: shared)
+		let removed = photo(2)
+		let sharing = photo(3, original: shared)
+		let person = person(timeline: [kept, removed, sharing])
+		coreDataGatewaySpy.library = [person]
+		var result = person
+		result.photos = [sharing]
+		coreDataGatewaySpy.editPersonResultToBeReturned = .success(result)
+		var parameters = parameters(appImage: PersonImage(id: sharing.appPicId), widgetImage: PersonImage(id: person.widgetPicId))
+		parameters.photos = [PersonPhotoDraft(sharing)]
+
+		_ = try await sut.edit(person: person, with: parameters)
+
+		XCTAssertEqual(
+			imageStoreSpy.deletedImages.map(\.id), [kept.appPicId, removed.appPicId, try XCTUnwrap(removed.originalPicId)],
+			"An original another photo shares stays")
+		XCTAssertTrue(imageStoreSpy.savedImages.isEmpty)
+	}
+
+	func testRemovalDeletesEveryTimelineFileOnce() async throws {
+		let first = photo(1)
+		let second = photo(2, original: nil)
+		let person = person(timeline: [first, second])
+		coreDataGatewaySpy.removePersonResultToBeReturned = .success(())
+
+		try await sut.remove(person: person)
+
+		XCTAssertEqual(
+			imageStoreSpy.deletedImages.map(\.id), [second.appPicId, try XCTUnwrap(person.widgetPicId), first.appPicId, try XCTUnwrap(first.originalPicId)])
 	}
 }

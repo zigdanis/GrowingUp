@@ -25,6 +25,10 @@ enum HapticEvent: CaseIterable {
 	case removed
 	case photoRemoved
 	case failure
+	case timeRulerStep
+	case timeRulerPhoto
+	case timeRulerBirthday
+	case timeRulerToday
 
 	var feedback: HapticFeedback {
 		switch self {
@@ -43,14 +47,23 @@ enum HapticEvent: CaseIterable {
 		case .removed: .impact(.soft, intensity: 0.9)
 		case .photoRemoved: .impact(.soft, intensity: 0.6)
 		case .failure: .notification(.error)
+		case .timeRulerStep: .selection
+		case .timeRulerPhoto: .impact(.soft, intensity: 0.7)
+		case .timeRulerBirthday: .impact(.rigid, intensity: 0.65)
+		case .timeRulerToday: .impact(.medium, intensity: 0.75)
 		}
 	}
 
 	/// The shortest time between two plays of the event. A tile dragged quickly across the mosaic passes several slots in
-	/// a moment, which would otherwise buzz rather than tick; every other event plays each time.
+	/// a moment, and a flung time ruler many days, which would otherwise buzz rather than tick; every other event plays
+	/// each time.
 	var minimumInterval: TimeInterval {
 		switch self {
 		case .slotSwapped: 0.12
+		case .timeRulerStep: 0.035
+		case .timeRulerPhoto: 0.08
+		case .timeRulerBirthday: 0.12
+		case .timeRulerToday: 0.15
 		default: 0
 		}
 	}

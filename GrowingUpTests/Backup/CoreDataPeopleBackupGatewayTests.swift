@@ -169,3 +169,147 @@ final class CoreDataPeopleBackupGatewayTests: XCTestCase {
 		XCTAssertEqual(try target.photoFiles(), ["\(existing.uuidString).png"])
 	}
 }
+
+extension CoreDataPeopleBackupGatewayTests {
+	func testATimelineComesBackWithEveryPhotoUnderNewNames() async throws {
+		let shared = UUID()
+		let baby = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: shared, appPicCrop: PhotoCrop(minX: 0, minY: 0, width: 0.5, height: 1), precision: .day,
+			takenDay: CalendarDay(year: 2021, month: 2, day: 3), source: .exif, exifDay: CalendarDay(year: 2021, month: 2, day: 3),
+			addedAt: Date(timeIntervalSince1970: 1_650_000_000))
+		let toddler = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: shared, precision: .age, ageYears: 2, source: .manual,
+			addedAt: Date(timeIntervalSince1970: 1_660_000_000))
+		let undated = PersonPhoto(id: UUID(), appPicId: UUID(), addedAt: Date(timeIntervalSince1970: 1_670_000_000))
+		let pictures = [baby.appPicId, toddler.appPicId, undated.appPicId]
+		var files = Dictionary(uniqueKeysWithValues: pictures.map { ("\($0.uuidString).png", "picture \($0.uuidString)") })
+		files["\(shared.uuidString).heic"] = "original"
+		let mia = try source.addPerson(
+			name: "Mia", appPic: toddler.appPicId, originalPic: shared, files: files)
+		try source.addPhotos([baby, toddler, undated], toPerson: mia)
+		let snapshot = try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone")
+		XCTAssertEqual(snapshot.document.photos.count, 4, "Each picture once, the shared original too")
+		let backup = try source.roundTrip(snapshot)
+
+		_ = try await target.gateway.restore(backup)
+
+		let restored = try XCTUnwrap(try target.storedPeople().first)
+		XCTAssertEqual(restored.photos.count, 3)
+		let byDate = Dictionary(uniqueKeysWithValues: restored.photos.map { ($0.addedAt, $0) })
+		for original in [baby, toddler, undated] {
+			let photo = try XCTUnwrap(byDate[original.addedAt])
+			XCTAssertEqual(photo.id, original.id)
+			XCTAssertNotEqual(photo.appPicId, original.appPicId, "Pictures take new names")
+			XCTAssertEqual(try target.contents(of: "\(photo.appPicId.uuidString).png"), "picture \(original.appPicId.uuidString)")
+			XCTAssertEqual(photo.precision, original.precision)
+			XCTAssertEqual(photo.takenDay, original.takenDay)
+			XCTAssertEqual(photo.ageYears, original.ageYears)
+			XCTAssertEqual(photo.source, original.source)
+			XCTAssertEqual(photo.exifDay, original.exifDay)
+			XCTAssertEqual(photo.appPicCrop, original.appPicCrop)
+		}
+		let originals = Set(restored.photos.compactMap(\.originalPicId))
+		XCTAssertEqual(originals.count, 1, "An original two photos share stays shared")
+		XCTAssertEqual(originals.first, restored.originalPicId)
+		XCTAssertEqual(try target.contents(of: "\(try XCTUnwrap(originals.first).uuidString).heic"), "original")
+		XCTAssertEqual(restored.appPicId, byDate[toddler.addedAt]?.appPicId)
+		XCTAssertEqual(try target.photoFiles().count, 4)
+	}
+
+	func testAVersion1BackupRestoresTheOnePictureAsAnUndatedPhoto() async throws {
+		let picture = UUID()
+		try source.addPerson(name: "Mia", appPic: picture, files: ["\(picture.uuidString).png": "picture"])
+		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "3.2", deviceModel: "iPhone"))
+		var document = backup.document
+		document.formatVersion = 1
+		document.people = document.people.map { person in
+			var person = person
+			person.photos = nil
+			return person
+		}
+
+		_ = try await target.gateway.restore(LoadedBackup(document: document, photoFiles: backup.photoFiles))
+
+		let restored = try XCTUnwrap(try target.storedPeople().first)
+		let newPicture = try XCTUnwrap(restored.appPicId)
+		XCTAssertEqual(restored.photos.map(\.appPicId), [newPicture])
+		XCTAssertEqual(restored.photos.first?.precision, PhotoDatePrecision.none)
+		XCTAssertEqual(try target.contents(of: "\(newPicture.uuidString).png"), "picture")
+	}
+
+	func testAPrimaryPhotoWhoseFileIsGoneGivesWayToTheNextInTheAppAndTheWidget() async throws {
+		let latest = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .day, takenDay: CalendarDay(year: 2024, month: 6, day: 1), source: .manual,
+			addedAt: Date(timeIntervalSince1970: 1_650_000_000))
+		let earlier = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .day, takenDay: CalendarDay(year: 2022, month: 6, day: 1), source: .manual,
+			addedAt: Date(timeIntervalSince1970: 1_660_000_000))
+		let widget = UUID()
+		let mia = try source.addPerson(
+			name: "Mia", appPic: latest.appPicId, widgetPic: widget,
+			files: ["\(earlier.appPicId.uuidString).png": "earlier", "\(widget.uuidString).png": "circle of the latest"])
+		try source.addPhotos([latest, earlier], toPerson: mia)
+
+		let snapshot = try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone")
+
+		let backedUp = try XCTUnwrap(snapshot.document.people.first)
+		XCTAssertEqual(backedUp.photos?.map(\.id), [earlier.id])
+		XCTAssertEqual(backedUp.appPicId, earlier.appPicId)
+		XCTAssertEqual(backedUp.widgetPicId, earlier.appPicId, "The widget never shows the circle of a photo that is gone")
+		XCTAssertEqual(snapshot.document.photos.map(\.name), ["\(earlier.appPicId.uuidString).png"], "Nobody refers to the old circle")
+
+		_ = try await target.gateway.restore(try source.roundTrip(snapshot))
+
+		let restored = try XCTUnwrap(try target.storedPeople().first)
+		let primary = try XCTUnwrap(restored.photo(on: nil))
+		XCTAssertEqual(primary.id, earlier.id)
+		XCTAssertEqual(restored.appPicId, primary.appPicId)
+		XCTAssertEqual(restored.widgetPicId, primary.appPicId)
+		XCTAssertNil(restored.widgetPicCrop)
+		XCTAssertEqual(try target.contents(of: "\(primary.appPicId.uuidString).png"), "earlier")
+		XCTAssertEqual(try target.photoFiles().count, 1)
+	}
+
+	func testARestoredMainPictureOutsideTheTimelineGivesWayToItsPrimaryPhoto() async throws {
+		let kept = PersonPhoto(
+			id: UUID(), appPicId: UUID(), precision: .year, takenDay: CalendarDay(year: 2022, month: 1, day: 1), source: .manual,
+			addedAt: Date(timeIntervalSince1970: 1_650_000_000))
+		let stray = UUID()
+		let mia = try source.addPerson(
+			name: "Mia", appPic: stray, files: ["\(kept.appPicId.uuidString).png": "kept", "\(stray.uuidString).png": "stray"])
+		try source.addPhotos([kept], toPerson: mia)
+		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone"))
+		var document = backup.document
+		document.people[0].appPicId = stray
+		document.people[0].widgetPicId = stray
+
+		_ = try await target.gateway.restore(LoadedBackup(document: document, photoFiles: backup.photoFiles))
+
+		let restored = try XCTUnwrap(try target.storedPeople().first)
+		XCTAssertEqual(restored.photos.map(\.id), [kept.id])
+		XCTAssertEqual(restored.appPicId, restored.photos.first?.appPicId)
+		XCTAssertEqual(restored.widgetPicId, restored.appPicId)
+		XCTAssertEqual(try target.photoFiles().count, 1, "The stray picture is not written")
+	}
+
+	func testARestoreKeepsEachPhotoOnceAndAtMostTheLimit() async throws {
+		let picture = UUID()
+		let mia = try source.addPerson(name: "Mia", appPic: picture, files: ["\(picture.uuidString).png": "picture"])
+		try source.addPhotos([PersonPhoto(id: UUID(), appPicId: picture, addedAt: Date())], toPerson: mia)
+		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone"))
+		let photo = try XCTUnwrap(backup.document.people.first?.photos?.first)
+		var document = backup.document
+		let copies = (0..<Constants.photosPerPersonLimit).map { _ in
+			var copy = photo
+			copy.id = UUID()
+			return copy
+		}
+		document.people[0].photos = [photo, photo] + copies
+
+		_ = try await target.gateway.restore(LoadedBackup(document: document, photoFiles: backup.photoFiles))
+
+		let restored = try XCTUnwrap(try target.storedPeople().first?.photos.map(\.id))
+		XCTAssertEqual(Set(restored), Set([photo.id] + copies.prefix(Constants.photosPerPersonLimit - 1).map(\.id)))
+		XCTAssertEqual(try target.photoFiles().count, 1)
+	}
+}

@@ -12,16 +12,18 @@ final class PersonEditorPresenter {
 	let loadOriginal: (PersonImage) async throws -> UIImage
 	let photoFixtures: [UIImage]?
 	let analytics: AnalyticsGateway
+	let calendar: Calendar
+	@ObservationIgnored let stagedOriginals = StagedOriginalStore()
 	var name: String
 	private(set) var birthday: Date
 	var isOnWidget: Bool
 	var celebratesBirthdays: Bool
-	/// The main picture, with the region of `framingSource` it shows.
-	var appImage: PersonImage?
-	/// The widget picture, with the region of `framingSource` it shows when that is known.
+	var timeline: PhotoTimelineDraft
+	var appImage: PersonImage? { timeline.selected?.appImage }
 	var widgetImage: PersonImage?
+	var widgetPhotoID: UUID?
 	/// The photo as it was picked; nil for a photo picked before originals were kept, until it is first framed again.
-	var originalImage: PersonImage?
+	var originalImage: PersonImage? { timeline.selected?.originalImage }
 	/// The alert the edit mode shows; every one also tells `onError`, as no moment after one is a good one to ask for a
 	/// rating.
 	var error: SceneError? {
@@ -29,9 +31,6 @@ final class PersonEditorPresenter {
 	}
 	private(set) var isBusy = false
 	private(set) var isLoading = true
-	/// Whether the widget picture is the one `setMainPhoto(_:)` derived in this session, so a reframed main photo can take
-	/// it along. A widget picture framed separately, or one saved earlier, is never re-derived.
-	private(set) var widgetPictureIsDerived = false
 	private var birthTimeIsKnown: Bool
 	/// The persisted fields as they were when `load()` finished; `isDirty` compares against it.
 	private var baseline: AddPersonParameters?
@@ -45,12 +44,13 @@ final class PersonEditorPresenter {
 	init(
 		person: Person?, addUseCase: AddPersonUseCase, editUseCase: EditPersonUseCase,
 		removeUseCase: RemovePersonUseCase, fetchUseCase: FetchPersonsUseCase,
-		now: Date = Date(), loadImage: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadImageFromDiskOrMemory,
+		now: Date = Date(),
+		loadImage: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadImageFromDiskOrMemory,
 		loadOriginal: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadOriginal,
-		photoFixtures: [UIImage]? = nil, analytics: AnalyticsGateway = NoopAnalyticsGateway(),
+		photoFixtures: [UIImage]? = nil, analytics: AnalyticsGateway = NoopAnalyticsGateway(), calendar: Calendar = .autoupdatingCurrent,
 		onError: @escaping () -> Void = {}, onMutation: @escaping (PersonMutation) -> Void
 	) {
-		let calendar = Calendar.current
+		self.calendar = calendar
 		let birthday = person?.birthday ?? calendar.startOfDay(for: now)
 		self.person = person
 		maximumBirthday = now
@@ -63,9 +63,9 @@ final class PersonEditorPresenter {
 		birthTimeIsKnown = birthday != calendar.startOfDay(for: birthday)
 		isOnWidget = person?.isOnWidget ?? false
 		celebratesBirthdays = person?.celebratesBirthdays ?? true
-		appImage = PersonImage(id: person?.appPicId, crop: person?.appPicCrop)
+		timeline = PhotoTimelineDraft(person: person)
 		widgetImage = PersonImage(id: person?.widgetPicId, crop: person?.widgetPicCrop)
-		originalImage = PersonImage(id: person?.originalPicId)
+		widgetPhotoID = person?.photo(on: nil)?.id
 		self.addUseCase = addUseCase
 		self.editUseCase = editUseCase
 		self.removeUseCase = removeUseCase
@@ -86,7 +86,6 @@ final class PersonEditorPresenter {
 	var dayOfBirth: Date {
 		get { birthday }
 		set {
-			let calendar = Calendar.current
 			guard birthTimeIsKnown else {
 				birthday = clamped(calendar.startOfDay(for: newValue))
 				return
@@ -101,7 +100,7 @@ final class PersonEditorPresenter {
 		get { birthday }
 		set {
 			birthTimeIsKnown = true
-			let time = Calendar.current.dateComponents([.hour, .minute], from: newValue)
+			let time = calendar.dateComponents([.hour, .minute], from: newValue)
 			updateBirthday(day: birthday, hour: time.hour ?? 0, minute: time.minute ?? 0, second: 0)
 		}
 	}
@@ -125,109 +124,24 @@ final class PersonEditorPresenter {
 	/// Image identity decides equality here: every newly picked or reframed picture gets a new identifier.
 	private var parameters: AddPersonParameters {
 		AddPersonParameters(
-			name: trimmedName, dayOfBirth: birthday, timeOfBirth: birthday, appImage: appImage, widgetImage: widgetImage,
-			isOnWidget: isOnWidget, celebratesBirthdays: celebratesBirthdays, originalImage: originalImage)
+			name: trimmedName, dayOfBirth: birthday, timeOfBirth: birthday, widgetImage: widgetPicture, isOnWidget: isOnWidget,
+			celebratesBirthdays: celebratesBirthdays, photos: timeline.photos)
+	}
+
+	var widgetPicture: PersonImage? {
+		guard let primary = primaryPhoto else { return widgetPhotoID == nil ? widgetImage : nil }
+		guard primary.id != widgetPhotoID else { return widgetImage }
+		return PersonImage(id: primary.appImage.id, uiImage: primary.appImage.uiImage)
 	}
 
 	private func updateBirthday(day: Date, hour: Int, minute: Int, second: Int) {
-		guard let date = Calendar.current.date(bySettingHour: hour, minute: minute, second: second, of: day) else { return }
+		guard let date = calendar.date(bySettingHour: hour, minute: minute, second: second, of: day) else { return }
 		birthday = clamped(date)
 	}
 
 	/// Keeps the birthday in the past; an unknown time stays at midnight.
 	private func clamped(_ date: Date) -> Date {
-		min(date, birthTimeIsKnown ? maximumBirthday : Calendar.current.startOfDay(for: maximumBirthday))
-	}
-
-	// MARK: - Photo
-
-	/// The photo both pictures are framed from: the original kept since it was picked, else, for a photo picked before
-	/// originals were kept, the main picture itself, whose discarded pixels are gone. Nil without a main picture.
-	var framingSource: PersonImage? {
-		guard let appImage else { return nil }
-		return originalImage ?? appImage
-	}
-
-	/// The region of `framingSource` the main picture shows: all of it when the main picture is its own original.
-	var mainCrop: PhotoCrop? {
-		guard let appImage else { return nil }
-		guard let originalImage, originalImage.id != appImage.id else { return .whole }
-		return appImage.crop
-	}
-
-	/// Replaces the photo with a newly picked one, kept whole as the original, and derives the widget picture from the
-	/// main picture's centred square.
-	func setMainPhoto(_ framed: FramedPhoto) {
-		originalImage = PersonImage(uiImage: framed.source)
-		appImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
-		deriveWidgetPicture(from: framed)
-	}
-
-	/// Replaces the main picture with a new framing of `framingSource`. A widget picture derived from the photo in this
-	/// session follows the new framing; one the person framed separately, or one saved earlier, stays as it is, its region
-	/// of the original unchanged.
-	func reframeMainPhoto(_ framed: FramedPhoto) {
-		keepMainPictureAsOriginal()
-		appImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
-		if widgetPictureIsDerived { deriveWidgetPicture(from: framed) }
-	}
-
-	/// Removes the photo together with both pictures framed from it.
-	func removeMainPhoto() {
-		appImage = nil
-		widgetImage = nil
-		originalImage = nil
-		widgetPictureIsDerived = false
-		analytics.track(.photoRemoved)
-	}
-
-	/// Replaces only the widget picture with a new framing of `framingSource`.
-	func setWidgetPhoto(_ framed: FramedPhoto) {
-		keepMainPictureAsOriginal()
-		widgetImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
-		widgetPictureIsDerived = false
-	}
-
-	/// The photo both pictures are framed from at its full size, loaded from storage when it was saved earlier; `nil`
-	/// without a main picture or on failure.
-	func loadFramingSource() async -> UIImage? {
-		guard let source = framingSource else { return nil }
-		if let image = source.uiImage { return image }
-		do {
-			let loaded = try await loadOriginal(source)
-			// The photo may have been replaced or removed while loading; a stale image must not be framed.
-			return framingSource?.id == source.id ? loaded : nil
-		} catch is CancellationError {
-		} catch {
-			self.error = SceneError(error)
-			analytics.report(AnalyticsFailure(operation: "load_photo", error: error))
-		}
-		return nil
-	}
-
-	/// A main picture saved before originals were kept becomes the original the first time a picture is framed from it,
-	/// so it stays stored, whole, once the main picture is replaced; framing never crops a framed picture again.
-	private func keepMainPictureAsOriginal() {
-		guard originalImage == nil, let appImage else { return }
-		originalImage = PersonImage(id: appImage.id, uiImage: appImage.uiImage)
-	}
-
-	/// Renders the widget picture from the original: the centred square of the main picture's region.
-	private func deriveWidgetPicture(from framed: FramedPhoto) {
-		let crop = WidgetPictureDeriver.crop(centredIn: framed.crop, ofPhotoSized: CropGeometry.pixelSize(of: framed.source))
-		let picture = framed.source.cropped(to: crop).downsized(maxPixelSide: WidgetPictureDeriver.maxPixelSide)
-		widgetImage = PersonImage(uiImage: picture, crop: crop)
-		widgetPictureIsDerived = true
-	}
-
-	/// The widget picture the person's page shows while there is no main photo, as `PersonPictureCandidates` picks it;
-	/// `nil` without one or when it does not load, which the page answers silently with the monogram.
-	func loadWidgetPicture() async -> UIImage? {
-		guard let widgetImage else { return nil }
-		if let image = widgetImage.uiImage { return image }
-		let loaded = try? await loadImage(widgetImage)
-		// The picture may have been replaced or removed while loading.
-		return self.widgetImage?.id == widgetImage.id ? loaded : nil
+		min(date, birthTimeIsKnown ? maximumBirthday : calendar.startOfDay(for: maximumBirthday))
 	}
 
 	func load() async {
@@ -256,6 +170,7 @@ final class PersonEditorPresenter {
 		}
 		isBusy = true
 		defer { isBusy = false }
+		let submitted = parameters
 		do {
 			if isOnWidget {
 				let pinned = try await fetchUseCase.fetchWidgetPersons()
@@ -265,12 +180,12 @@ final class PersonEditorPresenter {
 			}
 			let saved: Person
 			if let person {
-				saved = try await editUseCase.edit(person: person, with: parameters)
+				saved = try await editUseCase.edit(person: person, with: submitted)
 			} else {
-				saved = try await addUseCase.add(parameters: parameters)
+				saved = try await addUseCase.add(parameters: submitted)
 			}
 			// The draft now matches what is stored, so the same change cannot be saved twice.
-			baseline = parameters
+			baseline = submitted
 			onMutation(.saved(saved))
 			return true
 		} catch is CancellationError {

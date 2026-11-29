@@ -14,8 +14,9 @@ import Foundation
 extension Person {
 
 	static func createPerson() -> Person {
+		let picture = UUID()
 		return Person(
-			id: UUID(), name: "name", birthday: Date(), appPicId: UUID(), widgetPicId: UUID(), isOnWidget: false,
-			createdDate: Date())
+			id: UUID(), name: "name", birthday: Date(), appPicId: picture, widgetPicId: UUID(), isOnWidget: false,
+			createdDate: Date(), photos: [PersonPhoto(id: picture, appPicId: picture, addedAt: Date())])
 	}
 }

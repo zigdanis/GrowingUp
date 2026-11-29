@@ -28,6 +28,7 @@ public struct Person: Equatable, Hashable, Sendable {
 	public var celebratesBirthdays: Bool
 	/// The person's place in the mosaic, set by reordering; people never reordered share 0 and follow `createdDate`.
 	public var displayOrder: Int
+	public var photos: [PersonPhoto]
 
 	public init(
 		id: UUID,
@@ -41,7 +42,8 @@ public struct Person: Equatable, Hashable, Sendable {
 		displayOrder: Int = 0,
 		originalPicId: UUID? = nil,
 		appPicCrop: PhotoCrop? = nil,
-		widgetPicCrop: PhotoCrop? = nil
+		widgetPicCrop: PhotoCrop? = nil,
+		photos: [PersonPhoto] = []
 	) {
 		self.id = id
 		self.name = name
@@ -55,11 +57,21 @@ public struct Person: Equatable, Hashable, Sendable {
 		self.originalPicId = originalPicId
 		self.appPicCrop = appPicCrop
 		self.widgetPicCrop = widgetPicCrop
+		self.photos = photos
 	}
 
 	/// Whether the person has a photo; a widget picture alone stands in for it on their page, so it counts as one.
 	public var hasPhoto: Bool {
 		appPicId != nil || widgetPicId != nil
+	}
+
+	public func birthDay(in calendar: Calendar = .current) -> CalendarDay {
+		CalendarDay(date: birthday, calendar: calendar)
+	}
+
+	public func photo(on day: CalendarDay?, calendar: Calendar = .current) -> PersonPhoto? {
+		guard let day else { return photos.first { $0.appPicId == appPicId } }
+		return PersonPhoto.photo(on: day, of: photos, birthday: birthDay(in: calendar), calendar: calendar)
 	}
 
 	public var dateComponents: DateComponents {

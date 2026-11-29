@@ -7,4 +7,6 @@ struct FramedPhoto {
 	let source: UIImage
 	let crop: PhotoCrop
 	let picture: UIImage
+	var takenDay: CalendarDay?
+	var dateSource: PhotoDateSource = .unspecified
 }

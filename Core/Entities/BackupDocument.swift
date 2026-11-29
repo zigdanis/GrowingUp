@@ -5,7 +5,7 @@ import Foundation
 public struct BackupDocument: Codable, Equatable, Sendable {
 	public static let formatName = "growingup-backup"
 	/// The newest format this version reads; a backup in a newer one asks for an update instead.
-	public static let currentFormatVersion = 1
+	public static let currentFormatVersion = 2
 
 	public var format = Self.formatName
 	public var formatVersion = Self.currentFormatVersion

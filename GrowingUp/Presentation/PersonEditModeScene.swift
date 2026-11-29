@@ -1,3 +1,4 @@
+import Combine
 import Core
 import SwiftUI
 
@@ -13,7 +14,7 @@ struct PersonEditModeScene: View {
 	let window: CGSize
 	let safeAreaInsets: EdgeInsets
 	@State private var photoRequest: PhotoRequest?
-	@State private var widgetPictureSource: IdentifiableImage?
+	@State private var widgetCropRequest: WidgetCropRequest?
 	@FocusState private var isNameFocused: Bool
 	@Environment(\.haptics)
 	private var haptics
@@ -31,7 +32,7 @@ struct PersonEditModeScene: View {
 				.accessibilityElement(children: .contain)
 				.accessibilityAction(.escape, cancel)
 			// A tall enough iPad window pops the pickers over their capsules instead.
-			if let popover = mode.popover, !popsOverCapsules {
+			if let popover = mode.popover, !popsOverCapsules || popover.isPhotoDate {
 				EditModePopoverCard(
 					mode: mode, popover: popover, maxWidth: min(window.width - safeAreaInsets.leading - safeAreaInsets.trailing, 440),
 					safeAreaInsets: safeAreaInsets
@@ -45,7 +46,7 @@ struct PersonEditModeScene: View {
 			// While the name field has no keyboard, Escape closes a picker or else cancels, and Command-Return saves; the
 			// field answers Command-Return itself while it has the keyboard. A sheet, cover or confirmation shown over
 			// edit mode keeps its own keys, so the anchor leaves until it closes.
-			if !isNameFocused, photoRequest == nil, widgetPictureSource == nil, !mode.isConfirmingRemoval {
+			if !isNameFocused, photoRequest == nil, widgetCropRequest == nil, !mode.isConfirmingRemoval {
 				KeyboardFocusAnchor(commands: keyboardCommands).frame(width: 0, height: 0)
 			}
 		}
@@ -57,7 +58,7 @@ struct PersonEditModeScene: View {
 			if !isLoading, mode.isNewPerson { isNameFocused = true }
 		}
 		// Removing a widget picture shown alone changes no main photo, yet it leaves the monogram in its place.
-		.task(id: [editor.appImage?.id, editor.widgetImage?.id]) { await mode.loadPhoto() }
+		.task(id: [editor.selectedPhotoID, editor.appImage?.id, editor.widgetImage?.id]) { await mode.loadPhoto() }
 		.onChange(of: window, initial: true) { _, size in mode.updateCanvas(size, safeAreaInsets: safeAreaInsets) }
 		.modifier(RemovalConfirmation(mode: mode, isOnButton: false))
 		.onChange(of: mode.isConfirmingRemoval) { _, isConfirming in
@@ -69,19 +70,18 @@ struct PersonEditModeScene: View {
 			ImageCaptureFlowView(
 				source: request.source, previewImages: editor.photoFixtures, cropShape: .rectangle,
 				onComplete: { framed in
-					mode.placePhoto(framed, from: request.source)
 					photoRequest = nil
+					Task { await mode.placePhoto(framed, from: request.source) }
 				}, onCancel: { photoRequest = nil }
 			)
 		}
-		// The circle opens on the region its picture shows, framed from the same photo as the main picture.
-		.fullScreenCover(item: $widgetPictureSource) { item in
+		.fullScreenCover(item: $widgetCropRequest) { request in
 			CropStep(
-				image: item.image, shape: .circle, initialCrop: editor.widgetImage?.crop,
+				image: request.image, shape: .circle, initialCrop: request.initialCrop,
 				onComplete: { framed in
-					mode.placeWidgetPicture(framed)
-					widgetPictureSource = nil
-				}, onCancel: { widgetPictureSource = nil }
+					mode.placeWidgetPicture(framed, primaryPhotoID: request.primaryPhotoID)
+					widgetCropRequest = nil
+				}, onCancel: { widgetCropRequest = nil }
 			)
 		}
 	}
@@ -103,6 +103,10 @@ struct PersonEditModeScene: View {
 				.padding(.bottom, 16)
 			EditModeFields(mode: mode, isNameFocused: $isNameFocused, popsOver: popsOverCapsules, onSave: saveFromKeyboard)
 			Spacer(minLength: 24)
+			if !mode.editor.photos.isEmpty {
+				EditModePhotoTimeline(mode: mode)
+					.padding(.bottom, 14)
+			}
 			EditModeControls(mode: mode, photoRequest: $photoRequest, onFrameWidgetPicture: frameWidgetPicture)
 				.padding(.bottom, 16)
 		}
@@ -215,7 +219,12 @@ struct PersonEditModeScene: View {
 	}
 
 	private func frameWidgetPicture() {
-		guard let photo = mode.photo else { return }
-		widgetPictureSource = IdentifiableImage(image: photo)
+		guard let primaryID = mode.editor.primaryPhotoID else { return }
+		Task {
+			guard let photo = await mode.widgetFramingSource(), mode.editor.primaryPhotoID == primaryID else { return }
+			widgetCropRequest = WidgetCropRequest(
+				primaryPhotoID: primaryID, image: photo,
+				initialCrop: mode.editor.widgetCropStart(photoSize: CropGeometry.pixelSize(of: photo)))
+		}
 	}
 }

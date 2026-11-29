@@ -33,12 +33,30 @@ public final class DiskImageStore: @unchecked Sendable, ImageStore {
 		try await withCheckedThrowingContinuation { continuation in
 			Self.queue.async {
 				do {
-					let file = try OriginalPhotoFile.encode(image)
+					let file = try Self.originalFile(of: image)
 					try Disk.save(file.data, to: self.directory, as: file.name)
 					continuation.resume()
 				} catch {
 					continuation.resume(throwing: error)
 				}
+			}
+		}
+	}
+
+	static func originalFile(of image: PersonImage) throws -> (name: String, data: Data) {
+		guard image.stagedOriginalURL != nil else { return try OriginalPhotoFile.encode(image) }
+		do {
+			return try OriginalPhotoFile.staged(image)
+		} catch {
+			guard image.uiImage != nil else { throw error }
+			return try OriginalPhotoFile.encode(image)
+		}
+	}
+
+	public func contains(_ image: PersonImage) async -> Bool {
+		await withCheckedContinuation { continuation in
+			Self.queue.async {
+				continuation.resume(returning: image.storedCachingKeys.contains { Disk.exists($0, in: self.directory) })
 			}
 		}
 	}

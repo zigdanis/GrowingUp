@@ -1,13 +1,14 @@
+import Core
 import PhotosUI
 import UniformTypeIdentifiers
 
 final class SystemPhotoPickerCoordinator: NSObject, PHPickerViewControllerDelegate {
-	let onPicked: (UIImage) -> Void
+	let onPicked: (PickedPhoto) -> Void
 	let onCancel: () -> Void
 	private var isLoading = false
 	private var isFinished = false
 
-	init(onPicked: @escaping (UIImage) -> Void, onCancel: @escaping () -> Void) {
+	init(onPicked: @escaping (PickedPhoto) -> Void, onCancel: @escaping () -> Void) {
 		self.onPicked = onPicked
 		self.onCancel = onCancel
 	}
@@ -23,20 +24,20 @@ final class SystemPhotoPickerCoordinator: NSObject, PHPickerViewControllerDelega
 		showLoading(over: picker)
 		_ = provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
 			Task { @MainActor in
-				var image: UIImage?
-				if let data {
-					image = try? await WorkingImage.decode(data)
+				var photo: PickedPhoto?
+				if let data, let image = try? await WorkingImage.decode(data) {
+					photo = PickedPhoto(image: image, takenDay: PhotoCaptureDate.extractDay(from: data), dateSource: .exif)
 				}
-				self.finish(with: image)
+				self.finish(with: photo)
 			}
 		}
 	}
 
 	/// Reports only the first outcome, so a photo that finishes loading after Cancel is dropped.
-	private func finish(with image: UIImage?) {
+	private func finish(with photo: PickedPhoto?) {
 		guard !isFinished else { return }
 		isFinished = true
-		if let image { onPicked(image) } else { onCancel() }
+		if let photo { onPicked(photo) } else { onCancel() }
 	}
 
 	/// A spinner over the picker while the picked photo loads and decodes. Touches still reach the picker, so Cancel

@@ -1,0 +1,73 @@
+import Core
+import Foundation
+
+enum TimeTravelFormat {
+	static func date(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
+		day.startOfDay(in: calendar).formatted(
+			Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
+	}
+
+	static func longDate(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
+		format(day, locale: locale, calendar: calendar) { $0.day().month(.wide).year() }
+	}
+
+	static func onDate(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
+		String(localized: "on \(longDate(day, locale: locale, calendar: calendar))", locale: locale)
+	}
+
+	private static func monthYear(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
+		format(day, locale: locale, calendar: calendar) { $0.month(.wide).year() }
+	}
+
+	private static func shortMonthYear(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
+		format(day, locale: locale, calendar: calendar) { $0.month(.abbreviated).year() }
+	}
+
+	static func shortMonth(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
+		format(day, locale: locale, calendar: calendar) { $0.month(.abbreviated) }
+	}
+
+	static func relative(_ day: CalendarDay, today: CalendarDay, locale: Locale, calendar: Calendar) -> String {
+		guard day != today else { return String(localized: "Today", locale: locale) }
+		let distance = span(from: min(day, today), to: max(day, today), calendar: calendar).primary.localizedString(locale: locale)
+		return day < today ? String(localized: "\(distance) ago", locale: locale) : String(localized: "in \(distance)", locale: locale)
+	}
+
+	static func span(from start: CalendarDay, to end: CalendarDay, calendar: Calendar) -> AgeSummary {
+		AgeSummary(birthday: start.startOfDay(in: calendar), now: end.startOfDay(in: calendar), finestUnit: .days, calendar: calendar)
+	}
+
+	static func photoDate(
+		precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?, locale: Locale, calendar: Calendar
+	) -> String? {
+		switch precision {
+		case .day: return takenDay.map { date($0, locale: locale, calendar: calendar) }
+		case .month: return takenDay.map { monthYear($0, locale: locale, calendar: calendar) }
+		case .year: return takenDay.map { String($0.year) }
+		case .age:
+			return ageYears.map { years in
+				guard years > 0 else { return String(localized: "under a year old", locale: locale) }
+				return String(localized: "at \(AgeUnitValue(value: years, unit: .years).localizedString(locale: locale))", locale: locale)
+			}
+		case .none: return nil
+		}
+	}
+
+	static func shortPhotoDate(
+		precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?, locale: Locale, calendar: Calendar
+	) -> String {
+		switch (precision, takenDay, ageYears) {
+		case (.day, let day?, _), (.month, let day?, _): return shortMonthYear(day, locale: locale, calendar: calendar)
+		case (.year, let day?, _): return String(day.year)
+		case (.age, _, let years?) where years > 0: return AgeUnitValue(value: years, unit: .years).localizedString(locale: locale)
+		case (.age, _, _?): return String(localized: "Under 1", locale: locale)
+		default: return "—"
+		}
+	}
+
+	private static func format(
+		_ day: CalendarDay, locale: Locale, calendar: Calendar, style: (Date.FormatStyle) -> Date.FormatStyle
+	) -> String {
+		day.startOfDay(in: calendar).formatted(style(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)))
+	}
+}

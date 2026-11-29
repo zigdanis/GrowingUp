@@ -1,0 +1,305 @@
+import Core
+import SwiftUI
+import XCTest
+
+@testable import GrowingUp
+
+@MainActor
+final class PersonEditModeTimelineTests: XCTestCase {
+	private let phone = CGSize(width: 300, height: 600)
+	private let gateway = PersonsGatewaySpy()
+	private let analytics = AnalyticsGatewaySpy()
+	private let latest = PersonPhoto(
+		id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .day,
+		takenDay: CalendarDay(year: 2024, month: 1, day: 10), source: .manual, addedAt: Date(timeIntervalSince1970: 1_700_000_000))
+	private let earlier = PersonPhoto(
+		id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .day,
+		takenDay: CalendarDay(year: 2021, month: 6, day: 1), source: .manual, addedAt: Date(timeIntervalSince1970: 1_700_000_001))
+	private let earliest = PersonPhoto(
+		id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .year,
+		takenDay: CalendarDay(year: 2019, month: 1, day: 1), source: .manual, addedAt: Date(timeIntervalSince1970: 1_700_000_002))
+
+	func testAFramingIsKeptAndCountedAfterAnotherPhotoIsFramed() async throws {
+		let mode = await framedMode()
+		mode.drag(by: CGSize(width: 40, height: 0))
+		mode.endDrag()
+		XCTAssertTrue(mode.hasReframed)
+
+		await mode.selectPhoto(earlier.id)
+		await mode.loadPhoto()
+
+		XCTAssertEqual(mode.editor.selectedPhotoID, earlier.id)
+		let reframed = try XCTUnwrap(mode.editor.photos.first { $0.id == latest.id }?.appImage)
+		XCTAssertNotEqual(reframed.id, latest.appPicId, "The first photo's new framing is rendered into its picture")
+		XCTAssertFalse(mode.hasReframed, "The photo framed now opens as it is saved")
+		let saved = await mode.done()
+		XCTAssertTrue(saved)
+		XCTAssertEqual(gateway.addPersonParameters.photos.first { $0.id == latest.id }?.appImage.id, reframed.id)
+		XCTAssertEqual(analytics.events.filter { $0 == .photoReframed }.count, 1, "The framing counts once its save lands")
+	}
+
+	func testAFramingIsKeptAndCountedAfterAPhotoIsAdded() async throws {
+		let mode = await framedMode()
+		mode.drag(by: CGSize(width: 40, height: 0))
+		mode.endDrag()
+
+		await mode.prepareToAddPhoto()
+		await mode.placePhoto(.whole(image()), from: .photos)
+
+		let reframed = try XCTUnwrap(mode.editor.photos.first { $0.id == latest.id }?.appImage)
+		XCTAssertNotEqual(reframed.id, latest.appPicId)
+		XCTAssertEqual(mode.editor.photos.count, 4)
+		await mode.loadPhoto()
+		let saved = await mode.done()
+		XCTAssertTrue(saved)
+		XCTAssertEqual(gateway.addPersonParameters.photos.first { $0.id == latest.id }?.appImage.id, reframed.id)
+		XCTAssertEqual(analytics.events.filter { $0 == .photoReframed }.count, 1)
+	}
+
+	func testATapWhileAnotherPhotoIsBeingFramedIsDropped() async throws {
+		let mode = await framedMode()
+		mode.drag(by: CGSize(width: 40, height: 0))
+		mode.endDrag()
+
+		let overlapping = Task { await mode.selectPhoto(self.earlier.id) }
+		await mode.selectPhoto(earliest.id)
+		await overlapping.value
+
+		XCTAssertEqual(mode.editor.selectedPhotoID, earliest.id)
+		XCTAssertFalse(mode.isTransitioningPhoto)
+		let pictures = mode.editor.photos.map(\.appImage.id)
+		XCTAssertFalse(pictures.contains(latest.appPicId), "The first photo was reframed")
+		XCTAssertTrue(pictures.contains(earlier.appPicId) && pictures.contains(earliest.appPicId), "and no other")
+	}
+
+	func testAFramingThatNeverLandsIsNotCounted() async throws {
+		let mode = await framedMode()
+		mode.drag(by: CGSize(width: 40, height: 0))
+		mode.endDrag()
+		await mode.selectPhoto(earlier.id)
+		mode.editor.removePhoto(id: latest.id)
+		await mode.loadPhoto()
+
+		let saved = await mode.done()
+
+		XCTAssertTrue(saved)
+		XCTAssertFalse(analytics.events.contains(.photoReframed), "Its photo was removed before the save")
+	}
+
+	func testAPhotoSelectedBeforeItLoadsIsNeverFramedWithTheShownPhotosPixels() async throws {
+		let mode = await framedMode()
+		await mode.selectPhoto(earlier.id)
+
+		XCTAssertNotNil(mode.photo, "The latest photo still shows, rather than a black frame")
+		XCTAssertFalse(mode.isLoadedPhotoCurrent)
+		mode.drag(by: CGSize(width: 40, height: 0))
+		mode.endDrag()
+		mode.magnify(by: 1.5)
+		mode.endMagnify()
+		XCTAssertFalse(mode.hasReframed, "Gestures wait for the selected photo")
+		XCTAssertEqual(mode.framing, mode.savedFraming)
+		mode.editor.name = "Renamed"
+		let saved = await mode.done()
+
+		XCTAssertTrue(saved)
+		let photos = try XCTUnwrap(gateway.addPersonParameters.photos)
+		XCTAssertEqual(photos.first { $0.id == earlier.id }?.appImage.id, earlier.appPicId, "Nothing was rendered into the selected photo")
+		XCTAssertEqual(photos.first { $0.id == latest.id }?.appImage.id, latest.appPicId)
+		XCTAssertFalse(analytics.events.contains(.photoReframed))
+
+		await mode.loadPhoto()
+		XCTAssertTrue(mode.isLoadedPhotoCurrent, "Once it has loaded, it can be framed")
+		mode.drag(by: CGSize(width: 40, height: 0))
+		mode.endDrag()
+		XCTAssertTrue(mode.hasReframed)
+	}
+
+	func testTheCircleOfAPrimaryPhotoStillLoadingOpensOnItsOwnOriginal() async throws {
+		var loads: [UUID] = []
+		let mode = await framedMode(loadOriginal: { image in
+			loads.append(image.id)
+			return self.image()
+		})
+		await mode.selectPhoto(earlier.id)
+		mode.editor.setPhotoDate(id: earlier.id, precision: .day, takenDay: CalendarDay(year: 2025, month: 1, day: 1), ageYears: nil)
+		XCTAssertEqual(mode.editor.primaryPhotoID, earlier.id)
+		let shown = try XCTUnwrap(mode.photo)
+		loads = []
+
+		let opened = await mode.widgetFramingSource()
+		let source = try XCTUnwrap(opened)
+
+		XCTAssertFalse(source === shown, "Never the pixels of the photo shown before")
+		XCTAssertEqual(loads, [earlier.originalPicId].compactMap { $0 })
+		XCTAssertFalse(mode.isTransitioningPhoto)
+	}
+
+	func testOverlappingTransitionsHoldUntilTheLastOneEnds() async throws {
+		let gate = AsyncStream.makeStream(of: Void.self)
+		var gated: UUID?
+		let mode = await framedMode(loadOriginal: { image in
+			if image.id == gated {
+				for await _ in gate.stream { break }
+			}
+			return self.image()
+		})
+		await mode.selectPhoto(earlier.id)
+		await mode.loadPhoto()
+		gated = latest.originalPicId
+		let circle = Task { await mode.widgetFramingSource() }
+		while !mode.isTransitioningPhoto { await Task.yield() }
+
+		await mode.prepareToAddPhoto()
+
+		XCTAssertTrue(mode.isTransitioningPhoto, "The circle's photo is still loading")
+		gate.continuation.yield()
+		let source = await circle.value
+		XCTAssertNotNil(source)
+		XCTAssertFalse(mode.isTransitioningPhoto)
+	}
+
+	func testTheCircleOpensOnItsOwnRegionOrTheCentredSquareOfANewPrimaryPhoto() async throws {
+		let mode = await framedMode()
+		let size = CGSize(width: 600, height: 800)
+		let ownRegion = mode.editor.widgetImage?.crop
+		XCTAssertEqual(mode.editor.widgetCropStart(photoSize: size), ownRegion, "The circle framed from the primary photo")
+
+		mode.editor.removePhoto(id: latest.id)
+
+		XCTAssertEqual(mode.editor.primaryPhotoID, earlier.id)
+		let start = try XCTUnwrap(mode.editor.widgetCropStart(photoSize: size))
+		XCTAssertEqual(start.minX, 0, accuracy: 0.0001)
+		XCTAssertEqual(start.width, 1, accuracy: 0.0001)
+		XCTAssertEqual(start.minY, 0.125, accuracy: 0.0001, "The centred square of the new primary photo")
+		XCTAssertEqual(start.height, 0.75, accuracy: 0.0001)
+	}
+
+	func testACircleFramedFromAPhotoNoLongerPrimaryIsDropped() async {
+		let mode = await framedMode()
+		mode.editor.removePhoto(id: latest.id)
+		XCTAssertEqual(mode.editor.widgetPicture?.id, earlier.appPicId, "The widget shows the new primary photo's picture")
+		XCTAssertNil(mode.editor.widgetPicture?.crop)
+
+		mode.placeWidgetPicture(.whole(image()), primaryPhotoID: latest.id)
+		XCTAssertEqual(mode.editor.widgetPicture?.id, earlier.appPicId, "A circle of the removed photo never lands")
+
+		mode.placeWidgetPicture(.whole(image()), primaryPhotoID: earlier.id)
+		XCTAssertNotEqual(mode.editor.widgetPicture?.id, earlier.appPicId)
+		XCTAssertEqual(mode.editor.widgetPicture?.crop, .whole)
+	}
+
+	func testTheDateCardReachesBeforeBirthStartsTheAgeWheelAndClearsADate() async throws {
+		let mode = await framedMode()
+		let birth = mode.editor.birthDay
+		XCTAssertEqual(mode.earliestPhotoDay, birth.adding(months: -10), "An ultrasound can be dated")
+		XCTAssertEqual(mode.photoYears.lowerBound, birth.adding(months: -10).year)
+		let dated = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
+		XCTAssertEqual(mode.startingAge(of: dated), 3, "Dated June 2021, born March 2018")
+
+		mode.editor.setPhotoDate(id: earlier.id, precision: .none, takenDay: nil, ageYears: nil)
+
+		let cleared = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
+		XCTAssertFalse(cleared.isDated)
+		XCTAssertEqual(cleared.source, .unspecified)
+		XCTAssertNil(cleared.takenDay)
+		XCTAssertEqual(mode.startingAge(of: cleared), 0, "An undated photo starts at the youngest age")
+	}
+
+	func testTheAgeWheelStopsAtTheCurrentAge() async throws {
+		var person = Person.createPerson()
+		person.birthday = Calendar.current.date(byAdding: DateComponents(year: -7, month: -1), to: Date())!
+		let mode = makeMode(person: person)
+		await mode.editor.load()
+		XCTAssertEqual(mode.photoAges, 0...7)
+	}
+
+	func testAPhotoDatedByAgeNamesTheAgeOnce() async throws {
+		let mode = await framedMode()
+		mode.editor.setPhotoDate(id: earlier.id, precision: .age, takenDay: nil, ageYears: 0)
+		let baby = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
+		XCTAssertEqual(mode.dateText(of: baby), "under a year old")
+		XCTAssertEqual(mode.summaryText(of: baby), "under a year old", "The age is the date, not said twice")
+		XCTAssertEqual(mode.ageChoice(0), "Under 1")
+		XCTAssertEqual(mode.ageChoice(3), "3 years")
+		mode.editor.setPhotoDate(id: earlier.id, precision: .age, takenDay: nil, ageYears: 3)
+		let atThree = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
+		XCTAssertEqual(mode.summaryText(of: atThree), "at 3 years")
+	}
+
+	func testANewbornsOnlyAgeIsZero() async throws {
+		var person = Person.createPerson()
+		person.birthday = Date()
+		let mode = makeMode(person: person)
+		await mode.editor.load()
+		XCTAssertEqual(mode.photoAges, 0...0)
+		let undated = try XCTUnwrap(mode.editor.photos.first)
+		XCTAssertEqual(mode.startingAge(of: undated), 0)
+	}
+
+	private func framedMode(loadOriginal: ((PersonImage) async throws -> UIImage)? = nil) async -> PersonEditModePresenter {
+		var person = Person.createPerson()
+		person.birthday = Calendar.current.date(from: DateComponents(year: 2018, month: 3, day: 2))!
+		person.photos = [latest, earlier, earliest]
+		person.appPicId = latest.appPicId
+		person.originalPicId = latest.originalPicId
+		person.widgetPicCrop = PhotoCrop(minX: 0.1, minY: 0.2, width: 0.6, height: 0.45)
+		let mode = makeMode(person: person, loadOriginal: loadOriginal)
+		await mode.editor.load()
+		mode.updateCanvas(phone, safeAreaInsets: EdgeInsets())
+		await mode.loadPhoto()
+		return mode
+	}
+
+	private func makeMode(person: Person, loadOriginal: ((PersonImage) async throws -> UIImage)? = nil) -> PersonEditModePresenter {
+		gateway.fetchPersonsResultToBeReturned = .success([person])
+		gateway.editPersonResultToBeReturned = .success(person)
+		let load: (PersonImage) async throws -> UIImage = { _ in self.image() }
+		let configurator = SceneConfigurator(gateway: gateway, loadImage: load, loadOriginal: loadOriginal ?? load, analytics: analytics)
+		let editor = configurator.editor(person: person, onMutation: { _ in })
+		return PersonEditModePresenter(editor: editor, now: Date.init, calendar: .current, locale: Locale(identifier: "en"), onCancel: {})
+	}
+
+	private func image() -> UIImage {
+		let format = UIGraphicsImageRendererFormat()
+		format.scale = 1
+		let size = CGSize(width: 600, height: 800)
+		return UIGraphicsImageRenderer(size: size, format: format).image { context in
+			UIColor.orange.setFill()
+			context.fill(CGRect(origin: .zero, size: size))
+		}
+	}
+}
+
+extension PersonEditModeTimelineTests {
+	func testAGestureEndingAfterAnotherPhotoWasSelectedEndsTheFraming() async throws {
+		let mode = await framedMode()
+		mode.drag(by: CGSize(width: 40, height: 0))
+		XCTAssertTrue(mode.isFraming)
+		mode.editor.selectPhoto(earlier.id)
+		XCTAssertFalse(mode.isLoadedPhotoCurrent)
+
+		mode.endDrag()
+
+		XCTAssertFalse(mode.isFraming, "The drag ends even though its photo is gone")
+
+		await mode.loadPhoto()
+		mode.magnify(by: 1.5)
+		XCTAssertTrue(mode.isFraming)
+		mode.editor.selectPhoto(earliest.id)
+
+		mode.endMagnify()
+
+		XCTAssertFalse(mode.isFraming, "The pinch ends even though its photo is gone")
+	}
+
+	func testAPhotoPlacedAtItsSavedFramingIsNoLongerBeingFramed() async throws {
+		let mode = await framedMode()
+		mode.drag(by: CGSize(width: 40, height: 0))
+		XCTAssertTrue(mode.isFraming)
+
+		mode.resetFraming()
+
+		XCTAssertFalse(mode.isFraming)
+		XCTAssertEqual(mode.framing, mode.savedFraming)
+	}
+}

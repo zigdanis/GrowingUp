@@ -12,13 +12,17 @@ final class MemoryImageStore: ImageStore {
 	}
 
 	func saveOriginal(_ image: PersonImage) async throws {
-		let file = try OriginalPhotoFile.encode(image)
+		let file = try image.uiImage == nil ? OriginalPhotoFile.staged(image) : OriginalPhotoFile.encode(image)
 		files[file.name] = file.data
 		originalWrites += 1
 	}
 
 	func delete(_ image: PersonImage) async throws {
 		for name in OriginalPhotoFile.names(for: image) { files[name] = nil }
+	}
+
+	func contains(_ image: PersonImage) async -> Bool {
+		contains(image.id)
 	}
 
 	/// Whether anything is stored under `id`, in any format.

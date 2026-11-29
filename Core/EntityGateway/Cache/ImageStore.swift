@@ -12,4 +12,5 @@ public protocol ImageStore {
 	func saveOriginal(_ image: PersonImage) async throws
 	/// Removes the picture or original stored under `image`'s identifier, in whichever format it was stored.
 	func delete(_ image: PersonImage) async throws
+	func contains(_ image: PersonImage) async -> Bool
 }

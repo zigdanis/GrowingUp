@@ -11,8 +11,8 @@ final class PersonEditorAnalyticsTests: XCTestCase {
 		let (mode, analytics) = makeMode(person: Person.createPerson())
 		mode.show(.date)
 		mode.show(.time)
-		mode.placePhoto(.whole(image()), from: .camera)
-		mode.placeWidgetPicture(.whole(image()))
+		await mode.placePhoto(.whole(image()), from: .camera)
+		mode.placeWidgetPicture(.whole(image()), primaryPhotoID: mode.editor.primaryPhotoID)
 		mode.editor.removeMainPhoto()
 		XCTAssertEqual(
 			analytics.events,
@@ -20,7 +20,7 @@ final class PersonEditorAnalyticsTests: XCTestCase {
 				.birthdayPickerOpened(.date), .birthdayPickerOpened(.time), .photoPicked(source: .camera), .widgetPictureFramed,
 				.photoRemoved
 			])
-		XCTAssertNil(mode.editor.appImage)
+		XCTAssertEqual(mode.editor.photos.count, 1)
 	}
 
 	func testFailedSaveAndRemovalAreReported() async {

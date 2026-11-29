@@ -19,6 +19,10 @@ extension KeyboardCommand {
 		]
 	}
 
+	static func calendarOverlay(close: @escaping () -> Void) -> [KeyboardCommand] {
+		[KeyboardCommand(title: String(localized: "Close"), input: UIKeyCommand.inputEscape, action: close)]
+	}
+
 	/// Edit mode's keys while the name field has no keyboard: Escape closes an open picker or else cancels, and
 	/// Command-Return saves.
 	static func editMode(escape: @escaping () -> Void, save: @escaping () -> Void) -> [KeyboardCommand] {

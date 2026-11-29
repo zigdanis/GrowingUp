@@ -22,8 +22,8 @@ final class CameraSourceTests: XCTestCase {
 		let coordinator = ImageCaptureCoordinator(stage: .photoPreview)
 		let image = UIImage()
 		coordinator.choseAllPhotos()
-		coordinator.pickerFinished(with: image)
-		coordinator.pickerFinished(with: UIImage())
+		coordinator.pickerFinished(with: PickedPhoto(image: image))
+		coordinator.pickerFinished(with: PickedPhoto(image: UIImage()))
 		XCTAssertFalse(coordinator.isSystemPickerPresented)
 		XCTAssertNil(coordinator.imageToCrop)
 
@@ -39,7 +39,8 @@ final class CameraSourceTests: XCTestCase {
 		let picked = UIImage()
 		let croppedImage = UIImage()
 		coordinator.choseAllPhotos()
-		coordinator.pickerFinished(with: picked)
+		let takenDay = CalendarDay(year: 2023, month: 11, day: 14)
+		coordinator.pickerFinished(with: PickedPhoto(image: picked, takenDay: takenDay, dateSource: .exif))
 		coordinator.pickerDismissed()
 		coordinator.completedCrop(with: FramedPhoto(source: picked, crop: .whole, picture: croppedImage))
 		XCTAssertNil(coordinator.imageToCrop)
@@ -49,6 +50,8 @@ final class CameraSourceTests: XCTestCase {
 		let handedOff = coordinator.cropDismissed()
 		XCTAssertTrue(handedOff?.picture === croppedImage)
 		XCTAssertTrue(handedOff?.source === picked, "The picked photo comes along whole")
+		XCTAssertEqual(handedOff?.takenDay, takenDay, "When the photo was taken comes along too")
+		XCTAssertEqual(handedOff?.dateSource, .exif)
 		XCTAssertNil(coordinator.cropDismissed())
 	}
 
@@ -58,7 +61,7 @@ final class CameraSourceTests: XCTestCase {
 			let coordinator = ImageCaptureCoordinator(stage: stage)
 			let firstImage = UIImage()
 			let nextImage = UIImage()
-			coordinator.selectedImage(firstImage, from: origin)
+			coordinator.selectedPhoto(PickedPhoto(image: firstImage), from: origin)
 			XCTAssertTrue(coordinator.imageToCrop?.image === firstImage)
 			coordinator.cancelledCrop()
 			coordinator.imageToCrop = nil
@@ -66,7 +69,7 @@ final class CameraSourceTests: XCTestCase {
 			XCTAssertNil(coordinator.imageToCrop)
 			XCTAssertNil(coordinator.cropDismissed())
 
-			coordinator.selectedImage(nextImage, from: origin)
+			coordinator.selectedPhoto(PickedPhoto(image: nextImage), from: origin)
 			XCTAssertTrue(coordinator.imageToCrop?.image === nextImage)
 			coordinator.imageToCrop = nil
 			XCTAssertEqual(coordinator.stage, stage)

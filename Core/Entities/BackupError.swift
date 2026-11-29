@@ -8,4 +8,5 @@ public enum BackupError: Error, Equatable, Sendable {
 	/// again may succeed; restoring without the photo would lose it for good, since a later restore skips people already
 	/// here.
 	case photoUnavailable
+	case tooLarge
 }

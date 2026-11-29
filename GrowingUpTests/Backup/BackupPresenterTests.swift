@@ -50,6 +50,21 @@ final class BackupPresenterTests: XCTestCase {
 		XCTAssertEqual(analytics.operations, ["export_data"])
 	}
 
+	func testALibraryTooLargeForOneBackupSaysSo() async {
+		var archive = BackupArchive(directory: directory)
+		archive.maximumSize = 1
+		let presenter = BackupPresenter(
+			gateway: gateway, archive: archive, analytics: analytics, isLibraryLoaded: { true }, libraryRestored: {})
+
+		await presenter.startExport()
+
+		XCTAssertEqual(presenter.export, .idle)
+		XCTAssertEqual(presenter.alert, .exportTooLarge, "Trying again would fail the same way, so the alert says what to do")
+		XCTAssertNotEqual(presenter.alert?.message, BackupAlert.exportFailed.message)
+		XCTAssertEqual(presenter.alert?.title, BackupAlert.exportFailed.title)
+		XCTAssertTrue(analytics.operations.isEmpty, "A library beyond the limit is explained without reporting a failure")
+	}
+
 	func testNothingIsExportedOrRestoredBeforeThePeopleLoad() async {
 		isLoaded = false
 		let presenter = makePresenter()

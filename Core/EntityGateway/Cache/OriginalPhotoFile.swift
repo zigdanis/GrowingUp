@@ -19,6 +19,12 @@ public enum OriginalPhotoFile {
 		return (image.cachingKey, png)
 	}
 
+	public static func staged(_ image: PersonImage) throws -> (name: String, data: Data) {
+		guard let url = image.stagedOriginalURL else { throw CoreError.missingValue }
+		let data = try Data(contentsOf: url, options: .mappedIfSafe)
+		return (url.pathExtension.lowercased() == "heic" ? image.originalCachingKey : image.cachingKey, data)
+	}
+
 	/// The names `image` may be stored under as an original, most likely first: HEIC, the PNG fallback, and a picture
 	/// saved before originals were kept, which serves as its own original.
 	public static func names(for image: PersonImage) -> [String] {

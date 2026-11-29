@@ -78,7 +78,7 @@ struct EditModeControls: View {
 		}
 		.accessibilityHidden(true)
 		.overlay {
-			PersonPhotoMenu(presenter: mode.editor, photoRequest: $photoRequest) {
+			PersonPhotoMenu(mode: mode, photoRequest: $photoRequest) {
 				Color.clear.contentShape(.rect)
 			}
 			.buttonStyle(.plain)
@@ -96,14 +96,14 @@ struct EditModeControls: View {
 				Text("Circle")
 			} glyph: {
 				PersonPicture(
-					image: mode.editor.widgetImage, loadImage: mode.editor.loadImage, identifier: "widgetPhoto", label: Text("Widget picture"),
+					image: mode.editor.widgetPicture, loadImage: mode.editor.loadImage, identifier: "widgetPhoto", label: Text("Widget picture"),
 					size: EditModeControlLabel<Text, EmptyView>.diameter, onError: { mode.editor.error = SceneError($0) }
 				)
 				.overlay { Circle().stroke(.white.opacity(0.9), lineWidth: 2) }
 			}
 		}
 		.buttonStyle(.plain)
-		.disabled(mode.photo == nil)
+		.disabled(mode.editor.primaryPhoto == nil || mode.isTransitioningPhoto)
 		.accessibilityLabel(Text("Widget picture"))
 		.accessibilityIdentifier("editor.widgetPhoto.reframe")
 	}

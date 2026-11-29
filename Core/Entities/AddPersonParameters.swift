@@ -12,31 +12,27 @@ public struct AddPersonParameters: Equatable, Sendable {
 	public var name: String
 	public var dayOfBirth: Date
 	public var timeOfBirth: Date
-	public var appImage: PersonImage?
 	public var widgetImage: PersonImage?
-	/// The photo as it was picked, which both pictures are framed from through their `crop`; see `Person.originalPicId`.
-	public var originalImage: PersonImage?
 	public var isOnWidget: Bool
 	public var celebratesBirthdays: Bool
+	public var photos: [PersonPhotoDraft]
 
 	public init(
 		name: String,
 		dayOfBirth: Date,
 		timeOfBirth: Date,
-		appImage: PersonImage?,
 		widgetImage: PersonImage?,
 		isOnWidget: Bool,
 		celebratesBirthdays: Bool = true,
-		originalImage: PersonImage? = nil
+		photos: [PersonPhotoDraft]
 	) {
 		self.name = name
 		self.dayOfBirth = dayOfBirth
 		self.timeOfBirth = timeOfBirth
-		self.appImage = appImage
 		self.widgetImage = widgetImage
 		self.isOnWidget = isOnWidget
 		self.celebratesBirthdays = celebratesBirthdays
-		self.originalImage = originalImage
+		self.photos = photos
 	}
 }
 

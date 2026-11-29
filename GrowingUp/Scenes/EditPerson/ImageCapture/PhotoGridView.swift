@@ -11,7 +11,7 @@ import SwiftUI
 
 struct PhotoGridView: View {
 	let viewModel: PhotoGridViewModel
-	let onPicked: (UIImage) -> Void
+	let onPicked: (PickedPhoto) -> Void
 
 	@State private var showLimitedPicker = false
 	@Environment(\.haptics)

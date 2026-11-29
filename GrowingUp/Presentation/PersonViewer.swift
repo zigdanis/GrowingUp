@@ -8,6 +8,7 @@ import SwiftUI
 /// the shown page into its in-place edit mode, which locks both swipes until Cancel or Done.
 struct PersonViewer: View {
 	let presenter: PeoplePresenter
+	@State private var isShowingTimeCalendar = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.layoutDirection)
@@ -37,8 +38,16 @@ struct PersonViewer: View {
 					// A session that replaces the open one, such as from a widget link, starts the scene afresh and loads itself.
 					.id(ObjectIdentifier(editMode))
 					.transition(.opacity)
+			} else if !presenter.isAddingPerson {
+				timeTravelControls(layout: layout, window: window, trailingInset: geometry.safeAreaInsets.trailing)
+					.transition(.opacity)
 			}
 		}
+		.modifier(TimeTravelCalendarOverlay(presenter: presenter, isShown: $isShowingTimeCalendar))
+		.onChange(of: editMode != nil || presenter.isAddingPerson) { _, isCovered in
+			if isCovered { isShowingTimeCalendar = false }
+		}
+		.onChange(of: presenter.selectedID) { _, _ in isShowingTimeCalendar = false }
 		.background { keyboardCommands }
 		.animation(.easeInOut(duration: 0.25), value: editMode != nil)
 		.animation(.easeInOut(duration: 0.25), value: presenter.isAddingPerson)
@@ -49,7 +58,7 @@ struct PersonViewer: View {
 		// Locks the zoom transition's swipe down while editing. Verified on iOS 18.6 and 27.0 with a drag-down UI test
 		// (NavigationTests): with this modifier the cover stays, without it the same drag closes the viewer; after Cancel or
 		// Done the swipe zooms back into the tile again. No UIKit hook into the presentation controller is needed.
-		.interactiveDismissDisabled(editMode != nil)
+		.interactiveDismissDisabled(editMode != nil || presenter.timeTravelDock == .open || isShowingTimeCalendar)
 	}
 
 	private func pager(
@@ -64,6 +73,8 @@ struct PersonViewer: View {
 						PersonOverviewScene(
 							person: person, isSelected: presenter.selectedID == person.id, isEditing: isEditing, configurator: presenter.configurator,
 							safeAreaInsets: safeAreaInsets, layout: layout, pageSize: window, windowControlsWidth: windowControlsWidth,
+							clock: presenter.referenceClock, dock: presenter.timeTravelDock,
+							onDismissDock: collapseTimeTravel,
 							onEdit: { presenter.edit(person) },
 							onClose: presenter.closeViewer,
 							onNext: pageAction(from: person, by: 1),
@@ -90,10 +101,56 @@ struct PersonViewer: View {
 		}
 	}
 
+	private func timeTravelControls(layout: PersonPageLayout, window: CGSize, trailingInset: CGFloat) -> some View {
+		let clock = presenter.referenceClock
+		let person = presenter.persons.first { $0.id == presenter.selectedID }
+		let controls = TimeTravelControls(
+			presenter: presenter, persons: person.map { [$0] } ?? [], birthDay: person?.birthDay(in: clock.calendar),
+			activePhotoID: person?.photo(on: clock.day, calendar: clock.calendar)?.id, showsRelaunchReminder: false,
+			dockBottomPadding: 8, isShowingCalendar: $isShowingTimeCalendar
+		) { open in
+			GlassCircleButton.clock(action: open)
+				.padding(.trailing, 24)
+				.padding(.bottom, 4)
+				.frame(maxWidth: .infinity, alignment: .trailing)
+		} compact: { capsule in
+			capsule.padding(.bottom, 8)
+		}
+		return inPageColumn(controls, layout: layout, window: window, trailingInset: trailingInset)
+			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+			.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravelDock)
+	}
+
+	@ViewBuilder
+	private func inPageColumn(
+		_ content: some View, layout: PersonPageLayout, window: CGSize, trailingInset: CGFloat
+	) -> some View {
+		switch layout {
+		case .phone:
+			content
+		case .widePortrait:
+			content
+				.frame(maxWidth: layout.columnWidth)
+				.frame(maxWidth: .infinity)
+		case .landscape:
+			content
+				.frame(maxWidth: layout.columnWidth)
+				.frame(width: max(0, window.width / 2 - trailingInset))
+				.frame(maxWidth: .infinity, alignment: .trailing)
+		}
+	}
+
+	private func collapseTimeTravel() {
+		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.collapseTimeTravel() }
+	}
+
 	/// A hardware keyboard's keys for the shown page: the arrows page through people, Return edits the shown person and
 	/// Escape returns to the mosaic. Edit mode takes the keys over while it is open.
 	@ViewBuilder private var keyboardCommands: some View {
-		if presenter.editMode == nil, !presenter.isAddingPerson,
+		if isShowingTimeCalendar {
+			KeyboardFocusAnchor(commands: KeyboardCommand.calendarOverlay(close: { isShowingTimeCalendar = false }))
+				.frame(width: 0, height: 0)
+		} else if presenter.editMode == nil, !presenter.isAddingPerson,
 			let person = presenter.persons.first(where: { $0.id == presenter.selectedID })
 		{
 			// The arrows follow the pager, which runs the other way in a right-to-left language.
@@ -106,7 +163,8 @@ struct PersonViewer: View {
 						// As a tap on the page does.
 						haptics.play(.editEntered)
 						presenter.edit(person)
-					}, close: presenter.closeViewer)
+					},
+					close: presenter.closeViewer)
 			)
 			.frame(width: 0, height: 0)
 		}

@@ -16,6 +16,7 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 	public var originalPicId: UUID?
 	public var appPicCrop: PhotoCrop?
 	public var widgetPicCrop: PhotoCrop?
+	public var photos: [PersonPhoto]?
 
 	public init(_ person: Person) {
 		id = person.id
@@ -30,24 +31,40 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 		originalPicId = person.originalPicId
 		appPicCrop = person.appPicCrop
 		widgetPicCrop = person.widgetPicCrop
+		photos = person.photos
 	}
 
 	/// The person with only the pictures in `stored`, the others gone. A framing that refers to a missing original goes
 	/// with it, as for a picture picked before originals were kept.
 	public func keepingPictures(_ stored: Set<UUID>) -> BackupPerson {
-		let kept = { (id: UUID?) in id.flatMap { stored.contains($0) ? $0 : nil } }
+		let kept = { (id: UUID) in stored.contains(id) ? id : nil }
 		var person = self
-		person.appPicId = kept(appPicId)
-		person.widgetPicId = kept(widgetPicId)
-		person.originalPicId = kept(originalPicId)
+		person.appPicId = appPicId.flatMap(kept)
+		person.widgetPicId = widgetPicId.flatMap(kept)
+		person.originalPicId = originalPicId.flatMap(kept)
 		if person.appPicId == nil || (originalPicId != nil && person.originalPicId == nil) { person.appPicCrop = nil }
 		if person.widgetPicId == nil || (originalPicId != nil && person.originalPicId == nil) { person.widgetPicCrop = nil }
+		guard let photos, !photos.isEmpty else { return person }
+		let timeline = PersonPhoto.kept(photos.compactMap { $0.renamingPictures(kept) })
+		person.photos = timeline
+		if !timeline.contains(where: { $0.appPicId == person.appPicId }) {
+			person.mirror(PersonPhoto.primary(of: timeline, birthday: CalendarDay(date: birthday)), replacing: appPicId)
+		}
 		return person
 	}
 
-	/// Every picture the person refers to, each once, whichever roles share it.
+	mutating func mirror(_ primary: PersonPhoto?, replacing previousAppPicId: UUID?) {
+		appPicId = primary?.appPicId
+		originalPicId = primary?.originalPicId
+		appPicCrop = primary?.appPicCrop
+		guard let primary, primary.appPicId != previousAppPicId else { return }
+		widgetPicId = primary.appPicId
+		widgetPicCrop = nil
+	}
+
 	public var pictureIds: [UUID] {
 		var seen = Set<UUID>()
-		return [appPicId, widgetPicId, originalPicId].compactMap { $0 }.filter { seen.insert($0).inserted }
+		let timeline = (photos ?? []).flatMap(\.pictureIds)
+		return ([appPicId, widgetPicId, originalPicId].compactMap { $0 } + timeline).filter { seen.insert($0).inserted }
 	}
 }

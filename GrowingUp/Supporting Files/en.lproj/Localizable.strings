@@ -185,7 +185,7 @@
 "Try Again" = "Try Again";
 
 /* Edit mode: the photo menu and the switches. */
-"Change photo" = "Change photo";
+"Add photo" = "Add photo";
 "Add a photo" = "Add a photo";
 "On widget" = "On widget";
 "Celebrate birthdays" = "Celebrate birthdays";
@@ -372,6 +372,7 @@
 
 /* Alert message when the export of all data failed */
 "Your people and photos are still saved on this device. Try again in a moment." = "Your people and photos are still saved on this device. Try again in a moment.";
+"Your library is too large for one backup file. Remove some photos and try again." = "Your library is too large for one backup file. Remove some photos and try again.";
 
 /* The iCloud backup and restoring from it */
 
@@ -470,3 +471,66 @@
 "Customize" = "Customize";
 /* The widget's description in the system widget gallery, as the guide's picture shows it. */
 "See up to six pinned people and their live age." = "See up to six pinned people and their live age.";
+
+/* Time ruler: the dock, its capsule and calendar, and a person's page on another day. */
+"Today" = "Today";
+"Date" = "Date";
+"Show another date" = "Show another date";
+"Opens the time ruler" = "Opens the time ruler";
+"Opens the calendar" = "Opens the calendar";
+"Collapse" = "Collapse";
+"Pick date" = "Pick date";
+"Previous photo" = "Previous photo";
+"Next photo" = "Next photo";
+"−1 day" = "−1 day";
+"+1 day" = "+1 day";
+"Showing a past date" = "Showing a past date";
+"Showing a future date" = "Showing a future date";
+"Showing ages on %@. Today returns to the present." = "Showing ages on %@. Today returns to the present.";
+
+/* How far a day lies from today, such as "5 years ago" or "in 2 months". */
+"%@ ago" = "%@ ago";
+"in %@" = "in %@";
+
+/* The age's line on another day, such as "on November 5, 2021". */
+"on %@" = "on %@";
+
+/* A person not yet born on the day shown, for VoiceOver: "born in 4 years, 3 months". */
+"born in %@" = "born in %@";
+"Before birth" = "Before birth";
+"Day of birth 🎂" = "Day of birth 🎂";
+
+/* A birthday in the past or the future, such as "Turned 3 years old 🎂". */
+"Turned %@ 🎂" = "Turned %@ old 🎂";
+"Turns %@ 🎂" = "Turns %@ old 🎂";
+
+/* The caption under a page on another day: when the photo was taken, or the day of birth. */
+"Photo · %@" = "Photo · %@";
+"Birthday · %@" = "Birthday · %@";
+
+/* A photo dated by age, such as "at 3 years" or "under a year old", and a thumbnail's caption for an age under a year. */
+"at %@" = "at %@";
+"under a year old" = "under a year old";
+"Under 1" = "Under 1";
+
+/* Photo timeline in edit mode. */
+"Photo date" = "Photo date";
+"When was this taken?" = "When was this taken?";
+"Not dated" = "Not dated";
+"Latest" = "Latest";
+"Latest — Today & widget" = "Latest — Today & widget";
+"Date from photo: %@" = "Date from photo: %@";
+"No capture date — tap to set" = "No capture date — tap to set";
+"Precision" = "Precision";
+"Day" = "Day";
+"Month" = "Month";
+"Year" = "Year";
+"Age" = "Age";
+"Previous year" = "Previous year";
+"Next year" = "Next year";
+"Use photo date" = "Use photo date";
+"Clear date" = "Clear date";
+"Set age" = "Set age";
+"Remove photo" = "Remove photo";
+"Remove this photo" = "Remove this photo";
+"Up to %lld photos per person" = "Up to %lld photos per person";

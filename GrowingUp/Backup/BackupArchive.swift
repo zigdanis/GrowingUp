@@ -9,9 +9,7 @@ struct BackupArchive: Sendable {
 	static let readmeName = "README.txt"
 
 	let directory: URL
-	/// The most a backup may unpack to: far beyond 20 people with three photos each, so a larger one is not one the app
-	/// wrote.
-	var maximumSize: UInt64 = 2 << 30
+	var maximumSize: UInt64 = 8 << 30
 
 	static let temporary = BackupArchive(
 		directory: FileManager.default.temporaryDirectory.appendingPathComponent("BackupArchives", isDirectory: true))
@@ -24,11 +22,16 @@ struct BackupArchive: Sendable {
 		try reset(exportsDirectory)
 		let url = exportsDirectory.appendingPathComponent(Self.fileName(for: snapshot.document.createdAt))
 		do {
+			let document = try BackupCodec.encode(snapshot.document)
+			var total = UInt64(document.count)
+			guard document.count <= BackupCodec.maximumDocumentSize, total <= maximumSize else { throw BackupError.tooLarge }
 			let archive = try Archive(url: url, accessMode: .create)
-			try add(BackupCodec.encode(snapshot.document), as: BackupFolder.documentName, to: archive)
+			try add(document, as: BackupFolder.documentName, to: archive)
 			var added = Set<String>()
 			for photo in snapshot.document.photos where added.insert(photo.file).inserted {
 				guard let source = snapshot.photoSources[photo.file] else { throw CocoaError(.fileNoSuchFile) }
+				total += try Self.size(of: source)
+				guard total <= maximumSize else { throw BackupError.tooLarge }
 				// Photos are compressed already; storing them keeps the export quick.
 				try archive.addEntry(with: BackupFolder.photosFolderName + "/" + photo.file, fileURL: source, compressionMethod: .none)
 			}
@@ -70,6 +73,12 @@ struct BackupArchive: Sendable {
 			total += try extract(entry, from: archive, to: folder.appendingPathComponent(relative), limit: limit)
 		}
 		return try BackupFolder(url: folder).load()
+	}
+
+	private static func size(of url: URL) throws -> UInt64 {
+		let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+		guard let size = attributes[.size] as? NSNumber else { throw CocoaError(.fileReadUnknown) }
+		return size.uint64Value
 	}
 
 	/// Unpacks `entry` into a new file at `destination`, failing as soon as it grows beyond `limit` bytes, and returns

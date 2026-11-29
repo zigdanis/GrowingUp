@@ -26,7 +26,7 @@ final class BackupLibraryFixture {
 	@discardableResult
 	func addPerson(
 		name: String, birthday: Date = Date(timeIntervalSince1970: 1_600_000_000), order: Int64 = 0, onWidget: Bool = false,
-		appPic: UUID? = nil, originalPic: UUID? = nil, files: [String: String] = [:], id: UUID = UUID()
+		appPic: UUID? = nil, originalPic: UUID? = nil, widgetPic: UUID? = nil, files: [String: String] = [:], id: UUID = UUID()
 	) throws -> UUID {
 		// Its own context on its own queue: async tests don't run on the main thread that a view context needs.
 		let context = stack.persistentContainer.newBackgroundContext()
@@ -37,7 +37,7 @@ final class BackupLibraryFixture {
 			person.birthdate = birthday
 			person.displayOrder = order
 			person.appPicId = appPic?.uuidString
-			person.widgetPicId = appPic?.uuidString
+			person.widgetPicId = (widgetPic ?? appPic)?.uuidString
 			person.originalPicId = originalPic?.uuidString
 			person.appPicCrop = originalPic == nil ? nil : PhotoCrop(minX: 0.1, minY: 0.2, width: 0.5, height: 0.6).storedValue
 			person.accessToWidget = onWidget ? try AccessToWidget.sharedInstance(in: context) : nil
@@ -47,6 +47,21 @@ final class BackupLibraryFixture {
 			try Data(bytes.utf8).write(to: photos.appendingPathComponent(file))
 		}
 		return id
+	}
+
+	func addPhotos(_ photos: [PersonPhoto], toPerson id: UUID) throws {
+		let context = stack.persistentContainer.newBackgroundContext()
+		try context.performAndWait {
+			let request: NSFetchRequest<CoreDataPerson> = CoreDataPerson.fetchRequest()
+			request.predicate = NSPredicate(format: "id == %@", id.uuidString)
+			guard let person = try context.fetch(request).first else { throw CoreError.missingValue }
+			for photo in photos {
+				guard let record = context.addEntity(withType: CoreDataPersonPhoto.self) else { throw CoreError.missingValue }
+				record.populate(with: photo)
+				record.person = person
+			}
+			try context.save()
+		}
 	}
 
 	func removePerson(_ id: UUID) throws {

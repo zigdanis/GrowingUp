@@ -15,6 +15,7 @@ public struct PersonImage: @unchecked Sendable, Equatable {
 	/// The region of the person's original photo this picture shows; nil for the original itself, and for a picture
 	/// framed before originals were kept, whose region is unknown.
 	public var crop: PhotoCrop?
+	public var stagedOriginalURL: URL?
 	public var cachingKey: String {
 		return id.uuidString + ".png"
 	}
@@ -34,10 +35,11 @@ public struct PersonImage: @unchecked Sendable, Equatable {
 		[cachingKey, originalCachingKey, legacyCachingKey]
 	}
 
-	public init(id: UUID? = nil, uiImage: UIImage? = nil, crop: PhotoCrop? = nil) {
+	public init(id: UUID? = nil, uiImage: UIImage? = nil, crop: PhotoCrop? = nil, stagedOriginalURL: URL? = nil) {
 		self.id = id ?? UUID()
 		self.uiImage = uiImage
 		self.crop = crop
+		self.stagedOriginalURL = stagedOriginalURL
 	}
 
 	public init?(id: UUID?, crop: PhotoCrop? = nil) {

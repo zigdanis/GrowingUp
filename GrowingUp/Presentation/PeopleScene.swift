@@ -24,6 +24,7 @@ struct PeopleScene: View {
 	@State private var isShowingWidgetGuide = false
 	/// The pinned people as the widget shows them, for the widget hint and its guide; nil while neither needs them.
 	@State private var widgetPreview: AgeEntry?
+	@State private var isShowingTimeCalendar = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.haptics)
@@ -38,7 +39,8 @@ struct PeopleScene: View {
 		self.preferredColorScheme = preferredColorScheme
 		_pictures = State(
 			initialValue: MosaicPicturesPresenter(
-				loadThumbnail: presenter.configurator.loadThumbnail, analytics: presenter.configurator.analytics))
+				loadThumbnail: presenter.configurator.loadThumbnail, analytics: presenter.configurator.analytics,
+				calendar: presenter.referenceClock.calendar))
 		_preserved = State(
 			initialValue: PreservedDataPresenter(gateway: presenter.configurator.preservedStores, analytics: presenter.configurator.analytics))
 		_backup = State(
@@ -85,18 +87,14 @@ struct PeopleScene: View {
 								.disabled(isRetrying)
 								.accessibilityIdentifier("people.retry"),
 							trailingPane: trailingPane)
-					} else if presenter.library.state == .loaded, presenter.canAdd {
+					} else if presenter.library.state == .loaded {
 						floating(
-							// A new person's edit mode grows out of the button, which no selected person names.
-							FloatingCapsuleButton(
-								title: "Add person", systemImage: "plus", action: add, zoomSource: (UUID?.none, zoom)
-							)
-							.keyboardShortcut("n", modifiers: .command)
-							.accessibilityIdentifier("person.add"),
+							MosaicTimeTravelBar(presenter: presenter, zoom: zoom, isShowingCalendar: $isShowingTimeCalendar, onAdd: add),
 							trailingPane: trailingPane)
 					}
 				}
 		}
+		.modifier(TimeTravelCalendarOverlay(presenter: presenter, isShown: $isShowingTimeCalendar))
 		// The mosaic has no text input; beside another app in Split View, its keyboard must not move it.
 		.ignoresSafeArea(.keyboard)
 		.background { AmbientBackground(seeds: pictures.ambientSeeds(for: presenter.persons)) }
@@ -106,11 +104,16 @@ struct PeopleScene: View {
 			await preserved.refresh()
 			await backup.lookForBackupToRestore(libraryIsEmpty: presenter.persons.isEmpty)
 		}
-		.task(id: presenter.persons) { await pictures.load(presenter.persons) }
+		.task(
+			id: MosaicPicturesRequest(persons: presenter.persons, referenceDay: presenter.referenceClock.day)
+		) {
+			await pictures.load(presenter.persons, referenceDay: presenter.referenceClock.day)
+		}
 		// Back in the app, whatever could not be read before gets another try, such as after the device was unlocked.
 		.task(id: scenePhase) {
 			guard scenePhase == .active else { return }
 			await presenter.load()
+			presenter.normalizeReferenceDay()
 			// A load that only now succeeded may have set a store aside, and the widget may have while the app was away.
 			await preserved.refresh()
 			await pictures.retryFailedPictures()
@@ -133,7 +136,9 @@ struct PeopleScene: View {
 		}
 		// A widget link that opens a person takes the screen over.
 		.onChange(of: presenter.isViewing) { _, isViewing in
-			if isViewing { showsSettings = false }
+			guard isViewing else { return }
+			showsSettings = false
+			isShowingTimeCalendar = false
 		}
 		.sheet(isPresented: $isShowingWidgetGuide) {
 			WidgetGuideSheet(entry: widgetPreview, now: presenter.configurator.now)
@@ -152,7 +157,8 @@ struct PeopleScene: View {
 				prompter?.appEnteredBackground()
 				hinter?.appEnteredBackground()
 				presenter.configurator.iCloudBackup?.flushPendingBackup()
-			default: prompter?.appResignedActive()
+			default:
+				prompter?.appResignedActive()
 			}
 		}
 		// The widget hint takes its place while the viewer covers the mosaic, once the cover has grown over it.
@@ -208,7 +214,8 @@ struct PeopleScene: View {
 				evenColumns: layout == .landscape && layout.spansFold(idiom: idiom), tileWidths: MosaicGridLayout.tileWidths(idiom: idiom),
 				fillsWindow: idiom == .pad,
 				isReordering: presenter.isReordering, reservesHint: presenter.reservesWidgetHint,
-				hint: presenter.reservesWidgetHint ? widgetHint : nil, zoom: zoom, now: presenter.configurator.now, onOpen: openPerson,
+				hint: presenter.reservesWidgetHint ? widgetHint : nil, zoom: zoom, now: presenter.configurator.now,
+				referenceDay: presenter.referenceClock.day, onOpen: openPerson,
 				onStartReordering: presenter.startReordering, onFinishReordering: finishReordering, onMove: presenter.move,
 				onShift: presenter.shift, onSaveOrder: presenter.saveOrder
 			)
@@ -283,15 +290,6 @@ struct PeopleScene: View {
 		presenter.finishReordering()
 	}
 
-	/// The floating capsule spread across the mosaic, in the trailing pane of a landscape window that may span a fold,
-	/// above the home indicator.
-	private func floating(_ button: some View, trailingPane: TrailingPaneOnLandscape) -> some View {
-		button
-			.frame(maxWidth: .infinity)
-			.modifier(trailingPane)
-			.padding(.bottom, 8)
-	}
-
 	/// Once the cover has zoomed back into the mosaic, a removed person's tile leaves and its neighbours close the gap, or
 	/// the invitation takes the place of the last one.
 	private func coverDidClose() {
@@ -299,9 +297,20 @@ struct PeopleScene: View {
 		// The mosaic shows again, with the strip if it took its place under the viewer: now the launch counts.
 		presenter.noteWidgetHintSeen()
 	}
+}
+
+extension PeopleScene {
+	/// The floating capsule spread across the mosaic, in the trailing pane of a landscape window that may span a fold,
+	/// above the home indicator.
+	fileprivate func floating(_ button: some View, trailingPane: TrailingPaneOnLandscape) -> some View {
+		button
+			.frame(maxWidth: .infinity)
+			.modifier(trailingPane)
+			.padding(.bottom, 8)
+	}
 
 	/// The whole window, safe areas included, whose shape picks the layout like the viewer's pages.
-	private func windowSize(of geometry: GeometryProxy) -> CGSize {
+	fileprivate func windowSize(of geometry: GeometryProxy) -> CGSize {
 		let insets = geometry.safeAreaInsets
 		return CGSize(
 			width: geometry.size.width + insets.leading + insets.trailing, height: geometry.size.height + insets.top + insets.bottom)

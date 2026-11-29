@@ -14,6 +14,7 @@ final class ImageStoreSpy: ImageStore {
 	var savedImages = [PersonImage]()
 	var savedOriginals = [PersonImage]()
 	var deletedImages = [PersonImage]()
+	var existingIDs = Set<UUID>()
 	var saveErrorAtCall: Int?
 	var deleteError: Error?
 	var onSave: (() -> Void)?
@@ -33,6 +34,10 @@ final class ImageStoreSpy: ImageStore {
 			throw CoreError.unknownError
 		}
 		savedOriginals.append(image)
+	}
+
+	func contains(_ image: PersonImage) async -> Bool {
+		existingIDs.contains(image.id)
 	}
 
 	func delete(_ image: PersonImage) async throws {

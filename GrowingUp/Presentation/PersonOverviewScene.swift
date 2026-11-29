@@ -4,6 +4,9 @@ import SwiftUI
 struct PersonOverviewScene: View {
 	let person: Person
 	let isSelected: Bool
+	let clock: ReferenceClock
+	let dock: TimeTravelDockState
+	let onDismissDock: () -> Void
 	/// Whether the viewer's edit mode lies over the pages, which the birthday haptics keep out of.
 	let isEditing: Bool
 	/// Turns the page into its in-place edit mode; a tap anywhere on the page does it, as there is no visible button.
@@ -26,6 +29,8 @@ struct PersonOverviewScene: View {
 	@State private var isPlayingCelebration = false
 	/// VoiceOver lands on the age of a page the pager arrives at, such as after its "Next person" action.
 	@AccessibilityFocusState private var isAgeFocused: Bool
+	@ScaledMetric(relativeTo: .headline)
+	private var captionClearance: CGFloat = 72
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.haptics)
@@ -35,12 +40,15 @@ struct PersonOverviewScene: View {
 
 	init(
 		person: Person, isSelected: Bool, isEditing: Bool, configurator: SceneConfigurator, safeAreaInsets: EdgeInsets,
-		layout: PersonPageLayout, pageSize: CGSize, windowControlsWidth: CGFloat, onEdit: @escaping () -> Void,
-		onClose: @escaping () -> Void, onNext: (() -> Void)?,
+		layout: PersonPageLayout, pageSize: CGSize, windowControlsWidth: CGFloat, clock: ReferenceClock, dock: TimeTravelDockState,
+		onDismissDock: @escaping () -> Void, onEdit: @escaping () -> Void, onClose: @escaping () -> Void, onNext: (() -> Void)?,
 		onPrevious: (() -> Void)?
 	) {
 		self.person = person
 		self.isSelected = isSelected
+		self.clock = clock
+		self.dock = dock
+		self.onDismissDock = onDismissDock
 		self.isEditing = isEditing
 		self.onEdit = onEdit
 		self.onClose = onClose
@@ -51,12 +59,12 @@ struct PersonOverviewScene: View {
 		self.pageSize = pageSize
 		self.windowControlsWidth = windowControlsWidth
 		now = configurator.now
-		_presenter = State(initialValue: OverviewPresenter(loadImage: configurator.loadImage))
+		_presenter = State(initialValue: OverviewPresenter(loadImage: configurator.loadImage, calendar: clock.calendar))
 	}
 
 	var body: some View {
 		ZStack {
-			background
+			PersonPagePhoto(person: person, presenter: presenter, layout: layout, pageSize: pageSize)
 			switch layout {
 			case .phone:
 				pageContent()
@@ -93,7 +101,9 @@ struct PersonOverviewScene: View {
 		.ignoresSafeArea(.container)
 		// The whole page is the way into edit mode; a tap never competes with the pager's swipes or the zoom's drag down.
 		.contentShape(Rectangle())
-		.onTapGesture(perform: edit)
+		.onTapGesture {
+			if dock == .open { onDismissDock() } else { edit() }
+		}
 		.onChange(of: presenter.celebrationID) { _, celebration in
 			let started = reduceMotion ? nil : Date()
 			burstStarted = started
@@ -111,14 +121,23 @@ struct PersonOverviewScene: View {
 			burstStarted = nil
 			stopCelebrating()
 		}
-		.task(id: PersonPictureCandidates.ids(of: person)) { await presenter.load(person: person) }
+		.task(id: PersonPictureCandidates.ids(of: person, on: referenceDay, calendar: clock.calendar)) {
+			await presenter.load(person: person, referenceDay: referenceDay)
+		}
 		.onChange(of: isSelected) { _, selected in
 			if selected { isAgeFocused = true } else { stopCelebrating() }
 		}
 		.onChange(of: person) { _, changedPerson in
 			if !changedPerson.celebratesBirthdays { stopCelebrating() }
 			// Neighbouring pages also need fresh age and accessibility text after a saved change.
-			presenter.tick(person: changedPerson, now: now(), isSelected: isSelected)
+			tick(changedPerson)
+		}
+		.onChange(of: referenceDay) { _, day in
+			if day != nil {
+				burstStarted = nil
+				stopCelebrating()
+			}
+			tick(person)
 		}
 		.onChange(of: isEditing) { _, editing in
 			if editing { stopCelebrating() }
@@ -128,16 +147,29 @@ struct PersonOverviewScene: View {
 		}
 		.onDisappear {
 			stopCelebrating()
-			presenter.tick(person: person, now: now(), isSelected: false)
+			presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: clock.today, isSelected: false)
 		}
 		// Restart with every saved change so the ticking loop never reads a stale birthday or celebration choice.
-		.task(id: isSelected ? person : nil) {
+		.task(id: ticksLive ? person : nil) {
 			while !Task.isCancelled {
-				presenter.tick(person: person, now: now(), isSelected: isSelected)
-				guard isSelected else { break }
+				tick(person)
+				guard ticksLive else { break }
 				do { try await Task.sleep(for: .seconds(1)) } catch { break }
 			}
 		}
+	}
+
+	private var referenceDay: CalendarDay? { clock.day }
+
+	private var ticksLive: Bool { isSelected && referenceDay == nil }
+
+	private var showsCaption: Bool {
+		guard dock != .open, !presenter.footerText.isEmpty else { return false }
+		return presenter.isUnborn || (presenter.activePhotoID != nil && !presenter.showsMonogram)
+	}
+
+	private func tick(_ person: Person) {
+		presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: clock.today, isSelected: isSelected)
 	}
 
 	/// Turns the page into its edit mode, which the celebration does not carry into.
@@ -165,53 +197,28 @@ struct PersonOverviewScene: View {
 			// Second after the card: the age takes the height the card leaves, scrolling when it does not fit.
 			.layoutPriority(1)
 			Spacer(minLength: 24)
-			if person.celebratesBirthdays {
+			if referenceDay == nil, dock == .closed, person.celebratesBirthdays {
 				// At the largest text sizes the countdown wraps and the line grows rather than truncating it.
 				BirthdayLine(birthdayText: presenter.birthdayText, isShown: isSelected)
-					.padding(.horizontal, 24)
+					.padding(.leading, 24)
+					.padding(.trailing, 24 + GlassCircleButton.diameter)
 					.padding(.bottom, 16)
 					// The line gets its full height first, ahead of the age above it.
 					.layoutPriority(2)
+			} else if referenceDay != nil, showsCaption {
+				Text(presenter.footerText)
+					.font(.subheadline.weight(.medium))
+					.foregroundStyle(.white.opacity(0.85))
+					.shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+					.multilineTextAlignment(.center)
+					.frame(maxWidth: .infinity)
+					.padding(.horizontal, 24)
+					.padding(.bottom, min(captionClearance, 96))
+					.accessibilityIdentifier(isSelected ? "person.photoCaption" : "")
 			}
 		}
 		.padding(.top, safeAreaInsets.top + 16)
 		.padding(.bottom, safeAreaInsets.bottom)
-	}
-
-	private var background: some View {
-		Group {
-			if layout == .landscape { panes } else { photo }
-		}
-		.accessibilityHidden(true)
-	}
-
-	private var photo: some View {
-		ZStack {
-			Color.black
-			photoOrMonogram
-			scrim
-		}
-	}
-
-	/// The photo whole on the leading half; on the trailing half, the same photo blurred and dimmed behind the age and controls.
-	private var panes: some View {
-		HStack(spacing: 0) {
-			ZStack {
-				Color.black
-				photoOrMonogram
-			}
-			.frame(width: pageSize.width / 2)
-			ZStack {
-				Color.black
-				if let image = presenter.image {
-					filling(image).blur(radius: 60, opaque: true)
-				} else if presenter.showsMonogram {
-					PersonMonogram(id: person.id, name: person.name).blur(radius: 60, opaque: true)
-				}
-				Color.black.opacity(0.45)
-				scrim
-			}
-		}
 	}
 
 	/// How much further in the age starts, beside a window's controls: as far as they reach past its column's own inset,
@@ -222,44 +229,12 @@ struct PersonOverviewScene: View {
 		return max(0, windowControlsWidth + 8 - 24 - columnInset)
 	}
 
-	/// The photo, or the monogram once no photo loads; black while one loads, so a photo never flashes the monogram first.
-	@ViewBuilder private var photoOrMonogram: some View {
-		if let image = presenter.image {
-			filling(image)
-		} else if presenter.showsMonogram {
-			PersonMonogram(id: person.id, name: person.name)
-		}
-	}
-
-	private func filling(_ image: UIImage) -> some View {
-		GeometryReader { geometry in
-			Image(uiImage: image)
-				.resizable()
-				.scaledToFill()
-				.frame(width: geometry.size.width, height: geometry.size.height)
-				.clipped()
-		}
-	}
-
-	/// Darkens the top behind the age and, more strongly, the bottom behind the birthday line,
-	/// so white text stays readable on very light photos.
-	private var scrim: some View {
-		LinearGradient(
-			stops: [
-				.init(color: .black.opacity(0.55), location: 0),
-				.init(color: .black.opacity(0.15), location: 0.35),
-				.init(color: .clear, location: 0.5),
-				.init(color: .black.opacity(0.3), location: 0.68),
-				.init(color: .black.opacity(0.8), location: 1)
-			],
-			startPoint: .top, endPoint: .bottom)
-	}
-
 	private var ageCard: some View {
 		PersonAgeCard(
 			name: person.name, primaryValue: presenter.primaryValue, primaryUnit: presenter.primaryUnit,
 			secondaryText: presenter.secondaryText, tickerText: presenter.tickerText, accessibilityAge: presenter.accessibilityAge,
-			isShown: isSelected, isLarge: layout != .phone && UIDevice.current.userInterfaceIdiom == .pad
+			isShown: isSelected, isLarge: layout != .phone && UIDevice.current.userInterfaceIdiom == .pad, isUnborn: presenter.isUnborn,
+			isShifted: referenceDay != nil
 		)
 		// VoiceOver reaches edit mode and the mosaic through the age, the page's main element; activating it edits,
 		// like a tap anywhere on the page.

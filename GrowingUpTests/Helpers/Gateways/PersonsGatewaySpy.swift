@@ -20,7 +20,9 @@ class PersonsGatewaySpy: PersonsGateway {
 	var fetchPersonsCount = 0
 	/// Runs inside `fetchPersons()` before its result, such as to hold a read open or to throw `CancellationError`.
 	var onFetch: (@MainActor () async throws -> Void)?
+	var onFetchWidgetPersons: (@MainActor () async -> Void)?
 	var fetchPersonsResultToBeReturned: Result<[Person], CoreError>!
+	var library: [Person] = []
 	var editPersonCalled = false
 	var editPersonResultToBeReturned: Result<Person, CoreError>!
 	var removePersonCalled = false
@@ -36,25 +38,31 @@ class PersonsGatewaySpy: PersonsGateway {
 		addPersonCalled = true
 		addPersonParameters = parameters
 		onAdd?()
-		return try addPersonResultToBeReturned.get()
+		let added = try addPersonResultToBeReturned.get()
+		library.append(added)
+		return added
 	}
 
 	func fetchPersons() async throws -> [Person] {
 		fetchPersonsCalled = true
 		fetchPersonsCount += 1
 		try await onFetch?()
+		guard let fetchPersonsResultToBeReturned else { return library }
 		return try fetchPersonsResultToBeReturned.get()
 	}
 
 	func fetchWidgetPersons() async throws -> [Person] {
-		try fetchPersonsResultToBeReturned.get()
+		await onFetchWidgetPersons?()
+		return try fetchPersonsResultToBeReturned.get()
 	}
 
 	func edit(person: Person, with parameters: AddPersonParameters) async throws -> Person {
 		editPersonCalled = true
 		addPersonParameters = parameters
 		onEdit?()
-		return try editPersonResultToBeReturned.get()
+		let edited = try editPersonResultToBeReturned.get()
+		if let index = library.firstIndex(where: { $0.id == person.id }) { library[index] = edited }
+		return edited
 	}
 
 	func reorder(_ ids: [UUID]) async throws {
@@ -67,5 +75,6 @@ class PersonsGatewaySpy: PersonsGateway {
 		removePersonCalled = true
 		onRemove?()
 		try removePersonResultToBeReturned.get()
+		library.removeAll { $0.id == person.id }
 	}
 }

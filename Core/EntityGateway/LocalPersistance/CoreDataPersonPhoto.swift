@@ -1,0 +1,50 @@
+import CoreData
+import Foundation
+
+@objc(CoreDataPersonPhoto)
+public class CoreDataPersonPhoto: NSManagedObject {
+	@NSManaged public var id: String?
+	@NSManaged public var appPicId: String?
+	@NSManaged public var originalPicId: String?
+	@NSManaged public var appPicCrop: String?
+	@NSManaged public var precision: String?
+	/// `CalendarDay.isoString`.
+	@NSManaged public var takenDay: String?
+	@NSManaged public var ageYears: NSNumber?
+	@NSManaged public var source: String?
+	/// `CalendarDay.isoString`.
+	@NSManaged public var exifDay: String?
+	@NSManaged public var addedAt: Date?
+	@NSManaged public var person: CoreDataPerson?
+}
+
+extension CoreDataPersonPhoto {
+
+	@nonobjc
+	public class func fetchRequest() -> NSFetchRequest<CoreDataPersonPhoto> {
+		NSFetchRequest<CoreDataPersonPhoto>(entityName: "CoreDataPersonPhoto")
+	}
+
+	public var photo: PersonPhoto? {
+		guard let id = UUID(string: id), let appPicId = UUID(string: appPicId), let addedAt else { return nil }
+		return PersonPhoto(
+			id: id, appPicId: appPicId, originalPicId: UUID(string: originalPicId), appPicCrop: PhotoCrop(storedValue: appPicCrop),
+			precision: precision.flatMap(PhotoDatePrecision.init(rawValue:)) ?? .none,
+			takenDay: takenDay.flatMap(CalendarDay.init(isoString:)), ageYears: ageYears?.intValue,
+			source: source.flatMap(PhotoDateSource.init(rawValue:)) ?? .unspecified,
+			exifDay: exifDay.flatMap(CalendarDay.init(isoString:)), addedAt: addedAt)
+	}
+
+	public func populate(with photo: PersonPhoto) {
+		id = photo.id.uuidString
+		appPicId = photo.appPicId.uuidString
+		originalPicId = photo.originalPicId?.uuidString
+		appPicCrop = photo.appPicCrop?.storedValue
+		precision = photo.precision.rawValue
+		takenDay = photo.takenDay?.isoString
+		ageYears = photo.ageYears.map { NSNumber(value: $0) }
+		source = photo.source.rawValue
+		exifDay = photo.exifDay?.isoString
+		addedAt = photo.addedAt
+	}
+}

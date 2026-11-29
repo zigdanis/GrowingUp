@@ -54,6 +54,7 @@
 					person.accessToWidget = access
 				}
 				try context.save()
+				try CoreDataPerson.convertLegacyPictures(in: context)
 			}
 			return widgetPictures
 		}
@@ -77,6 +78,7 @@
 					pictures.append(picture)
 				}
 				try context.save()
+				try CoreDataPerson.convertLegacyPictures(in: context)
 			}
 			return pictures
 		}

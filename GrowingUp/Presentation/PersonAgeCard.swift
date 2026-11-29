@@ -15,6 +15,8 @@ struct PersonAgeCard: View {
 	var isShown = true
 	/// Larger type for a wide iPad window, read from further away; the name keeps its size.
 	var isLarge = false
+	var isUnborn = false
+	var isShifted = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 
@@ -24,6 +26,12 @@ struct PersonAgeCard: View {
 				.font(.largeTitle.bold())
 				.lineLimit(2)
 				.minimumScaleFactor(0.7)
+			if isUnborn {
+				Text("Before birth")
+					.font((isLarge ? Font.title3 : .headline).weight(.semibold))
+					.foregroundStyle(TimeTravelAccent.amberInkOnDark)
+					.padding(.top, 4)
+			}
 			ViewThatFits(in: .horizontal) {
 				HStack(alignment: .firstTextBaseline, spacing: 10) {
 					value
@@ -34,13 +42,14 @@ struct PersonAgeCard: View {
 					unit
 				}
 			}
+			.opacity(isUnborn ? 0.55 : 1)
 			// A blank line keeps the ticker in place while there is no second unit to show.
 			Text(secondaryText ?? " ")
 				.font((isLarge ? Font.title2 : .title3).weight(.semibold))
 				.monospacedDigit()
 			Text(tickerText)
 				.font((isLarge ? Font.body : .subheadline).weight(.medium).monospacedDigit())
-				.foregroundStyle(.white.opacity(0.8))
+				.foregroundStyle(isShifted ? AnyShapeStyle(TimeTravelAccent.amberInkOnDark) : AnyShapeStyle(.white.opacity(0.8)))
 				.padding(.top, 6)
 		}
 		.foregroundStyle(.white)

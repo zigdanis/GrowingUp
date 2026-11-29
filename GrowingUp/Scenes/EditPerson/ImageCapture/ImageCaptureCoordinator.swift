@@ -5,12 +5,12 @@ import UIKit
 @Observable
 final class ImageCaptureCoordinator {
 	private(set) var stage: ImageCaptureStage
-	private var cropImage: IdentifiableImage?
+	private var cropImage: PickedPhoto?
 	@ObservationIgnored private var selectionOrigin: ImageCaptureSelectionOrigin?
-	@ObservationIgnored private var pendingSystemPickerImage: UIImage?
+	@ObservationIgnored private var pendingSystemPickerPhoto: PickedPhoto?
 	@ObservationIgnored private var pendingFramedPhoto: FramedPhoto?
 
-	var imageToCrop: IdentifiableImage? {
+	var imageToCrop: PickedPhoto? {
 		get { cropImage }
 		set { if newValue == nil { cancelledCrop() } }
 	}
@@ -33,22 +33,22 @@ final class ImageCaptureCoordinator {
 		}
 	}
 
-	func pickerFinished(with image: UIImage?) {
+	func pickerFinished(with photo: PickedPhoto?) {
 		guard stage == .systemPhotoPicker else { return }
-		pendingSystemPickerImage = image
+		pendingSystemPickerPhoto = photo
 		stage = .photoPreview
 	}
 
 	func pickerDismissed() {
-		guard let image = pendingSystemPickerImage else { return }
-		pendingSystemPickerImage = nil
-		selectedImage(image, from: .photoPreview)
+		guard let photo = pendingSystemPickerPhoto else { return }
+		pendingSystemPickerPhoto = nil
+		selectedPhoto(photo, from: .photoPreview)
 	}
 
-	func selectedImage(_ image: UIImage, from origin: ImageCaptureSelectionOrigin) {
+	func selectedPhoto(_ photo: PickedPhoto, from origin: ImageCaptureSelectionOrigin) {
 		selectionOrigin = origin
 		stage = origin == .camera ? .camera : .photoPreview
-		cropImage = IdentifiableImage(image: image)
+		cropImage = photo
 	}
 
 	func cancelledCrop() {
@@ -59,7 +59,10 @@ final class ImageCaptureCoordinator {
 	}
 
 	func completedCrop(with framed: FramedPhoto) {
-		guard cropImage != nil else { return }
+		guard let picked = cropImage else { return }
+		var framed = framed
+		framed.takenDay = picked.takenDay
+		framed.dateSource = picked.dateSource
 		pendingFramedPhoto = framed
 		cropImage = nil
 		selectionOrigin = nil

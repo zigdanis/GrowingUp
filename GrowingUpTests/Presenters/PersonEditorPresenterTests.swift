@@ -103,50 +103,54 @@ final class PersonEditorPresenterTests: XCTestCase {
 		XCTAssertEqual(presenter.birthday, date(year: 2020, month: 1, day: 16, hour: 0, minute: 0))
 	}
 
-	func testPickingAMainPhotoDerivesTheWidgetPicture() async {
+	func testPickingAMainPhotoGivesTheWidgetItsPicture() async {
 		var person = Person.createPerson()
 		person.appPicId = nil
 		person.widgetPicId = nil
+		person.photos = []
 		let presenter = SceneConfigurator(gateway: PersonsGatewaySpy()).editor(person: person, onMutation: { _ in })
 		await presenter.load()
 		let photo = image(width: 900, height: 1200)
-		presenter.setMainPhoto(.whole(photo))
+		presenter.addPhoto(.whole(photo), from: .photos)
 		XCTAssertTrue(presenter.appImage?.uiImage === photo)
 		XCTAssertTrue(presenter.originalImage?.uiImage === photo, "The photo is kept whole as the original")
 		XCTAssertEqual(presenter.appImage?.crop, .whole)
-		let widgetPixels = presenter.widgetImage?.uiImage?.cgImage
-		XCTAssertEqual(widgetPixels?.width, Int(WidgetPictureDeriver.maxPixelSide))
-		XCTAssertEqual(widgetPixels?.height, Int(WidgetPictureDeriver.maxPixelSide))
-		XCTAssertEqual(presenter.widgetImage?.crop, PhotoCrop(minX: 0, minY: 0.125, width: 1, height: 0.75), "The centred square")
-		XCTAssertNotEqual(presenter.appImage?.id, presenter.widgetImage?.id)
+		XCTAssertEqual(presenter.widgetPicture?.id, presenter.appImage?.id, "The widget shows the main picture until a circle is framed")
+		XCTAssertNil(presenter.widgetPicture?.crop)
 		XCTAssertNotEqual(presenter.originalImage?.id, presenter.appImage?.id)
 		XCTAssertTrue(presenter.canSave)
 	}
 
-	func testRemovingTheMainPhotoClearsBothPictures() async {
-		let person = Person.createPerson()
-		let presenter = SceneConfigurator(gateway: PersonsGatewaySpy()).editor(person: person, onMutation: { _ in })
-		await presenter.load()
-		presenter.removeMainPhoto()
-		XCTAssertNil(presenter.appImage)
-		XCTAssertNil(presenter.widgetImage)
-		XCTAssertNil(presenter.originalImage)
-		XCTAssertTrue(presenter.canSave)
+	func testRemovingTheLastPhotoClearsBothPictures() async throws {
+		for fromItsDateCard in [false, true] {
+			let presenter = SceneConfigurator(gateway: PersonsGatewaySpy()).editor(person: Person.createPerson(), onMutation: { _ in })
+			await presenter.load()
+			if fromItsDateCard {
+				presenter.removePhoto(id: try XCTUnwrap(presenter.selectedPhotoID))
+			} else {
+				presenter.removeMainPhoto()
+			}
+			XCTAssertNil(presenter.appImage)
+			XCTAssertNil(presenter.widgetImage)
+			XCTAssertNil(presenter.originalImage)
+			XCTAssertTrue(presenter.canSave)
+		}
 	}
 
 	func testPickingThenRemovingANewPhotoRestoresTheCleanDraft() async {
 		var person = Person.createPerson()
 		person.appPicId = nil
 		person.widgetPicId = nil
+		person.photos = []
 		let presenter = SceneConfigurator(gateway: PersonsGatewaySpy()).editor(person: person, onMutation: { _ in XCTFail("Unsaved") })
 		await presenter.load()
-		presenter.setMainPhoto(.whole(image(width: 900, height: 1200)))
+		presenter.addPhoto(.whole(image(width: 900, height: 1200)), from: .photos)
 		XCTAssertTrue(presenter.canSave)
 		presenter.removeMainPhoto()
 		XCTAssertFalse(presenter.isDirty)
 		XCTAssertFalse(presenter.canSave)
 		XCTAssertNil(presenter.appImage)
-		XCTAssertNil(presenter.widgetImage)
+		XCTAssertNil(presenter.widgetPicture)
 	}
 
 	func testReframingReplacesOnlyTheWidgetPicture() async {
@@ -191,12 +195,13 @@ final class PersonEditorPresenterTests: XCTestCase {
 		XCTAssertTrue(loaded === stored)
 		XCTAssertEqual(loads, [person.appPicId].compactMap { $0 }, "A photo picked before originals were kept frames from its main picture")
 		let picked = image(width: 900, height: 1200)
-		presenter.setMainPhoto(FramedPhoto(source: picked, crop: .whole, picture: image(width: 300, height: 600)))
+		presenter.addPhoto(FramedPhoto(source: picked, crop: .whole, picture: image(width: 300, height: 600)), from: .photos)
 		let reused = await presenter.loadFramingSource()
 		XCTAssertTrue(reused === picked, "A new photo frames from its whole original, not the main picture")
 		XCTAssertEqual(loads.count, 1)
 		var saved = Person.createPerson()
 		saved.originalPicId = UUID()
+		saved.photos[0].originalPicId = saved.originalPicId
 		let original = loader.editor(person: saved, onMutation: { _ in })
 		_ = await original.loadFramingSource()
 		XCTAssertEqual(loads.last, saved.originalPicId, "A kept original is what is framed")
@@ -221,7 +226,7 @@ final class PersonEditorPresenterTests: XCTestCase {
 		let presenter = loader.editor(person: .createPerson(), onMutation: { _ in })
 		let task = Task { await presenter.loadFramingSource() != nil }
 		for await _ in started.stream { break }
-		presenter.setMainPhoto(.whole(image(width: 900, height: 1200)))
+		presenter.addPhoto(.whole(image(width: 900, height: 1200)), from: .photos)
 		gate.continuation.yield()
 		let usedStaleImage = await task.value
 		XCTAssertFalse(usedStaleImage)
@@ -263,12 +268,14 @@ final class PersonEditorPresenterTests: XCTestCase {
 
 /// The main photo reframed in place, and the widget picture that may follow it.
 extension PersonEditorPresenterTests {
-	func testAReframedMainPhotoKeepsASavedWidgetPicture() async {
+	func testAReframedMainPhotoKeepsASavedWidgetPicture() async throws {
 		let person = Person.createPerson()
 		let presenter = SceneConfigurator(gateway: PersonsGatewaySpy()).editor(person: person, onMutation: { _ in })
 		await presenter.load()
 		let crop = PhotoCrop(minX: 0.25, minY: 0, width: 0.5, height: 1)
-		presenter.reframeMainPhoto(FramedPhoto(source: image(width: 1200, height: 1200), crop: crop, picture: image(width: 600, height: 1200)))
+		presenter.reframePhoto(
+			id: try XCTUnwrap(presenter.selectedPhotoID),
+			framed: FramedPhoto(source: image(width: 1200, height: 1200), crop: crop, picture: image(width: 600, height: 1200)))
 		XCTAssertNotEqual(presenter.appImage?.id, person.appPicId)
 		XCTAssertEqual(presenter.appImage?.crop, crop)
 		XCTAssertEqual(presenter.originalImage?.id, person.appPicId, "The main picture it was framed from stays as the original")
@@ -276,26 +283,39 @@ extension PersonEditorPresenterTests {
 		XCTAssertTrue(presenter.canSave)
 	}
 
-	func testAReframedMainPhotoTakesAlongTheWidgetPictureDerivedFromIt() async {
-		let person = Person.createPerson()
+	func testTheWidgetFollowsTheMainPictureOfANewPhotoUntilACircleIsFramed() async throws {
+		var person = Person.createPerson()
+		person.photos = []
+		person.appPicId = nil
+		person.photos = []
 		let presenter = SceneConfigurator(gateway: PersonsGatewaySpy()).editor(person: person, onMutation: { _ in })
 		await presenter.load()
 		let photo = image(width: 1200, height: 1200)
-		presenter.setMainPhoto(FramedPhoto(source: photo, crop: .whole, picture: photo))
-		let derived = presenter.widgetImage?.id
+		presenter.addPhoto(FramedPhoto(source: photo, crop: .whole, picture: photo), from: .photos)
 		let original = presenter.originalImage?.id
-		XCTAssertTrue(presenter.widgetPictureIsDerived)
 		let left = PhotoCrop(minX: 0, minY: 0, width: 0.5, height: 1)
-		presenter.reframeMainPhoto(FramedPhoto(source: photo, crop: left, picture: image(width: 600, height: 1200)))
-		XCTAssertNotEqual(presenter.widgetImage?.id, derived)
-		XCTAssertEqual(presenter.widgetImage?.crop, PhotoCrop(minX: 0, minY: 0.25, width: 0.5, height: 0.5), "It follows the new framing")
+		presenter.reframePhoto(
+			id: try XCTUnwrap(presenter.selectedPhotoID), framed: FramedPhoto(source: photo, crop: left, picture: image(width: 600, height: 1200)))
+		XCTAssertEqual(presenter.widgetPicture?.id, presenter.appImage?.id, "It follows the new framing")
 		XCTAssertEqual(presenter.originalImage?.id, original, "Reframing keeps the original")
 		let framed = image(width: 480, height: 480)
 		let circle = PhotoCrop(minX: 0.6, minY: 0.1, width: 0.3, height: 0.3)
 		presenter.setWidgetPhoto(FramedPhoto(source: photo, crop: circle, picture: framed))
-		XCTAssertFalse(presenter.widgetPictureIsDerived)
-		presenter.reframeMainPhoto(FramedPhoto(source: photo, crop: .whole, picture: photo))
-		XCTAssertTrue(presenter.widgetImage?.uiImage === framed, "A widget picture framed by hand stays")
-		XCTAssertEqual(presenter.widgetImage?.crop, circle, "with its own region of the original")
+		presenter.reframePhoto(id: try XCTUnwrap(presenter.selectedPhotoID), framed: FramedPhoto(source: photo, crop: .whole, picture: photo))
+		XCTAssertTrue(presenter.widgetPicture?.uiImage === framed, "A widget picture framed by hand stays")
+		XCTAssertEqual(presenter.widgetPicture?.crop, circle, "with its own region of the original")
+	}
+
+	func testAWidgetPictureThatIsThePortraitFollowsItsReframing() async throws {
+		var person = Person.createPerson()
+		person.widgetPicId = person.appPicId
+		let presenter = SceneConfigurator(gateway: PersonsGatewaySpy()).editor(person: person, onMutation: { _ in })
+		await presenter.load()
+		let photo = image(width: 1200, height: 1200)
+		presenter.reframePhoto(
+			id: try XCTUnwrap(presenter.selectedPhotoID),
+			framed: FramedPhoto(source: photo, crop: PhotoCrop(minX: 0, minY: 0, width: 0.5, height: 1), picture: image(width: 600, height: 1200)))
+		XCTAssertEqual(presenter.widgetPicture?.id, presenter.appImage?.id)
+		XCTAssertNotEqual(presenter.widgetPicture?.id, person.appPicId)
 	}
 }

@@ -102,6 +102,31 @@ final class BackupArchiveTests: XCTestCase {
 		XCTAssertThrowsError(try tight.open(url)) { XCTAssertEqual($0 as? BackupError, .notABackup) }
 	}
 
+	func testAnExportFillingTheLimitExactlyOpensAndOneByteMoreIsNeverWritten() async throws {
+		let snapshot = try await snapshot()
+		let documentSize = try BackupCodec.encode(snapshot.document).count
+		let photoSizes = try Set(snapshot.photoSources.values).reduce(0) { total, url in
+			total + (try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int ?? 0)
+		}
+		let size = UInt64(documentSize + photoSizes)
+
+		let exact = BackupArchive(directory: archive.directory.appendingPathComponent("Exact"), maximumSize: size)
+		let url = try exact.export(snapshot)
+		XCTAssertNoThrow(try exact.open(url), "Whatever an export writes opens again under the same limit")
+
+		let under = BackupArchive(directory: archive.directory.appendingPathComponent("Under"), maximumSize: size - 1)
+		XCTAssertThrowsError(try under.export(snapshot)) { XCTAssertEqual($0 as? BackupError, .tooLarge) }
+		let exports = under.directory.appendingPathComponent("Export")
+		XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: exports.path), [], "No partial file is left")
+		XCTAssertThrowsError(try under.open(url), "and a zip one byte larger is not unpacked") {
+			XCTAssertEqual($0 as? BackupError, .notABackup)
+		}
+	}
+
+	func testTheLimitHoldsAFullLibrary() {
+		XCTAssertEqual(BackupArchive.temporary.maximumSize, 8 << 30, "20 people with 24 photos each, every one with its original")
+	}
+
 	func testRemovingAllLeavesNothingBehind() async throws {
 		_ = try archive.export(try await snapshot())
 		archive.removeAll()

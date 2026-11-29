@@ -24,13 +24,13 @@ final class PersonPhotoFramingTests: XCTestCase {
 		let newPerson = configurator.editor(person: nil, onMutation: { _ in })
 		await newPerson.load()
 		newPerson.name = "Ada"
-		newPerson.setMainPhoto(tight)
-		let circle = try XCTUnwrap(newPerson.widgetImage?.crop)
+		newPerson.addPhoto(tight, from: .photos)
 		var person = try await save(newPerson)
 		XCTAssertEqual(store.originalWrites, 1)
 		XCTAssertTrue(store.contains(person.originalPicId), "The photo is kept whole")
 		XCTAssertEqual(person.appPicCrop, tight.crop)
-		XCTAssertEqual(person.widgetPicCrop, circle)
+		XCTAssertEqual(person.widgetPicId, person.appPicId, "The widget shows the main picture until a circle is framed")
+		XCTAssertNil(person.widgetPicCrop)
 
 		// Reopened, the editor frames the whole original where the main picture shows it.
 		var mode = await editMode(for: person)
@@ -47,7 +47,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		XCTAssertTrue(mode.canSave)
 		person = try await done(mode)
 		XCTAssertEqual(person.appPicCrop, PhotoCrop(minX: 1.0 / 3, minY: 0, width: 2.0 / 3, height: 1))
-		XCTAssertEqual(person.widgetPicCrop, circle, "The circle keeps its own region")
+		XCTAssertEqual(person.widgetPicId, person.appPicId, "A widget showing the main picture follows its new framing")
 		XCTAssertEqual(store.originalWrites, 1, "The original is never written again")
 		let widened = try await store.load(XCTUnwrap(PersonImage(id: person.appPicId)))
 		XCTAssertEqual(widened.cgImage?.width, 800, "Rendered from the original at its resolution, not from the old picture")
@@ -66,7 +66,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		let expected = try XCTUnwrap(person.appPicCrop).rect(in: CGSize(width: 1200, height: 1600))
 		XCTAssertEqual(CGFloat(try XCTUnwrap(tightAgain.cgImage).width), expected.width, accuracy: 1)
 		XCTAssertEqual(store.originalWrites, 1)
-		XCTAssertEqual(store.files.count, 3, "Only the original and the two current pictures stay stored")
+		XCTAssertEqual(store.files.count, 2, "Only the original and the current picture stay stored")
 	}
 
 	func testAWidePickerCropReopensWithoutTighteningAfterAFieldEditOrSmallDrag() async throws {
@@ -77,7 +77,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		let editor = configurator.editor(person: nil, onMutation: { _ in })
 		await editor.load()
 		editor.name = "Wide photo"
-		editor.setMainPhoto(picked)
+		editor.addPhoto(picked, from: .photos)
 		var person = try await save(editor)
 		let pictureID = person.appPicId
 		var mode = await editMode(for: person, window: window)
@@ -150,7 +150,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		let editor = configurator.editor(person: nil, onMutation: { _ in })
 		await editor.load()
 		editor.name = "Upright iPad"
-		editor.setMainPhoto(picked)
+		editor.addPhoto(picked, from: .photos)
 		var person = try await save(editor)
 		let saved = try XCTUnwrap(person.appPicCrop)
 		XCTAssertEqual(saved, picked.crop)
@@ -177,7 +177,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		let editor = configurator.editor(person: nil, onMutation: { _ in })
 		await editor.load()
 		editor.name = "Cleo"
-		editor.setMainPhoto(.whole(original))
+		editor.addPhoto(.whole(original), from: .photos)
 		let person = try await save(editor)
 		var cancelled = false
 		let mode = PersonEditModePresenter(

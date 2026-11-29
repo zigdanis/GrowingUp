@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="14903" systemVersion="18G95" minimumToolsVersion="Automatic" sourceLanguage="Swift" userDefinedModelVersionIdentifier="">
+    <entity name="AccessToWidget" representedClassName="AccessToWidget" syncable="YES">
+        <relationship name="widgetPersons" toMany="YES" maxCount="6" deletionRule="Nullify" destinationEntity="CoreDataPerson" inverseName="accessToWidget" inverseEntity="CoreDataPerson"/>
+    </entity>
+    <entity name="CoreDataPerson" representedClassName="CoreDataPerson" syncable="YES">
+        <attribute name="appPicCrop" optional="YES" attributeType="String"/>
+        <attribute name="appPicId" optional="YES" attributeType="String"/>
+        <attribute name="birthdate" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="celebratesBirthdays" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="createdDate" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="displayOrder" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="id" optional="YES" attributeType="String"/>
+        <attribute name="name" optional="YES" attributeType="String" spotlightIndexingEnabled="YES"/>
+        <attribute name="originalPicId" optional="YES" attributeType="String"/>
+        <attribute name="widgetPicCrop" optional="YES" attributeType="String"/>
+        <attribute name="widgetPicId" optional="YES" attributeType="String"/>
+        <relationship name="accessToWidget" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="AccessToWidget" inverseName="widgetPersons" inverseEntity="AccessToWidget"/>
+        <relationship name="photos" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="CoreDataPersonPhoto" inverseName="person" inverseEntity="CoreDataPersonPhoto"/>
+    </entity>
+    <entity name="CoreDataPersonPhoto" representedClassName="CoreDataPersonPhoto" syncable="YES">
+        <attribute name="addedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="ageYears" optional="YES" attributeType="Integer 64" usesScalarValueType="NO"/>
+        <attribute name="appPicCrop" optional="YES" attributeType="String"/>
+        <attribute name="appPicId" optional="YES" attributeType="String"/>
+        <attribute name="exifDay" optional="YES" attributeType="String"/>
+        <attribute name="id" optional="YES" attributeType="String"/>
+        <attribute name="originalPicId" optional="YES" attributeType="String"/>
+        <attribute name="precision" optional="YES" attributeType="String" defaultValueString="none"/>
+        <attribute name="source" optional="YES" attributeType="String" defaultValueString="unspecified"/>
+        <attribute name="takenDay" optional="YES" attributeType="String"/>
+        <relationship name="person" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="CoreDataPerson" inverseName="photos" inverseEntity="CoreDataPerson"/>
+    </entity>
+    <elements>
+        <element name="AccessToWidget" positionX="-63" positionY="36" width="128" height="58"/>
+        <element name="CoreDataPerson" positionX="-63" positionY="-18" width="128" height="238"/>
+        <element name="CoreDataPersonPhoto" positionX="153" positionY="-18" width="128" height="208"/>
+    </elements>
+</model>

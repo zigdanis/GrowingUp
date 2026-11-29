@@ -14,6 +14,7 @@ struct MosaicTileButton: View {
 	let person: Person
 	let picture: UIImage?
 	let now: () -> Date
+	let referenceDay: CalendarDay?
 	let isReordering: Bool
 	/// Whether the tile's floating copy is above the mosaic, which leaves the tile's own slot empty.
 	let isLifted: Bool
@@ -33,7 +34,7 @@ struct MosaicTileButton: View {
 
 	var body: some View {
 		Button(action: onOpen) {
-			MosaicTile(person: person, picture: picture, now: now)
+			MosaicTile(person: person, picture: picture, now: now, referenceDay: referenceDay)
 				.modifier(MosaicWiggle(isActive: isReordering && !isLifted, seed: person.id.hashValue))
 				.opacity(isLifted ? 0 : 1)
 				// The empty slot keeps the lifted tile's press alive under the finger.

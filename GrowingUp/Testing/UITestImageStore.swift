@@ -17,7 +17,7 @@
 		}
 
 		func saveOriginal(_ image: PersonImage) async throws {
-			let file = try OriginalPhotoFile.encode(image)
+			let file = try image.uiImage == nil ? OriginalPhotoFile.staged(image) : OriginalPhotoFile.encode(image)
 			try file.data.write(to: root.appendingPathComponent(file.name), options: .atomic)
 		}
 
@@ -26,6 +26,10 @@
 			let names = OriginalPhotoFile.names(for: image).filter { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }
 			guard !names.isEmpty else { throw CocoaError(.fileNoSuchFile) }
 			for name in names { try FileManager.default.removeItem(at: root.appendingPathComponent(name)) }
+		}
+
+		func contains(_ image: PersonImage) async -> Bool {
+			OriginalPhotoFile.names(for: image).contains { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }
 		}
 
 		func load(_ image: PersonImage) async throws -> UIImage {

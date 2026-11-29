@@ -91,7 +91,7 @@ public enum BackupCodec {
 		for person in document.people {
 			// Every picture a person refers to has its file: a restore must never quietly lose a photo.
 			guard person.pictureIds.allSatisfy(pictures.contains) else { throw BackupError.notABackup }
-			let crops = [person.appPicCrop, person.widgetPicCrop].compactMap { $0 }
+			let crops = ([person.appPicCrop, person.widgetPicCrop] + (person.photos ?? []).map(\.appPicCrop)).compactMap { $0 }
 			guard crops.allSatisfy({ PhotoCrop(storedValue: $0.storedValue) != nil }) else { throw BackupError.notABackup }
 		}
 	}

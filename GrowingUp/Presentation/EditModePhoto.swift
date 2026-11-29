@@ -21,9 +21,11 @@ struct EditModePhoto: View {
 					// The zoom, where 100% shows as much of the photo as the screen holds.
 					.accessibilityValue(Text(Double(mode.framing.scale), format: .percent.precision(.fractionLength(0))))
 					.accessibilityIdentifier("editor.appPhoto.loaded")
-				guides(geometry.frameRect)
-					.accessibilityHidden(true)
-				surface
+				if mode.isLoadedPhotoCurrent {
+					guides(geometry.frameRect)
+						.accessibilityHidden(true)
+					surface
+				}
 			} else if let backdrop = mode.backdrop {
 				filling(backdrop)
 			} else if mode.showsMonogram, let person = mode.editor.person {
