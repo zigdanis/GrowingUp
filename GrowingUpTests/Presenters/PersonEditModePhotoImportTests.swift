@@ -74,12 +74,12 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 		let mode = await makeMode(photoCount: 1)
 
 		mode.importPhotos([
-			library(takenDay: summer2020), LibraryPhoto { throw CocoaError(.fileReadCorruptFile) }, library(takenDay: spring2023)
+			library(takenDay: summer2020), LibraryPhoto { throw CocoaError(.fileReadCorruptFile) }, library(takenDay: nil)
 		])
 		await finished(mode)
 
 		XCTAssertEqual(mode.editor.photos.count, 3)
-		XCTAssertEqual(mode.statusMessage, "2 of 3 photos added")
+		XCTAssertEqual(mode.statusMessage, "2 of 3 photos added, 1 without a date")
 		XCTAssertEqual(analytics.events.filter { $0 == .photosImported(count: 2) }.count, 1)
 	}
 
@@ -111,10 +111,12 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 			return PickedPhoto(image: UIImage())
 		}
 
+		mode.editor.name = "Renamed"
+		XCTAssertTrue(mode.canSave)
 		mode.importPhotos([downloading, library(takenDay: nil)])
 		XCTAssertTrue(mode.isImportingPhotos)
 		XCTAssertFalse(mode.canCancel, "Cancel would drop the draft from under the import")
-		XCTAssertFalse(mode.canSave)
+		XCTAssertFalse(mode.canSave, "Done waits for the photos just accepted")
 		let stopped = Date()
 		mode.stopImportingPhotos()
 		await finished(mode)
@@ -147,6 +149,23 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 		XCTAssertEqual(mode.editor.selectedPhotoID, shown)
 		XCTAssertNil(mode.statusMessage)
 		XCTAssertFalse(analytics.events.contains { if case .photosImported = $0 { true } else { false } })
+	}
+
+	func testAPhotoStoppedBeforeItsOriginalIsWrittenLeavesNoFile() async throws {
+		let mode = await makeMode(photoCount: 1)
+		let editor = mode.editor
+		let framed = FramedPhoto.whole(photo())
+
+		let stopped = Task {
+			withUnsafeCurrentTask { $0?.cancel() }
+			return await editor.importPhoto(framed)
+		}
+
+		let added = await stopped.value
+		XCTAssertNil(added)
+		XCTAssertEqual(editor.photos.count, 1)
+		let staged = (try? FileManager.default.contentsOfDirectory(atPath: editor.stagedOriginals.directory.path)) ?? []
+		XCTAssertTrue(staged.isEmpty, "Nothing was written for it")
 	}
 
 	func testNothingIsAddedWhenNoPhotoLoads() async throws {

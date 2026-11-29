@@ -113,7 +113,7 @@ final class PersonEditModePresenter {
 
 	/// Done saves a changed draft with a name, a new framing counting as a change.
 	var canSave: Bool {
-		!isFinishing && !isTransitioningPhoto && (editor.canSave || (hasReframed && editor.isReadyToSave))
+		!isFinishing && !isTransitioningPhoto && !isImportingPhotos && (editor.canSave || (hasReframed && editor.isReadyToSave))
 	}
 
 	/// Cancel waits while a save is in flight or photos are being imported.
@@ -406,7 +406,9 @@ extension PersonEditModePresenter {
 		}
 		let undated = imported.filter { !$0.isDated }.count
 		statusMessage =
-			if imported.count < total {
+			if imported.count < total, undated > 0 {
+				String(localized: "\(imported.count) of \(total) photos added, \(undated) without a date", locale: locale)
+			} else if imported.count < total {
 				String(localized: "\(imported.count) of \(total) photos added", locale: locale)
 			} else if undated > 0 {
 				String(localized: "\(imported.count) photos added, \(undated) without a date", locale: locale)

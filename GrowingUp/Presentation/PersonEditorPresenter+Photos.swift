@@ -48,17 +48,21 @@ extension PersonEditorPresenter {
 	/// memory, so a batch holds one decoded original at a time. Nil when the person has no room left, the original
 	/// can't be written, or the import was stopped meanwhile.
 	func importPhoto(_ framed: FramedPhoto) async -> UUID? {
-		guard canAddPhoto else { return nil }
+		guard canAddPhoto, !Task.isCancelled else { return nil }
 		var draft = newDraft(of: framed)
 		guard let original = draft.originalImage else { return nil }
+		let url: URL
 		do {
-			let url = try await stagedOriginals.stage(framed.source, id: original.id)
-			draft.originalImage = PersonImage(id: original.id, stagedOriginalURL: url)
+			url = try await stagedOriginals.stage(framed.source, id: original.id)
 		} catch {
 			Logging.logError(CoreError(error: error))
 			return nil
 		}
-		guard !Task.isCancelled else { return nil }
+		guard !Task.isCancelled else {
+			try? FileManager.default.removeItem(at: url)
+			return nil
+		}
+		draft.originalImage = PersonImage(id: original.id, stagedOriginalURL: url)
 		timeline.append(draft)
 		return draft.id
 	}

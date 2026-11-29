@@ -538,5 +538,6 @@
 "%lld of %lld" = "%lld of %lld";
 "Stop" = "Stop";
 "%lld of %lld photos added" = "%lld of %lld photos added";
+"%lld of %lld photos added, %lld without a date" = "%lld of %lld photos added, %lld without a date";
 "%lld photos added, %lld without a date" = "%lld photos added, %lld without a date";
 "%lld photos added" = "%lld photos added";
