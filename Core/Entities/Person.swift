@@ -70,16 +70,17 @@ public struct Person: Equatable, Hashable, Sendable {
 	}
 
 	public func photo(on day: CalendarDay?, calendar: Calendar = .current) -> PersonPhoto? {
-		guard let day else { return photos.first { $0.appPicId == appPicId } }
+		guard let day else { return photo(withPicture: appPicId) }
 		return PersonPhoto.photo(on: day, of: photos, birthday: birthDay(in: calendar), calendar: calendar)
 	}
 
-	/// Whether the photo with this picture was taken after `day`: shown then only because the person has no earlier one,
-	/// it shows someone they have not grown into yet. An undated photo never is, since nobody knows when it was taken.
+	public func photo(withPicture pictureID: UUID?) -> PersonPhoto? {
+		pictureID.flatMap { id in photos.first { $0.appPicId == id } }
+	}
+
+	/// Whether the photo with this picture was taken after `day`. An undated photo never is.
 	public func isPicture(_ pictureID: UUID?, takenAfter day: CalendarDay?, calendar: Calendar = .current) -> Bool {
-		guard let day, let pictureID, let photo = photos.first(where: { $0.appPicId == pictureID }),
-			let taken = photo.anchorDay(birthday: birthDay(in: calendar))
-		else { return false }
+		guard let day, let taken = photo(withPicture: pictureID)?.anchorDay(birthday: birthDay(in: calendar)) else { return false }
 		return day < taken
 	}
 

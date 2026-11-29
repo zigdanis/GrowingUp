@@ -88,6 +88,19 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		XCTAssertEqual(presenter.footerText, "", "An undated photo has no date to show")
 	}
 
+	func testThePhotoFadesOnDaysBeforeItWasTaken() async {
+		let presenter = makePresenter()
+		var person = child
+		person.photos = [photo(precision: .age, ageYears: 18)]
+		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
+		XCTAssertTrue(presenter.showsLaterPhoto, "At three months, the photo from the 18th birthday is still ahead")
+		XCTAssertEqual(presenter.footerText, "Photo · at 18 years")
+		await show(person, on: CalendarDay(year: 2038, month: 6, day: 3), in: presenter)
+		XCTAssertFalse(presenter.showsLaterPhoto, "From the day it was taken")
+		presenter.tick(person: person, now: now, referenceDay: nil, today: today)
+		XCTAssertFalse(presenter.showsLaterPhoto, "Today shows no look ahead")
+	}
+
 	func testTheCaptionNamesThePhotoOnScreenWhileTheNextOneLoads() async {
 		let earlier = photo(precision: .month, takenDay: CalendarDay(year: 2021, month: 6, day: 1))
 		let later = photo(precision: .day, takenDay: CalendarDay(year: 2024, month: 1, day: 10))

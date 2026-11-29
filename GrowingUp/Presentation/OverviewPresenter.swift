@@ -25,6 +25,7 @@ final class OverviewPresenter {
 	private(set) var celebrationID = 0
 	private var wasCelebrating = false
 	private var captionedPerson: Person?
+	private var captionedDay: CalendarDay?
 	private let loadImage: (PersonImage) async throws -> UIImage
 	private let calendar: Calendar
 	private let locale: Locale
@@ -52,6 +53,10 @@ final class OverviewPresenter {
 
 	/// Loads the first of the person's pictures that loads. One that fails gives way to the next, and then to the monogram,
 	/// silently like the tile: the monogram is a finished picture, not an error.
+	var showsLaterPhoto: Bool {
+		captionedPerson?.isPicture(activePhotoID, takenAfter: captionedDay, calendar: calendar) ?? false
+	}
+
 	func load(person: Person, referenceDay: CalendarDay? = nil) async {
 		let candidates = PersonPictureCandidates.ids(of: person, on: referenceDay, calendar: calendar)
 		if image != nil, activePhotoID == candidates.first { return }
@@ -86,6 +91,7 @@ final class OverviewPresenter {
 		}
 		birthdayStatus = nil
 		captionedPerson = person
+		captionedDay = referenceDay
 		wasCelebrating = false
 		if referenceDay < person.birthDay(in: calendar) {
 			updateBeforeBirth(person: person, on: referenceDay)
@@ -175,7 +181,7 @@ final class OverviewPresenter {
 	}
 
 	private func photoCaption(person: Person) -> String {
-		guard let activePhotoID, let photo = person.photos.first(where: { $0.appPicId == activePhotoID }),
+		guard let photo = person.photo(withPicture: activePhotoID),
 			let taken = TimeTravelFormat.photoDate(
 				precision: photo.precision, takenDay: photo.takenDay, ageYears: photo.ageYears, locale: locale, calendar: calendar)
 		else { return "" }

@@ -109,9 +109,8 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		let adult = photo(.age, age: 18)
 		let later = photo(.day, on: day(2040, 1, 1))
 		let mia = person([later, adult])
-		let ahead = { (reference: CalendarDay?) in
-			mia.isPicture(mia.photo(on: reference ?? self.birthday, calendar: self.calendar)?.appPicId, takenAfter: reference, calendar: self.calendar)
-		}
+		XCTAssertEqual(mia.photo(on: day(2020, 6, 15), calendar: calendar), adult, "The earliest photo stands in before it was taken")
+		let ahead = { (reference: CalendarDay?) in mia.isPicture(adult.appPicId, takenAfter: reference, calendar: self.calendar) }
 		XCTAssertTrue(ahead(day(2020, 6, 15)), "At three months, the photo from her 18th birthday is still ahead")
 		XCTAssertTrue(ahead(day(2038, 3, 14)), "Until the day before it was taken")
 		XCTAssertFalse(ahead(day(2038, 3, 15)), "From the day it was taken")

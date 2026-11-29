@@ -23,19 +23,22 @@ struct MosaicTile: View {
 	var body: some View {
 		Color.clear
 			.overlay {
-				if let image = picture?.image {
-					Image(uiImage: image)
+				if let picture {
+					Image(uiImage: picture.image)
 						.resizable()
 						.scaledToFill()
-						.modifier(LaterPhotoFade(isActive: person.isPicture(picture?.pictureID, takenAfter: referenceDay, calendar: calendar)))
-						.id(ObjectIdentifier(image))
+						.modifier(
+							LaterPhotoFade(
+								isActive: person.isPicture(picture.pictureID, takenAfter: referenceDay, calendar: calendar), animation: pictureAnimation)
+						)
+						.id(ObjectIdentifier(picture.image))
 						.transition(.opacity)
 						.accessibilityHidden(true)
 				} else {
 					Rectangle().fill(.quaternary)
 				}
 			}
-			.animation(reduceMotion || referenceDay == nil ? nil : .easeInOut(duration: 0.35), value: picture?.image)
+			.animation(pictureAnimation, value: picture?.image)
 			.overlay {
 				LinearGradient(
 					stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.42)], startPoint: .top,
@@ -52,6 +55,10 @@ struct MosaicTile: View {
 			.contentShape(.rect(cornerRadius: Self.cornerRadius))
 			.compositingGroup()
 			.shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.22), radius: 13, y: 10)
+	}
+
+	private var pictureAnimation: Animation? {
+		reduceMotion || referenceDay == nil ? nil : .easeInOut(duration: 0.35)
 	}
 
 	private var isUnborn: Bool {

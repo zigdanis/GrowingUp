@@ -4,9 +4,6 @@ import SwiftUI
 struct PersonPagePhoto: View {
 	let person: Person
 	let presenter: OverviewPresenter
-	/// The day the time ruler shows, against which a photo taken later fades; nil for today.
-	let referenceDay: CalendarDay?
-	let calendar: Calendar
 	let layout: PersonPageLayout
 	/// The whole window, safe areas included, since the page draws edge to edge.
 	let pageSize: CGSize
@@ -49,7 +46,7 @@ struct PersonPagePhoto: View {
 		ZStack {
 			if let image = presenter.image {
 				filling(image)
-					.modifier(LaterPhotoFade(isActive: person.isPicture(presenter.activePhotoID, takenAfter: referenceDay, calendar: calendar)))
+					.modifier(LaterPhotoFade(isActive: presenter.showsLaterPhoto, animation: pictureAnimation))
 					.blur(radius: radius, opaque: true)
 					.id(presenter.activePhotoID)
 					.transition(.opacity)
@@ -58,7 +55,11 @@ struct PersonPagePhoto: View {
 					.transition(.opacity)
 			}
 		}
-		.animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: presenter.activePhotoID)
+		.animation(pictureAnimation, value: presenter.activePhotoID)
+	}
+
+	private var pictureAnimation: Animation? {
+		reduceMotion ? nil : .easeInOut(duration: 0.35)
 	}
 
 	private func filling(_ image: UIImage) -> some View {
