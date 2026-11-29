@@ -42,6 +42,10 @@ final class OverviewPresenter {
 	var primaryValue: String { summary?.localizedPrimaryValue(locale: locale) ?? "" }
 	var primaryUnit: String { summary?.localizedPrimaryUnit(locale: locale) ?? "" }
 
+	var showsLaterPhoto: Bool {
+		captionedPerson?.isPicture(activePhotoID, takenAfter: captionedDay, calendar: calendar) ?? false
+	}
+
 	var footerText: String {
 		guard let captionedPerson else { return "" }
 		guard !isUnborn else {
@@ -53,10 +57,6 @@ final class OverviewPresenter {
 
 	/// Loads the first of the person's pictures that loads. One that fails gives way to the next, and then to the monogram,
 	/// silently like the tile: the monogram is a finished picture, not an error.
-	var showsLaterPhoto: Bool {
-		captionedPerson?.isPicture(activePhotoID, takenAfter: captionedDay, calendar: calendar) ?? false
-	}
-
 	func load(person: Person, referenceDay: CalendarDay? = nil) async {
 		let candidates = PersonPictureCandidates.ids(of: person, on: referenceDay, calendar: calendar)
 		if image != nil, activePhotoID == candidates.first { return }
