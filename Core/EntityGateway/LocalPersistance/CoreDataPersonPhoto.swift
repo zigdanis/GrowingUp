@@ -26,13 +26,13 @@ extension CoreDataPersonPhoto {
 	}
 
 	public var photo: PersonPhoto? {
-		guard let id = UUID(string: id), let appPicId = UUID(string: appPicId) else { return nil }
+		guard let id = UUID(string: id), let appPicId = UUID(string: appPicId), let addedAt else { return nil }
 		return PersonPhoto(
 			id: id, appPicId: appPicId, originalPicId: UUID(string: originalPicId), appPicCrop: PhotoCrop(storedValue: appPicCrop),
 			precision: precision.flatMap(PhotoDatePrecision.init(rawValue:)) ?? .none,
 			takenDay: takenDay.flatMap(CalendarDay.init(isoString:)), ageYears: ageYears?.intValue,
 			source: source.flatMap(PhotoDateSource.init(rawValue:)) ?? .unspecified,
-			exifDay: exifDay.flatMap(CalendarDay.init(isoString:)), addedAt: addedAt ?? person?.createdDate ?? .distantPast)
+			exifDay: exifDay.flatMap(CalendarDay.init(isoString:)), addedAt: addedAt)
 	}
 
 	public func populate(with photo: PersonPhoto) {

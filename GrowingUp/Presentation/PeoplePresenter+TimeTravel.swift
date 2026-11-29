@@ -8,14 +8,15 @@ extension PeoplePresenter {
 		ReferenceClock.range(for: storedPersons, today: referenceClock.today, calendar: referenceClock.calendar)
 	}
 
-	func setReferenceDay(_ day: CalendarDay?, persist: Bool = true) {
-		guard persist || timeTravelDock == .open else { return }
-		referenceClock.set(day, range: referenceRange, persist: persist)
+	func setReferenceDay(_ day: CalendarDay?) {
+		referenceClock.set(day, range: referenceRange)
 		syncDockWithClock()
 	}
 
-	func settleReferenceDay() {
-		referenceClock.flushPersistence()
+	/// A day from the ruler, which only counts while the dock is open: a fling may still settle after it closed.
+	func selectRulerDay(_ day: CalendarDay) {
+		guard timeTravelDock == .open else { return }
+		setReferenceDay(day)
 	}
 
 	func returnToToday() {
@@ -29,7 +30,6 @@ extension PeoplePresenter {
 
 	func collapseTimeTravel() {
 		guard timeTravelDock == .open else { return }
-		referenceClock.flushPersistence()
 		timeTravelDock = referenceClock.isShifted ? .capsule : .closed
 	}
 

@@ -9,8 +9,7 @@ struct TimeRuler: View {
 	let marks: [TimeRulerMark]
 	let isShifted: Bool
 	let isActive: Bool
-	let onSelect: (_ day: CalendarDay, _ persist: Bool) -> Void
-	let onSettle: () -> Void
+	let onSelect: (CalendarDay) -> Void
 	let onToday: () -> Void
 	let onPickDate: () -> Void
 	@State private var driver: TimeRulerDriver?
@@ -32,12 +31,12 @@ struct TimeRuler: View {
 				VStack(spacing: 2) {
 					TimeRulerMonthTrack(
 						scale: scale, currentDay: currentDay, preservedDay: preservedDay, today: today, birthDay: birthDay, marks: marks,
-						followsInstantly: driver == .day, isDriving: isDriving(.month), onScrub: { select($0, persist: false) },
+						followsInstantly: driver == .day, isDriving: isDriving(.month), onScrub: { select($0, isScrub: true) },
 						onJump: { select($0) })
 					if !usesDayButtons {
 						TimeRulerDayTrack(
 							scale: scale, currentDay: currentDay, today: today, birthDay: birthDay, marks: marks, isShifted: isShifted,
-							followsInstantly: driver == .month, isDriving: isDriving(.day), onScrub: { select($0, persist: false) },
+							followsInstantly: driver == .month, isDriving: isDriving(.day), onScrub: { select($0, isScrub: true) },
 							onJump: { select($0) })
 					}
 				}
@@ -70,14 +69,8 @@ struct TimeRuler: View {
 		.onChange(of: currentDay, initial: true) { _, day in
 			if driver != .month { preservedDay = day.day }
 		}
-		.onChange(of: driver != nil) { _, isDriving in
-			if !isDriving, isActive { onSettle() }
-		}
 		.onChange(of: isActive) { _, active in
 			if !active { driver = nil }
-		}
-		.onDisappear {
-			if isActive, driver != nil { onSettle() }
 		}
 	}
 
@@ -143,12 +136,12 @@ struct TimeRuler: View {
 		marks.filter { !$0.isBirthday }.map(\.day)
 	}
 
-	private func select(_ day: CalendarDay, persist: Bool = true) {
-		if persist { driver = nil }
+	private func select(_ day: CalendarDay, isScrub: Bool = false) {
+		if !isScrub { driver = nil }
 		let target = scale.clamped(day)
 		guard target != currentDay else { return }
 		haptics.play(feedback(from: currentDay, to: target))
-		onSelect(target, persist)
+		onSelect(target)
 	}
 
 	private func feedback(from old: CalendarDay, to new: CalendarDay) -> HapticEvent {

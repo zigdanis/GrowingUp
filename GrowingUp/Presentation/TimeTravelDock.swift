@@ -12,8 +12,7 @@ struct TimeTravelDock: View {
 	let marks: [TimeRulerMark]
 	let isShifted: Bool
 	let isActive: Bool
-	let onSelect: (_ day: CalendarDay, _ persist: Bool) -> Void
-	let onSettle: () -> Void
+	let onSelect: (CalendarDay) -> Void
 	let onToday: () -> Void
 	let onPickDate: () -> Void
 	let onCollapse: () -> Void
@@ -33,7 +32,7 @@ struct TimeTravelDock: View {
 			.simultaneousGesture(collapseDrag)
 			TimeRuler(
 				scale: scale, currentDay: currentDay, today: today, birthDay: birthDay, marks: marks, isShifted: isShifted,
-				isActive: isActive, onSelect: onSelect, onSettle: onSettle, onToday: onToday, onPickDate: onPickDate)
+				isActive: isActive, onSelect: onSelect, onToday: onToday, onPickDate: onPickDate)
 		}
 		.padding(.horizontal, 14)
 		.padding(.bottom, 14)

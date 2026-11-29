@@ -80,7 +80,6 @@ final class MosaicPicturesPresenter {
 			pictures[person.id] = nil
 		}
 		for (person, candidates) in zip(persons, candidatesByPerson) {
-			let candidates = candidates.filter { !failedPictures.contains($0) }
 			// A cached fallback must not hide a new preferred picture, and a renamed person needs a new monogram.
 			if let current = pictures[person.id], current.pictureID == candidates.first, current.pictureID != nil || current.name == person.name {
 				continue

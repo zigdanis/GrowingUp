@@ -54,7 +54,8 @@ public final class CoreDataStackImplementation: CoreDataStack {
 						try loadStore(container)
 					}
 				}
-				convertLegacyPictures(in: container)
+				// A store whose pictures are not yet converted must not be used: saving a person would empty their timeline.
+				try convertLegacyPictures(in: container)
 				loadedContainer = container
 				return container
 			} catch {
@@ -65,14 +66,10 @@ public final class CoreDataStackImplementation: CoreDataStack {
 		}
 	}
 
-	private func convertLegacyPictures(in container: NSPersistentContainer) {
+	private func convertLegacyPictures(in container: NSPersistentContainer) throws {
 		let context = container.newBackgroundContext()
-		context.performAndWait {
-			do {
-				try CoreDataPerson.convertLegacyPictures(in: context)
-			} catch {
-				Logging.logError(CoreError(error: error))
-			}
+		try context.performAndWait {
+			try CoreDataPerson.convertLegacyPictures(in: context)
 		}
 	}
 

@@ -40,7 +40,7 @@ struct SceneConfigurator {
 		reviewPrompter: ReviewPrompter? = nil, preservedStores: PreservedStoreGateway? = nil, backup: PeopleBackupGateway? = nil,
 		iCloudBackup: ICloudBackupService? = nil, widgetHinter: WidgetHinter? = nil, referenceClock: ReferenceClock? = nil
 	) {
-		self.referenceClock = referenceClock ?? .ephemeral(now: now)
+		self.referenceClock = referenceClock ?? ReferenceClock(now: now)
 		self.analytics = analytics
 		self.preservedStores = preservedStores
 		self.backup = backup

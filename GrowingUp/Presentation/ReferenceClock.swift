@@ -11,39 +11,23 @@ final class ReferenceClock {
 	private(set) var day: CalendarDay?
 	private(set) var didLaunchShifted: Bool
 	@ObservationIgnored let calendar: Calendar
-	@ObservationIgnored private let defaults: UserDefaults
+	/// Where the day is kept across launches; nil keeps it only for this launch, as in tests.
+	@ObservationIgnored private let defaults: UserDefaults?
 	@ObservationIgnored private let realNow: () -> Date
-	@ObservationIgnored private let ephemeralSuite: String?
 
-	convenience init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent) {
-		self.init(defaults: defaults, ephemeralSuite: nil, now: now, calendar: calendar)
-	}
-
-	private init(defaults: UserDefaults, ephemeralSuite: String?, now: @escaping () -> Date, calendar: Calendar) {
+	init(defaults: UserDefaults? = nil, now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent) {
 		self.defaults = defaults
-		self.ephemeralSuite = ephemeralSuite
 		self.realNow = now
 		self.calendar = calendar
-		let saved = defaults.string(forKey: Self.dayKey).flatMap(CalendarDay.init(isoString:))
+		let saved = defaults?.string(forKey: Self.dayKey).flatMap(CalendarDay.init(isoString:))
 		if let saved, saved != CalendarDay.today(now: now(), calendar: calendar) {
 			day = saved
 			didLaunchShifted = true
 		} else {
 			day = nil
 			didLaunchShifted = false
-			defaults.removeObject(forKey: Self.dayKey)
+			defaults?.removeObject(forKey: Self.dayKey)
 		}
-	}
-
-	static func ephemeral(now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent) -> ReferenceClock {
-		let suite = "growingup.ephemeralReferenceClock.\(UUID().uuidString)"
-		let defaults = UserDefaults(suiteName: suite) ?? .standard
-		return ReferenceClock(defaults: defaults, ephemeralSuite: suite, now: now, calendar: calendar)
-	}
-
-	deinit {
-		guard let ephemeralSuite else { return }
-		defaults.removePersistentDomain(forName: ephemeralSuite)
 	}
 
 	var isShifted: Bool { day != nil }
@@ -64,16 +48,12 @@ final class ReferenceClock {
 		didLaunchShifted = launched && isShifted
 	}
 
-	func set(_ newDay: CalendarDay?, range: ClosedRange<CalendarDay>?, persist: Bool = true) {
+	func set(_ newDay: CalendarDay?, range: ClosedRange<CalendarDay>?) {
 		didLaunchShifted = false
 		let clamped = newDay.flatMap { day in range.map { min(max(day, $0.lowerBound), $0.upperBound) } }
 		let shifted = clamped == today ? nil : clamped
 		if day != shifted { day = shifted }
-		if persist { flushPersistence() }
-	}
-
-	func flushPersistence() {
-		defaults.set(day?.isoString, forKey: Self.dayKey)
+		defaults?.set(day?.isoString, forKey: Self.dayKey)
 	}
 
 	func resetToToday() {

@@ -66,11 +66,16 @@ extension PersonEditorPresenter {
 	func removePhoto(id: UUID) {
 		timeline.remove(id, birthday: birthDay, calendar: calendar)
 		analytics.track(.photoRemoved)
+		guard photos.isEmpty else { return }
+		widgetImage = nil
+		widgetPhotoID = nil
 	}
 
 	@discardableResult
 	func reframePhoto(id: UUID, framed: FramedPhoto) -> Bool {
-		guard photos.contains(where: { $0.id == id }) else { return false }
+		guard let reframed = photos.first(where: { $0.id == id }) else { return false }
+		// A widget picture that is just this photo's portrait follows its new framing.
+		if widgetImage?.id == reframed.appImage.id { widgetPhotoID = nil }
 		timeline.update(id) { draft in
 			draft.keepAppImageAsOriginal()
 			draft.appImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
@@ -109,10 +114,9 @@ extension PersonEditorPresenter {
 			removePhoto(id: selected.id)
 		} else {
 			analytics.track(.photoRemoved)
+			widgetImage = nil
+			widgetPhotoID = nil
 		}
-		guard photos.isEmpty else { return }
-		widgetImage = nil
-		widgetPhotoID = nil
 	}
 
 	func setWidgetPhoto(_ framed: FramedPhoto) {

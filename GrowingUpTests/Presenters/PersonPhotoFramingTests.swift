@@ -29,8 +29,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		XCTAssertEqual(store.originalWrites, 1)
 		XCTAssertTrue(store.contains(person.originalPicId), "The photo is kept whole")
 		XCTAssertEqual(person.appPicCrop, tight.crop)
-		let widgetPicture = try XCTUnwrap(person.widgetPicId)
-		XCTAssertEqual(widgetPicture, person.appPicId, "The widget shows the main picture until a circle is framed")
+		XCTAssertEqual(person.widgetPicId, person.appPicId, "The widget shows the main picture until a circle is framed")
 		XCTAssertNil(person.widgetPicCrop)
 
 		// Reopened, the editor frames the whole original where the main picture shows it.
@@ -48,7 +47,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		XCTAssertTrue(mode.canSave)
 		person = try await done(mode)
 		XCTAssertEqual(person.appPicCrop, PhotoCrop(minX: 1.0 / 3, minY: 0, width: 2.0 / 3, height: 1))
-		XCTAssertEqual(person.widgetPicId, widgetPicture, "A new framing of the same photo leaves the widget picture alone")
+		XCTAssertEqual(person.widgetPicId, person.appPicId, "A widget showing the main picture follows its new framing")
 		XCTAssertEqual(store.originalWrites, 1, "The original is never written again")
 		let widened = try await store.load(XCTUnwrap(PersonImage(id: person.appPicId)))
 		XCTAssertEqual(widened.cgImage?.width, 800, "Rendered from the original at its resolution, not from the old picture")
@@ -67,7 +66,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		let expected = try XCTUnwrap(person.appPicCrop).rect(in: CGSize(width: 1200, height: 1600))
 		XCTAssertEqual(CGFloat(try XCTUnwrap(tightAgain.cgImage).width), expected.width, accuracy: 1)
 		XCTAssertEqual(store.originalWrites, 1)
-		XCTAssertEqual(store.files.count, 3, "Only the original and the two current pictures stay stored")
+		XCTAssertEqual(store.files.count, 2, "Only the original and the current picture stay stored")
 	}
 
 	func testAWidePickerCropReopensWithoutTighteningAfterAFieldEditOrSmallDrag() async throws {

@@ -36,8 +36,7 @@ struct TimeTravelControls<Closed: View, Compact: View>: View {
 					scale: TimeRulerScale(range: range), currentDay: clock.currentDay, today: clock.today, birthDay: birthDay,
 					marks: TimeRulerMark.marks(for: persons, in: range, activePhotoID: activePhotoID, calendar: clock.calendar),
 					isShifted: clock.isShifted, isActive: !isShowingCalendar,
-					onSelect: { presenter.setReferenceDay($0, persist: $1) }, onSettle: presenter.settleReferenceDay,
-					onToday: returnToToday, onPickDate: { isShowingCalendar = true }, onCollapse: collapse
+					onSelect: presenter.selectRulerDay, onToday: returnToToday, onPickDate: { isShowingCalendar = true }, onCollapse: collapse
 				)
 				.padding(.horizontal, 12)
 				.padding(.bottom, dockBottomPadding)

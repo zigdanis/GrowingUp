@@ -158,7 +158,6 @@ struct PeopleScene: View {
 				hinter?.appEnteredBackground()
 				presenter.configurator.iCloudBackup?.flushPendingBackup()
 			default:
-				presenter.settleReferenceDay()
 				prompter?.appResignedActive()
 			}
 		}

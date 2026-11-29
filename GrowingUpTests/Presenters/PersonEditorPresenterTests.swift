@@ -121,15 +121,20 @@ final class PersonEditorPresenterTests: XCTestCase {
 		XCTAssertTrue(presenter.canSave)
 	}
 
-	func testRemovingTheMainPhotoClearsBothPictures() async {
-		let person = Person.createPerson()
-		let presenter = SceneConfigurator(gateway: PersonsGatewaySpy()).editor(person: person, onMutation: { _ in })
-		await presenter.load()
-		presenter.removeMainPhoto()
-		XCTAssertNil(presenter.appImage)
-		XCTAssertNil(presenter.widgetImage)
-		XCTAssertNil(presenter.originalImage)
-		XCTAssertTrue(presenter.canSave)
+	func testRemovingTheLastPhotoClearsBothPictures() async throws {
+		for fromItsDateCard in [false, true] {
+			let presenter = SceneConfigurator(gateway: PersonsGatewaySpy()).editor(person: Person.createPerson(), onMutation: { _ in })
+			await presenter.load()
+			if fromItsDateCard {
+				presenter.removePhoto(id: try XCTUnwrap(presenter.selectedPhotoID))
+			} else {
+				presenter.removeMainPhoto()
+			}
+			XCTAssertNil(presenter.appImage)
+			XCTAssertNil(presenter.widgetImage)
+			XCTAssertNil(presenter.originalImage)
+			XCTAssertTrue(presenter.canSave)
+		}
 	}
 
 	func testPickingThenRemovingANewPhotoRestoresTheCleanDraft() async {
@@ -299,5 +304,18 @@ extension PersonEditorPresenterTests {
 		presenter.reframePhoto(id: try XCTUnwrap(presenter.selectedPhotoID), framed: FramedPhoto(source: photo, crop: .whole, picture: photo))
 		XCTAssertTrue(presenter.widgetPicture?.uiImage === framed, "A widget picture framed by hand stays")
 		XCTAssertEqual(presenter.widgetPicture?.crop, circle, "with its own region of the original")
+	}
+
+	func testAWidgetPictureThatIsThePortraitFollowsItsReframing() async throws {
+		var person = Person.createPerson()
+		person.widgetPicId = person.appPicId
+		let presenter = SceneConfigurator(gateway: PersonsGatewaySpy()).editor(person: person, onMutation: { _ in })
+		await presenter.load()
+		let photo = image(width: 1200, height: 1200)
+		presenter.reframePhoto(
+			id: try XCTUnwrap(presenter.selectedPhotoID),
+			framed: FramedPhoto(source: photo, crop: PhotoCrop(minX: 0, minY: 0, width: 0.5, height: 1), picture: image(width: 600, height: 1200)))
+		XCTAssertEqual(presenter.widgetPicture?.id, presenter.appImage?.id)
+		XCTAssertNotEqual(presenter.widgetPicture?.id, person.appPicId)
 	}
 }

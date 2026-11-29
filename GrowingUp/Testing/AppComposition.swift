@@ -59,7 +59,7 @@ enum AppComposition {
 				gateway: gateway, loadImage: images.load, loadOriginal: images.loadOriginal, loadThumbnail: images.loadThumbnail,
 				now: now, photoFixtures: photoFixtures, analytics: analytics,
 				backup: CoreDataPeopleBackupGateway(coreDataStack: stack, photosDirectory: root), widgetHinter: widgetHinter,
-				referenceClock: .ephemeral(now: now))
+				referenceClock: ReferenceClock(now: now))
 		}
 
 		private static func photoFixtures(environment: [String: String]) throws -> [UIImage] {

@@ -85,10 +85,10 @@ final class ReferenceClockTests: XCTestCase {
 	}
 
 	func testTestsAndUITestLaunchesNeverKeepADay() {
-		let clock = ReferenceClock.ephemeral(now: { [now] in now }, calendar: calendar)
+		let clock = ReferenceClock(now: { [now] in now }, calendar: calendar)
 		clock.set(CalendarDay(year: 2022, month: 1, day: 1), range: range)
 		XCTAssertNil(UserDefaults.standard.string(forKey: ReferenceClock.dayKey), "Only the live app writes the app's own defaults")
-		XCTAssertFalse(ReferenceClock.ephemeral(now: { [now] in now }, calendar: calendar).isShifted)
+		XCTAssertFalse(ReferenceClock(now: { [now] in now }, calendar: calendar).isShifted)
 	}
 
 	func testTheDockFoldsIntoTheCapsuleAndGoesAwayInThePresent() async {
@@ -172,81 +172,17 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2021-11-05")
 		XCTAssertEqual(presenter.timeTravelDock, .capsule)
 	}
-
-	func testCollapsingTheRulerMidFlingWritesTheDayItReached() async {
-		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
-		presenter.openTimeTravel()
-		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5), persist: false)
-
-		presenter.collapseTimeTravel()
-
-		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2020-05-05")
-		XCTAssertEqual(presenter.timeTravelDock, .capsule)
-	}
-
-	func testADragWritesItsDayOnlyOnceItSettles() {
-		let clock = makeClock()
-		clock.set(CalendarDay(year: 2022, month: 3, day: 1), range: range, persist: false)
-		clock.set(CalendarDay(year: 2022, month: 3, day: 2), range: range, persist: false)
-		XCTAssertEqual(clock.day, CalendarDay(year: 2022, month: 3, day: 2), "The day moves at once")
-		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "but is not written on every frame")
-		clock.flushPersistence()
-		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2022-03-02")
-
-		clock.set(CalendarDay(year: 2027, month: 1, day: 1), range: range, persist: false)
-		clock.resetToToday()
-		clock.flushPersistence()
-		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "Returning to today forgets a day never written")
-
-		clock.set(CalendarDay(year: 2027, month: 1, day: 1), range: range)
-		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2027-01-01", "A tap writes at once")
-	}
-
-	func testADragPassingThroughTodayKeepsTheSavedDayUntilItSettles() {
-		let clock = makeClock()
-		clock.set(CalendarDay(year: 2022, month: 3, day: 1), range: range)
-		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2022-03-01")
-
-		clock.set(CalendarDay(year: 2026, month: 11, day: 28), range: range, persist: false)
-		XCTAssertNil(clock.day, "The app shows the present at once")
-		XCTAssertFalse(clock.isShifted)
-		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2022-03-01", "but the saved day stays until the drag settles")
-		clock.set(nil, range: range, persist: false)
-		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2022-03-01", "No day at all waits for the rest too")
-
-		clock.flushPersistence()
-		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "A drag that came to rest on today forgets the saved day")
-
-		clock.set(CalendarDay(year: 2027, month: 1, day: 1), range: range)
-		clock.set(CalendarDay(year: 2026, month: 11, day: 28), range: range, persist: false)
-		clock.set(CalendarDay(year: 2026, month: 12, day: 1), range: range, persist: false)
-		clock.flushPersistence()
-		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2026-12-01", "A drag only passing through today writes where it rests")
-
-		clock.set(CalendarDay(year: 2026, month: 11, day: 28), range: range)
-		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "A tap on today forgets the saved day at once")
-	}
-
-	func testThePresenterWritesADraggedDayWhenItSettles() async {
-		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
-		presenter.openTimeTravel()
-		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5), persist: false)
-		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey))
-		presenter.settleReferenceDay()
-		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2020-05-05")
-	}
 }
 
 extension ReferenceClockTests {
 	func testAFlingStillSettlingAfterTodayChangesNothing() async {
 		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
 		presenter.openTimeTravel()
-		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5), persist: false)
+		presenter.selectRulerDay(CalendarDay(year: 2020, month: 5, day: 5))
 		presenter.returnToToday()
 		XCTAssertEqual(presenter.timeTravelDock, .closed)
 
-		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 9), persist: false)
-		presenter.settleReferenceDay()
+		presenter.selectRulerDay(CalendarDay(year: 2020, month: 5, day: 9))
 
 		XCTAssertNil(presenter.referenceClock.day, "The app stays in the present")
 		XCTAssertFalse(presenter.referenceClock.isShifted)
@@ -257,12 +193,11 @@ extension ReferenceClockTests {
 	func testAFlingStillSettlingAfterCollapseKeepsTheDayTheDockFoldedOn() async {
 		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
 		presenter.openTimeTravel()
-		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5), persist: false)
+		presenter.selectRulerDay(CalendarDay(year: 2020, month: 5, day: 5))
 		presenter.collapseTimeTravel()
 		XCTAssertEqual(presenter.timeTravelDock, .capsule)
 
-		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 9), persist: false)
-		presenter.settleReferenceDay()
+		presenter.selectRulerDay(CalendarDay(year: 2020, month: 5, day: 9))
 
 		XCTAssertEqual(presenter.referenceClock.day, CalendarDay(year: 2020, month: 5, day: 5), "The capsule's day stays")
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2020-05-05")
@@ -295,9 +230,7 @@ extension ReferenceClockTests {
 		gateway.fetchPersonsResultToBeReturned = .success(people)
 		let fixed = now
 		let clockNow: () -> Date = movingClock ? { [unowned self] in now } : { fixed }
-		let clock =
-			defaults.map { ReferenceClock(defaults: $0, now: clockNow, calendar: calendar) }
-			?? ReferenceClock.ephemeral(now: clockNow, calendar: calendar)
+		let clock = ReferenceClock(defaults: defaults, now: clockNow, calendar: calendar)
 		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway, now: { [now] in now }, referenceClock: clock), reloadWidgets: {})
 		await presenter.load()
 		return presenter

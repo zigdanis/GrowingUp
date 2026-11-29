@@ -140,6 +140,25 @@ final class CoreDataStackImplementationTests: XCTestCase {
 		XCTAssertEqual(returned.persistentStoreCoordinator.persistentStores.count, 1)
 	}
 
+	func testFailedPictureConversionIsNotCachedAndRetries() throws {
+		let model = try XCTUnwrap(makeContainer().managedObjectModel.copy() as? NSManagedObjectModel)
+		try writeStore(with: model, name: "Legacy", birthdate: Date(), appPicId: UUID().uuidString)
+		var attempts = 0
+		let stack = CoreDataStackImplementation(makeContainer: makeContainer) { candidate in
+			attempts += 1
+			// A read-only store fails the conversion's save.
+			candidate.persistentStoreDescriptions[0].isReadOnly = attempts == 1
+			try CoreDataStackImplementation.loadPersistentStores(candidate)
+		}
+		XCTAssertThrowsError(try stack.persistentContainer)
+		let container = try stack.persistentContainer
+		defer { close(container) }
+		XCTAssertEqual(attempts, 2)
+		try container.viewContext.performAndWait {
+			XCTAssertEqual(try container.viewContext.count(for: CoreDataPersonPhoto.fetchRequest()), 1)
+		}
+	}
+
 	/// Every model version that shipped stays in the bundle: a store of each opens with the current model through
 	/// migration, keeps its people, and never takes the recovery path that sets a store aside.
 	func testEveryShippedModelVersionMigratesWithoutRecovery() throws {
@@ -175,7 +194,7 @@ final class CoreDataStackImplementationTests: XCTestCase {
 	}
 
 	/// Saves one person, named `name`, in a store of the earlier `model`, filling every required attribute it has.
-	private func writeStore(with model: NSManagedObjectModel, name: String, birthdate: Date) throws {
+	private func writeStore(with model: NSManagedObjectModel, name: String, birthdate: Date, appPicId: String? = nil) throws {
 		// The current classes may name attributes the earlier model lacks; plain objects only set what it has.
 		for entity in model.entities { entity.managedObjectClassName = NSStringFromClass(NSManagedObject.self) }
 		let container = NSPersistentContainer(name: "GrowingUp", managedObjectModel: model)
@@ -189,6 +208,7 @@ final class CoreDataStackImplementationTests: XCTestCase {
 		person.setValue(birthdate, forKey: "birthdate")
 		person.setValue(Date(), forKey: "createdDate")
 		person.setValue(UUID().uuidString, forKey: "id")
+		if let appPicId { person.setValue(appPicId, forKey: "appPicId") }
 		try context.save()
 	}
 
