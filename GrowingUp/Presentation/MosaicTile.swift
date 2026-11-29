@@ -8,7 +8,7 @@ struct MosaicTile: View {
 
 	let person: Person
 	/// The tile picture; nil while it loads.
-	let picture: UIImage?
+	let picture: MosaicPicture?
 	let now: () -> Date
 	let referenceDay: CalendarDay?
 	@Environment(\.locale)
@@ -23,18 +23,19 @@ struct MosaicTile: View {
 	var body: some View {
 		Color.clear
 			.overlay {
-				if let picture {
-					Image(uiImage: picture)
+				if let image = picture?.image {
+					Image(uiImage: image)
 						.resizable()
 						.scaledToFill()
-						.id(ObjectIdentifier(picture))
+						.modifier(LaterPhotoFade(isActive: person.isPicture(picture?.pictureID, takenAfter: referenceDay, calendar: calendar)))
+						.id(ObjectIdentifier(image))
 						.transition(.opacity)
 						.accessibilityHidden(true)
 				} else {
 					Rectangle().fill(.quaternary)
 				}
 			}
-			.animation(reduceMotion || referenceDay == nil ? nil : .easeInOut(duration: 0.35), value: picture)
+			.animation(reduceMotion || referenceDay == nil ? nil : .easeInOut(duration: 0.35), value: picture?.image)
 			.overlay {
 				LinearGradient(
 					stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.42)], startPoint: .top,

@@ -105,6 +105,24 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		XCTAssertNil(person([]).photo(on: day(2022, 6, 1), calendar: calendar))
 	}
 
+	func testOnlyADatedPhotoShownBeforeItWasTakenIsAheadOfTheDay() {
+		let adult = photo(.age, age: 18)
+		let later = photo(.day, on: day(2040, 1, 1))
+		let mia = person([later, adult])
+		let ahead = { (reference: CalendarDay?) in
+			mia.isPicture(mia.photo(on: reference ?? self.birthday, calendar: self.calendar)?.appPicId, takenAfter: reference, calendar: self.calendar)
+		}
+		XCTAssertTrue(ahead(day(2020, 6, 15)), "At three months, the photo from her 18th birthday is still ahead")
+		XCTAssertTrue(ahead(day(2038, 3, 14)), "Until the day before it was taken")
+		XCTAssertFalse(ahead(day(2038, 3, 15)), "From the day it was taken")
+		XCTAssertFalse(ahead(day(2039, 6, 1)))
+		XCTAssertFalse(ahead(nil), "Today shows no look ahead")
+		let undated = photo(.none, added: day(2026, 1, 1))
+		XCTAssertFalse(person([undated]).isPicture(undated.appPicId, takenAfter: day(2020, 6, 15), calendar: calendar), "Nobody knows when it was taken")
+		XCTAssertFalse(mia.isPicture(UUID(), takenAfter: day(2020, 6, 15), calendar: calendar), "A picture outside the timeline")
+		XCTAssertFalse(mia.isPicture(nil, takenAfter: day(2020, 6, 15), calendar: calendar), "A monogram")
+	}
+
 	func testAPersonKeepsEachPhotoOnceAndAtMostTheLimit() {
 		let photos = (0..<30).map { photo(.none, addedAt: TimeInterval($0), id: id($0)) }
 		let kept = PersonPhoto.kept(photos + [photos[0]])

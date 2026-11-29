@@ -74,6 +74,15 @@ public struct Person: Equatable, Hashable, Sendable {
 		return PersonPhoto.photo(on: day, of: photos, birthday: birthDay(in: calendar), calendar: calendar)
 	}
 
+	/// Whether the photo with this picture was taken after `day`: shown then only because the person has no earlier one,
+	/// it shows someone they have not grown into yet. An undated photo never is, since nobody knows when it was taken.
+	public func isPicture(_ pictureID: UUID?, takenAfter day: CalendarDay?, calendar: Calendar = .current) -> Bool {
+		guard let day, let pictureID, let photo = photos.first(where: { $0.appPicId == pictureID }),
+			let taken = photo.anchorDay(birthday: birthDay(in: calendar))
+		else { return false }
+		return day < taken
+	}
+
 	public var dateComponents: DateComponents {
 		return dateComponents(at: Date())
 	}

@@ -64,7 +64,8 @@ struct PersonOverviewScene: View {
 
 	var body: some View {
 		ZStack {
-			PersonPagePhoto(person: person, presenter: presenter, layout: layout, pageSize: pageSize)
+			PersonPagePhoto(
+				person: person, presenter: presenter, referenceDay: referenceDay, calendar: clock.calendar, layout: layout, pageSize: pageSize)
 			switch layout {
 			case .phone:
 				pageContent()

@@ -4,6 +4,9 @@ import SwiftUI
 struct PersonPagePhoto: View {
 	let person: Person
 	let presenter: OverviewPresenter
+	/// The day the time ruler shows, against which a photo taken later fades; nil for today.
+	let referenceDay: CalendarDay?
+	let calendar: Calendar
 	let layout: PersonPageLayout
 	/// The whole window, safe areas included, since the page draws edge to edge.
 	let pageSize: CGSize
@@ -45,7 +48,9 @@ struct PersonPagePhoto: View {
 	private func photoOrMonogram(blur radius: CGFloat = 0) -> some View {
 		ZStack {
 			if let image = presenter.image {
-				filling(image).blur(radius: radius, opaque: true)
+				filling(image)
+					.modifier(LaterPhotoFade(isActive: person.isPicture(presenter.activePhotoID, takenAfter: referenceDay, calendar: calendar)))
+					.blur(radius: radius, opaque: true)
 					.id(presenter.activePhotoID)
 					.transition(.opacity)
 			} else if presenter.showsMonogram {
