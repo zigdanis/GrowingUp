@@ -43,7 +43,27 @@ def readiness():
     print('Required secret names present: ' + ', '.join(sorted(REQUIRED_SECRETS & names)))
     if missing:
         raise RuntimeError('Missing environment secrets: ' + ', '.join(missing))
+    require_match_deploy_key()
     print('Credentials are present; the cloud preflight must still validate their access and signing.')
+
+
+def require_match_deploy_key():
+    """Match clones over SSH with a read-only deploy key whose public half is the MATCH_GIT_DEPLOY_KEY variable.
+
+    The private half is a write-only secret, so this is the only way to see before a release that the key
+    was removed from the certificates repository; Match would otherwise fail mid-run with publickey denied.
+    """
+    variables = {v['name']: v['value'] for v in api('actions/variables?per_page=100')['variables']}
+    certificates = re.fullmatch(r'git@github\.com:([\w.-]+/[\w.-]+?)(?:\.git)?', variables.get('MATCH_GIT_URL', ''))
+    expected = variables.get('MATCH_GIT_DEPLOY_KEY', '').split()[:2]
+    if not certificates or len(expected) != 2:
+        raise RuntimeError('Set the MATCH_GIT_URL (git@github.com:OWNER/REPO.git) and MATCH_GIT_DEPLOY_KEY '
+                           '(public key) repository variables; see fastlane/README.md')
+    keys = json.loads(gh('api', f'repos/{certificates[1]}/keys?per_page=100'))
+    if not any(key['key'].split()[:2] == expected for key in keys):
+        raise RuntimeError(f'{certificates[1]} has no deploy key matching MATCH_GIT_DEPLOY_KEY, so Match cannot '
+                           'clone it; rotate the key as fastlane/README.md describes')
+    print(f'Match deploy key: present in {certificates[1]}')
 
 
 def pushed_branch_head():
