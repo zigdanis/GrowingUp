@@ -139,8 +139,8 @@ struct PersonOverviewScene: View {
 			burstStarted = nil
 			stopCelebrating()
 		}
-		.task(id: PersonPictureCandidates.ids(of: person, on: referenceDay, today: today, calendar: calendar)) {
-			await presenter.load(person: person, referenceDay: referenceDay, today: today)
+		.task(id: PersonPictureCandidates.ids(of: person, on: referenceDay, calendar: calendar)) {
+			await presenter.load(person: person, referenceDay: referenceDay)
 		}
 		.onChange(of: isSelected) { _, selected in
 			if selected { isAgeFocused = true } else { stopCelebrating() }
@@ -158,8 +158,6 @@ struct PersonOverviewScene: View {
 			}
 			tick(person)
 		}
-		// Midnight moves today on: another day's anniversary wording, "Turns" or "Turned", follows it.
-		.onChange(of: today) { _, _ in tick(person) }
 		.onChange(of: isEditing) { _, editing in
 			if editing { stopCelebrating() }
 		}

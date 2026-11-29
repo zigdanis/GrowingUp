@@ -48,7 +48,7 @@ struct MosaicTimeTravelBar: View {
 					let scale = TimeRulerScale(range: range)
 					TimeTravelDock(
 						scale: scale, currentDay: clock.currentDay, today: clock.today, birthDay: nil,
-						marks: TimeRulerMark.marks(for: storedPersons, in: range, today: clock.today, calendar: clock.calendar),
+						marks: TimeRulerMark.marks(for: storedPersons, in: range, calendar: clock.calendar),
 						isShifted: clock.isShifted, isActive: presenter.timeTravelDock == .open && !isShowingCalendar,
 						onSelect: selectRulerDay, onSettle: presenter.settleScrubbedReferenceDay, onToday: returnToToday,
 						onPickDate: { isShowingCalendar = true }, onCollapse: collapse

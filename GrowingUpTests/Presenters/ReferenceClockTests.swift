@@ -62,7 +62,6 @@ final class ReferenceClockTests: XCTestCase {
 		clock.set(CalendarDay(year: 2022, month: 1, day: 1), range: range)
 		clock.resetToToday()
 		XCTAssertNil(clock.day)
-		XCTAssertNil(defaults.object(forKey: ReferenceClock.wasFutureKey))
 	}
 
 	func testADayIsKeptWithinTheRange() {
@@ -71,21 +70,6 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertEqual(clock.day, range.lowerBound)
 		clock.set(CalendarDay(year: 2040, month: 1, day: 1), range: range)
 		XCTAssertEqual(clock.day, range.upperBound)
-	}
-
-	func testASavedFutureDayThatArrivedReturnsToThePresent() {
-		let future = CalendarDay(year: 2026, month: 12, day: 24)
-		let clock = makeClock()
-		clock.set(future, range: range)
-		XCTAssertTrue(defaults.bool(forKey: ReferenceClock.wasFutureKey))
-		now = date(2026, 12, 20, 9)
-		clock.normalize(range: range)
-		XCTAssertEqual(clock.day, future, "Not there yet")
-		now = date(2026, 12, 25, 9)
-		XCTAssertFalse(makeClock().isShifted, "A relaunch after the day arrived is live")
-		clock.normalize(range: range)
-		XCTAssertNil(clock.day)
-		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey))
 	}
 
 	func testASavedPastDayBecomingTodayOrLeavingTheRangeIsNormalized() {
@@ -153,7 +137,6 @@ final class ReferenceClockTests: XCTestCase {
 		await presenter.load()
 		// As on every return to the app, which normalizes the day after another read.
 		presenter.normalizeReferenceDay()
-		presenter.handleDayChange()
 		XCTAssertEqual(clock.day, saved, "An unreadable library is not an empty one")
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2021-11-05")
 
@@ -209,33 +192,6 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertEqual(presenter.timeTravelDock, .compact)
 	}
 
-	func testMidnightWhileTheAppIsOpenMovesTodayAndAnArrivedDayReturnsToThePresent() {
-		let tomorrow = CalendarDay(year: 2026, month: 11, day: 29)
-		let clock = makeClock()
-		clock.set(tomorrow, range: range)
-		now = date(2026, 11, 29, 0, 0, 5)
-		XCTAssertEqual(clock.today, CalendarDay(year: 2026, month: 11, day: 28), "Today is read again only when told to")
-		clock.refreshToday()
-		XCTAssertEqual(clock.today, tomorrow)
-		XCTAssertEqual(clock.day, tomorrow, "Refreshing today alone moves no day")
-		clock.normalize(range: range)
-		XCTAssertNil(clock.day, "The saved future day has arrived")
-		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey))
-	}
-
-	func testADayChangeWhileTheAppIsOpenFoldsTheCapsuleAway() async {
-		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true)
-		presenter.setReferenceDay(CalendarDay(year: 2026, month: 11, day: 29))
-		presenter.collapseTimeTravel()
-		presenter.normalizeReferenceDay()
-		XCTAssertEqual(presenter.timeTravelDock, .compact)
-		now = date(2026, 11, 29, 0, 0, 5)
-		presenter.handleDayChange()
-		XCTAssertNil(presenter.referenceClock.day)
-		XCTAssertEqual(presenter.referenceClock.today, CalendarDay(year: 2026, month: 11, day: 29))
-		XCTAssertEqual(presenter.timeTravelDock, .closed)
-	}
-
 	func testADragWritesItsDayOnlyOnceItSettles() {
 		let clock = makeClock()
 		clock.set(CalendarDay(year: 2022, month: 3, day: 1), range: range, persist: false)
@@ -244,7 +200,6 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "but is not written on every frame")
 		clock.flushPersistence()
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2022-03-02")
-		XCTAssertFalse(defaults.bool(forKey: ReferenceClock.wasFutureKey))
 
 		clock.set(CalendarDay(year: 2027, month: 1, day: 1), range: range, persist: false)
 		clock.resetToToday()
@@ -253,7 +208,6 @@ final class ReferenceClockTests: XCTestCase {
 
 		clock.set(CalendarDay(year: 2027, month: 1, day: 1), range: range)
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2027-01-01", "A tap writes at once")
-		XCTAssertTrue(defaults.bool(forKey: ReferenceClock.wasFutureKey))
 	}
 
 	func testADragPassingThroughTodayKeepsTheSavedDayUntilItSettles() {
@@ -270,14 +224,12 @@ final class ReferenceClockTests: XCTestCase {
 
 		clock.flushPersistence()
 		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "A drag that came to rest on today forgets the saved day")
-		XCTAssertNil(defaults.object(forKey: ReferenceClock.wasFutureKey))
 
 		clock.set(CalendarDay(year: 2027, month: 1, day: 1), range: range)
 		clock.set(CalendarDay(year: 2026, month: 11, day: 28), range: range, persist: false)
 		clock.set(CalendarDay(year: 2026, month: 12, day: 1), range: range, persist: false)
 		clock.flushPersistence()
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2026-12-01", "A drag only passing through today writes where it rests")
-		XCTAssertTrue(defaults.bool(forKey: ReferenceClock.wasFutureKey))
 
 		clock.set(CalendarDay(year: 2026, month: 11, day: 28), range: range)
 		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "A tap on today forgets the saved day at once")

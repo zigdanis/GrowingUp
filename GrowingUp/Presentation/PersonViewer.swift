@@ -134,12 +134,12 @@ struct PersonViewer: View {
 				}
 			case .open:
 				if let range = presenter.referenceRange {
-					let active = person?.photo(for: clock.currentDay, today: clock.today, calendar: clock.calendar)
+					let active = person?.photo(on: clock.day, calendar: clock.calendar)
 					TimeTravelDock(
 						scale: TimeRulerScale(range: range), currentDay: clock.currentDay, today: clock.today,
 						birthDay: person?.birthDay(in: clock.calendar),
 						marks: TimeRulerMark.marks(
-							for: person.map { [$0] } ?? [], in: range, today: clock.today, activePhotoID: active?.id, calendar: clock.calendar),
+							for: person.map { [$0] } ?? [], in: range, activePhotoID: active?.id, calendar: clock.calendar),
 						isShifted: clock.isShifted, isActive: presenter.timeTravelDock == .open && !isShowingTimeCalendar,
 						onSelect: selectRulerDay, onSettle: presenter.settleScrubbedReferenceDay, onToday: returnToToday,
 						onPickDate: { isShowingTimeCalendar = true }, onCollapse: collapseTimeTravel

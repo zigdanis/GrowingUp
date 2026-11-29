@@ -21,14 +21,13 @@ struct TimeRulerMark: Identifiable, Equatable {
 	/// The marks for `persons` across `range`: every dated photo, every day of birth and, for a single person as on their
 	/// page, every birthday of theirs. The photo `activePhotoID` names glows.
 	static func marks(
-		for persons: [Person], in range: ClosedRange<CalendarDay>, today: CalendarDay, activePhotoID: UUID? = nil,
-		calendar: Calendar = .current
+		for persons: [Person], in range: ClosedRange<CalendarDay>, activePhotoID: UUID? = nil, calendar: Calendar = .current
 	) -> [TimeRulerMark] {
 		var marks: [TimeRulerMark] = []
 		for person in persons {
 			let birth = person.birthDay(in: calendar)
 			for photo in person.photos {
-				guard let day = photo.anchorDay(birthday: birth, today: today, calendar: calendar), range.contains(day) else { continue }
+				guard let day = photo.anchorDay(birthday: birth), range.contains(day) else { continue }
 				marks.append(
 					TimeRulerMark(
 						id: "photo.\(photo.id.uuidString)", day: day, isBirthday: false, isBirth: false, isExact: photo.precision == .day,
@@ -40,7 +39,7 @@ struct TimeRulerMark: Identifiable, Equatable {
 			guard persons.count == 1 else { continue }
 			var years = 1
 			while true {
-				let anniversary = birth.adding(years: years, calendar: calendar)
+				let anniversary = birth.adding(years: years)
 				guard anniversary <= range.upperBound else { break }
 				if range.contains(anniversary) { marks.append(birthday(of: person, on: anniversary, isBirth: false)) }
 				years += 1

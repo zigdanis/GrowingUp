@@ -42,13 +42,6 @@ extension PeoplePresenter {
 		referenceClock.flushPersistence()
 	}
 
-	/// Midnight passed, or the clock or time zone changed, while the app was open: today moves on, and a saved day that has
-	/// now arrived returns the app to the present.
-	func handleDayChange() {
-		referenceClock.refreshToday()
-		normalizeReferenceDay()
-	}
-
 	/// Returns to the present, and the ruler goes away with the shifted day.
 	func returnToToday() {
 		referenceClock.resetToToday()

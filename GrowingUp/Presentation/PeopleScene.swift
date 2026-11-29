@@ -108,16 +108,10 @@ struct PeopleScene: View {
 			await backup.lookForBackupToRestore(libraryIsEmpty: presenter.persons.isEmpty)
 		}
 		.task(
-			id: MosaicPicturesRequest(
-				persons: presenter.persons, referenceDay: presenter.referenceClock.day, today: presenter.referenceClock.today,
-				calendarIdentity: presenter.referenceClock.calendarIdentity)
+			id: MosaicPicturesRequest(persons: presenter.persons, referenceDay: presenter.referenceClock.day)
 		) {
-			let clock = presenter.referenceClock
-			await pictures.load(presenter.persons, referenceDay: clock.day, today: clock.today)
+			await pictures.load(presenter.persons, referenceDay: presenter.referenceClock.day)
 		}
-		// Midnight, or a change of clock or time zone, while the app is open moves today on; a saved day that arrives with
-		// it returns the app to the present.
-		.onReceive(Self.dayChanges) { _ in presenter.handleDayChange() }
 		// Back in the app, whatever could not be read before gets another try, such as after the device was unlocked.
 		.task(id: scenePhase) {
 			guard scenePhase == .active else { return }
@@ -313,9 +307,6 @@ struct PeopleScene: View {
 }
 
 extension PeopleScene {
-	/// Midnight passing and significant clock or time-zone changes, created once rather than on every redraw.
-	fileprivate static let dayChanges = CalendarDayChanges.publisher
-
 	/// The floating capsule spread across the mosaic, in the trailing pane of a landscape window that may span a fold,
 	/// above the home indicator.
 	fileprivate func floating(_ button: some View, trailingPane: TrailingPaneOnLandscape) -> some View {
