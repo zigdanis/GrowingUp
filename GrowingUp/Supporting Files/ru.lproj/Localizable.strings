@@ -292,6 +292,9 @@
 /* Style of the mark on a photo from later: a sticker with a lifted corner */
 "Sticker" = "Стикер";
 
+/* VoiceOver on a mosaic tile whose photo was taken after the shown day; the value is the photo's age or date */
+"Photo from later: %@" = "Фото на вырост: %@";
+
 /* Footer of the photo-from-later style picker in Settings */
 "How a photo is marked when you travel to a day before it was taken. A trial setting while one style is chosen." = "Как отмечается фото, если перейти на день раньше, чем оно сделано. Пробная настройка, пока выбираем один вариант.";
 

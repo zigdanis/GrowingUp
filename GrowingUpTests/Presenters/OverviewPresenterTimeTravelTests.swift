@@ -108,7 +108,15 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		var person = child
 		person.photos = [photo(precision: .month, takenDay: CalendarDay(year: 2021, month: 6, day: 1))]
 		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
-		XCTAssertEqual(presenter.laterPhotoLabel, "11 months", "Taken days before turning one")
+		XCTAssertEqual(
+			presenter.laterPhotoLabel,
+			TimeTravelFormat.shortPhotoDate(
+				precision: .month, takenDay: CalendarDay(year: 2021, month: 6, day: 1), ageYears: nil, locale: Locale(identifier: "en"),
+				calendar: calendar),
+			"A month is shown as such: an age from it could be a year off")
+		person.photos = [photo(precision: .day, takenDay: CalendarDay(year: 2021, month: 5, day: 20))]
+		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
+		XCTAssertEqual(presenter.laterPhotoLabel, "11 months")
 		person.photos = [photo(precision: .age, ageYears: 0)]
 		await show(person, on: CalendarDay(year: 2020, month: 6, day: 3), in: presenter)
 		XCTAssertNil(presenter.laterPhotoLabel, "A photo from the first year is not from later on the day of birth")

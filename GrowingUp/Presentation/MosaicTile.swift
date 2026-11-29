@@ -87,7 +87,7 @@ struct MosaicTile: View {
 					accessibilityAge: String(localized: "born in \(wait.localizedCompact(locale: locale))", locale: locale))
 			} else {
 				let summary = AgeSummary(birthday: person.birthday, now: referenceDay.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
-				label(ageText: summary.primary.localizedString(locale: locale), accessibilityAge: summary.localizedCompact(locale: locale))
+				label(ageText: summary.primary.localizedString(locale: locale), accessibilityAge: accessibleAge(summary))
 			}
 		} else {
 			// Ages count up only in their largest unit here, so the tile refreshes once a minute at most.
@@ -96,6 +96,13 @@ struct MosaicTile: View {
 				label(ageText: summary.primary.localizedString(locale: locale), accessibilityAge: summary.localizedCompact(locale: locale))
 			}
 		}
+	}
+
+	/// The shown day's age, and the photo's own when it is from later, which the mark says to the eye.
+	private func accessibleAge(_ summary: AgeSummary) -> String {
+		let age = summary.localizedCompact(locale: locale)
+		guard isLater, !laterPhotoLabel.isEmpty else { return age }
+		return "\(age), \(String(localized: "Photo from later: \(laterPhotoLabel)", locale: locale))"
 	}
 
 	private func label(ageText: String, accessibilityAge: String) -> some View {
