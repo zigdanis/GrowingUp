@@ -86,6 +86,16 @@ class SourceCIGateTests(unittest.TestCase):
         result, _ = self.run_gate([[manual]])
         self.assertEqual(manual, result)
 
+    def test_any_green_run_passes_even_when_a_later_run_failed(self):
+        green = self.run_state('completed', 'success', event='pull_request')
+        later = self.run_state('completed', 'failure', id=11, event='workflow_dispatch')
+        result, _ = self.run_gate([[later, green]])
+        self.assertEqual(green, result)
+
+    def test_a_commit_without_any_ci_run_fails_fast_with_the_way_to_start_one(self):
+        with self.assertRaisesRegex(TimeoutError, 'gh workflow run ci.yml --ref BRANCH'):
+            self.run_gate([[]] * 30, timeout=5400)
+
     def test_invalid_source_fails_before_waiting(self):
         with self.assertRaisesRegex(ValueError, 'full commit SHA'):
             self.run_gate([], source='master')

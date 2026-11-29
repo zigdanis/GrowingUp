@@ -82,9 +82,11 @@ def require_ci_passed(source):
 
 def require_releasable(source):
     """A local release follows the cloud rules: the commit is on a branch of this repository and its CI passed."""
+    if subprocess.run(['git', 'fetch', '--prune', '--quiet', 'origin'], cwd=ROOT, capture_output=True).returncode:
+        raise RuntimeError('Could not fetch origin to check the source branch')
     branches = subprocess.run(['git', 'branch', '-r', '--contains', source], cwd=ROOT, text=True, capture_output=True)
     if branches.returncode or not branches.stdout.strip():
-        raise RuntimeError('The source must be on a branch of this repository; run git fetch origin and retry')
+        raise RuntimeError('The source must be on a branch of this repository')
     require_ci_passed(source)
 
 
@@ -299,13 +301,13 @@ def unified_main(argv):
     else:
         source = resolve_source(args.source)
 
+    if args.operation in ('deploy', 'archive') and args.target == 'local':
+        require_releasable(source)
+
     notes = {}
     if args.operation in ('deploy', 'archive', 'update-notes'):
         path = args.notes or DEFAULT_NOTES
         notes = notes_for_source(path, source, regenerate=args.operation != 'update-notes')
-
-    if args.operation in ('deploy', 'archive') and args.target == 'local':
-        require_releasable(source)
     if args.target == 'local':
         run_local(args.operation, source, args.version, notes, api, release_id=release_id)
         return
