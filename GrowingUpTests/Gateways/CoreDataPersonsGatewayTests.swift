@@ -163,7 +163,7 @@ class CoreDataPersonsGatewayTests: XCTestCase {
 		try assertUpgradePreservesPeople(fromModel: "GrowingUpDisplayOrder.mom")
 	}
 
-	/// People stored before photos had a timeline keep their picture, which reads as their one undated photo.
+	/// People stored before photos had a timeline keep their picture, which the launch conversion makes their one photo.
 	func test_PhotoTimelineUpgradePreservesPeople() throws {
 		try assertUpgradePreservesPeople(fromModel: "GrowingUpOriginalPhotos.mom")
 	}
@@ -255,15 +255,12 @@ class CoreDataPersonsGatewayTests: XCTestCase {
 				person.appPicId = UUID().uuidString
 				person.widgetPicId = UUID().uuidString
 				person.accessToWidget = index < 3 ? access : nil
-				// Older models have no celebration flag, so build the expected person without reading it. Their picture reads
-				// as their one undated photo.
-				let picture = try XCTUnwrap(UUID(string: person.appPicId))
+				// Older models have no celebration flag, so build the expected person without reading it.
 				originalPeople.append(
 					Person(
 						id: try XCTUnwrap(UUID(string: person.id)), name: person.name ?? "", birthday: person.birthdate,
-						appPicId: picture, widgetPicId: UUID(string: person.widgetPicId), isOnWidget: index < 3,
-						createdDate: person.createdDate,
-						photos: [PersonPhoto.legacy(appPicId: picture, originalPicId: nil, appPicCrop: nil, addedAt: person.createdDate)]))
+						appPicId: UUID(string: person.appPicId), widgetPicId: UUID(string: person.widgetPicId), isOnWidget: index < 3,
+						createdDate: person.createdDate))
 			}
 			try originalContainer.viewContext.save()
 		}

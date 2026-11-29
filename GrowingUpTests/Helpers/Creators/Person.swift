@@ -13,9 +13,11 @@ import Foundation
 
 extension Person {
 
+	/// A person with one undated photo, as every person with a picture has once the store loads.
 	static func createPerson() -> Person {
+		let picture = UUID()
 		return Person(
-			id: UUID(), name: "name", birthday: Date(), appPicId: UUID(), widgetPicId: UUID(), isOnWidget: false,
-			createdDate: Date())
+			id: UUID(), name: "name", birthday: Date(), appPicId: picture, widgetPicId: UUID(), isOnWidget: false,
+			createdDate: Date(), photos: [PersonPhoto(id: picture, appPicId: picture, addedAt: Date())])
 	}
 }

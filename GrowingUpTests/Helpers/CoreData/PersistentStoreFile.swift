@@ -11,8 +11,8 @@ enum PersistentStoreFile {
 		let description = NSPersistentStoreDescription(url: storeURL)
 		description.shouldAddStoreAsynchronously = false
 		container.persistentStoreDescriptions = [description]
-		let stack = CoreDataStackImplementation(makeContainer: { container })
-		return try stack.persistentContainer
+		try CoreDataStackImplementation.loadPersistentStores(container)
+		return container
 	}
 
 	/// Lets go of the store, so it can be opened again with another model.

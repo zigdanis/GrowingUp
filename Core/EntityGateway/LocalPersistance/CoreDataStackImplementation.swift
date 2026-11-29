@@ -54,12 +54,25 @@ public final class CoreDataStackImplementation: CoreDataStack {
 						try loadStore(container)
 					}
 				}
+				convertLegacyPictures(in: container)
 				loadedContainer = container
 				return container
 			} catch {
 				Logging.logError(CoreError(error: error))
 				// Cache only success: a later widget timeline or app request can retry after unlock.
 				throw error
+			}
+		}
+	}
+
+	/// Gives people saved before photo timelines their picture as a photo; a failure only leaves it to the next launch.
+	private func convertLegacyPictures(in container: NSPersistentContainer) {
+		let context = container.newBackgroundContext()
+		context.performAndWait {
+			do {
+				try CoreDataPerson.convertLegacyPictures(in: context)
+			} catch {
+				Logging.logError(CoreError(error: error))
 			}
 		}
 	}

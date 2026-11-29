@@ -48,8 +48,7 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 			}
 		}
 		// A picture whose file is gone already shows nothing here; the backup says so instead of naming a missing photo.
-		// The day of the backup, not the moment it is read, decides which photo takes a missing primary photo's place.
-		let kept = people.map { $0.keepingPictures(stored, today: CalendarDay(date: createdAt)) }
+		let kept = people.map { $0.keepingPictures(stored) }
 		let referenced = Set(kept.flatMap(\.pictureIds))
 		photos.removeAll { PhotoFileName.id(of: $0.name).map { !referenced.contains($0) } ?? true }
 		sources = sources.filter { file, _ in photos.contains { $0.file == file } }
@@ -89,10 +88,8 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 		var summary = RestoreSummary(peopleAdded: 0, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: stored.isEmpty)
 		let photosByPicture = Dictionary(grouping: backup.document.photos) { PhotoFileName.id(of: $0.name) }
 		let people = backup.document.people.sorted { ($0.displayOrder, $0.createdDate) < ($1.displayOrder, $1.createdDate) }
-		let today = CalendarDay.today()
 		for backupPerson in people {
-			// Checked before anything is written: a backup that did not come through `BackupCodec` is not trusted either.
-			let person = try backupPerson.restorable(today: today)
+			let person = backupPerson.keepingPictures(Set(backupPerson.pictureIds))
 			let key = Self.matchKey(name: person.name, birthday: person.birthday)
 			guard !ids.contains(person.id), !keys.contains(key) else {
 				summary.peopleAlreadyPresent += 1
@@ -155,7 +152,7 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 	}
 
 	/// Fills a new record with `person` as the backup holds them, their pictures under their new identifiers. A person of
-	/// a version 1 backup has no timeline, and their one picture reads as an undated photo; see `CoreDataPerson.person`.
+	/// a version 1 backup has no timeline, so their one picture becomes an undated photo.
 	private static func populate(_ record: CoreDataPerson, with person: BackupPerson, pictures: [UUID: UUID], order: Int64) throws {
 		record.id = person.id.uuidString
 		record.name = person.name
@@ -175,6 +172,7 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 			photoRecord.populate(with: photo)
 			photoRecord.person = record
 		}
+		record.convertLegacyPicture()
 	}
 
 	private func fetchPeople() async throws -> [Person] {
@@ -216,11 +214,10 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 	}
 
 	/// What makes two people the same when their identifiers differ, as when someone was added again by hand after a
-	/// reinstall: the same name, ignoring case and surrounding spaces, and the same day of birth, named as the Gregorian
-	/// calendar names it here, so no other calendar of the device, such as the Japanese one, whose year 2 is both Heisei 2,
-	/// 1990, and Reiwa 2, 2020, makes two days one.
+	/// reinstall: the same name, ignoring case and surrounding spaces, and the same day of birth.
 	static func matchKey(name: String, birthday: Date) -> String {
+		let day = Calendar.current.dateComponents([.year, .month, .day], from: birthday)
 		let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-		return "\(normalized)|\(CalendarDay(date: birthday).isoString)"
+		return "\(normalized)|\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"
 	}
 }

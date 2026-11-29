@@ -13,7 +13,7 @@ public struct Person: Equatable, Hashable, Sendable {
 	public var id: UUID
 	public var name: String
 	public var birthday: Date
-	/// The primary photo's portrait picture; see `primaryPhoto(today:calendar:)`.
+	/// The primary photo's portrait picture; see `PersonPhoto.primary(of:birthday:calendar:)`.
 	public var appPicId: UUID?
 	public var widgetPicId: UUID?
 	/// The photo as it was picked, which both pictures are framed from; nil for a photo picked before originals were
@@ -30,7 +30,7 @@ public struct Person: Equatable, Hashable, Sendable {
 	/// The person's place in the mosaic, set by reordering; people never reordered share 0 and follow `createdDate`.
 	public var displayOrder: Int
 	/// Every photo of the person's timeline, in no particular order; `appPicId`, `originalPicId` and `appPicCrop` are
-	/// those of the primary one, which the widget shows.
+	/// those of the primary one.
 	public var photos: [PersonPhoto]
 
 	public init(
@@ -65,39 +65,18 @@ public struct Person: Equatable, Hashable, Sendable {
 
 	/// Whether the person has a photo; a widget picture alone stands in for it on their page, so it counts as one.
 	public var hasPhoto: Bool {
-		appPicId != nil || widgetPicId != nil || !photos.isEmpty
+		appPicId != nil || widgetPicId != nil
 	}
 
-	/// The day of birth in the time zone of `calendar`.
 	public func birthDay(in calendar: Calendar = .current) -> CalendarDay {
 		CalendarDay(date: birthday, calendar: calendar)
 	}
 
-	/// The photos in the order the timeline shows them; see `PersonPhoto.timeline(of:birthday:today:calendar:)`.
-	public func timelinePhotos(today: CalendarDay, calendar: Calendar = .current) -> [PersonPhoto] {
-		PersonPhoto.timeline(of: photos, birthday: birthDay(in: calendar), today: today, calendar: calendar)
-	}
-
-	/// The photo that stands for the person today: the one whose portrait is `appPicId`, which a save or a restore stored
-	/// together with the widget picture framed from it, so the app and the widget show the same photo even once the day
-	/// of birth reads differently here, as after a flight across time zones. Without such a photo, as for a timeline
-	/// nobody has saved yet, it is `PersonPhoto.primary(of:birthday:today:calendar:)`.
-	public func primaryPhoto(today: CalendarDay, calendar: Calendar = .current) -> PersonPhoto? {
-		storedPrimaryPhoto ?? PersonPhoto.primary(of: photos, birthday: birthDay(in: calendar), today: today, calendar: calendar)
-	}
-
-	/// The photo that shows the person on `referenceDay`: from today on the primary photo, see
-	/// `primaryPhoto(today:calendar:)`, and before it `PersonPhoto.photo(on:of:birthday:today:calendar:)`.
-	public func photo(for referenceDay: CalendarDay, today: CalendarDay, calendar: Calendar = .current) -> PersonPhoto? {
-		let birthDay = birthDay(in: calendar)
-		if referenceDay >= today, referenceDay >= birthDay, let storedPrimaryPhoto { return storedPrimaryPhoto }
-		return PersonPhoto.photo(on: referenceDay, of: photos, birthday: birthDay, today: today, calendar: calendar)
-	}
-
-	/// The photo whose portrait is the stored `appPicId`; nil when no photo has it.
-	private var storedPrimaryPhoto: PersonPhoto? {
-		guard let appPicId else { return nil }
-		return photos.first { $0.appPicId == appPicId }
+	/// The photo that shows the person on `day`: for nil, today, the stored primary photo, whose portrait is `appPicId`;
+	/// on another day, see `PersonPhoto.photo(on:of:birthday:calendar:)`.
+	public func photo(on day: CalendarDay?, calendar: Calendar = .current) -> PersonPhoto? {
+		guard let day else { return photos.first { $0.appPicId == appPicId } }
+		return PersonPhoto.photo(on: day, of: photos, birthday: birthDay(in: calendar), calendar: calendar)
 	}
 
 	public var dateComponents: DateComponents {
@@ -110,9 +89,9 @@ public struct Person: Equatable, Hashable, Sendable {
 		return AgeCalculator.ageComponents(from: birthday, to: date)
 	}
 
-	/// The start of the day of birth; the era and a leap month, as the Japanese and Chinese calendars have, are kept.
 	public var dayOfBirth: Date {
-		Calendar.current.startOfDay(for: birthday)
+		let dayComponents = Calendar.current.dateComponents([.year, .month, .day], from: birthday)
+		return Calendar.current.date(from: dayComponents) ?? Date()
 	}
 
 	public var timeOfBirth: Date {

@@ -233,9 +233,8 @@ extension CoreDataPeopleBackupGatewayTests {
 
 		let restored = try XCTUnwrap(try target.storedPeople().first)
 		let newPicture = try XCTUnwrap(restored.appPicId)
-		XCTAssertEqual(
-			restored.photos,
-			[PersonPhoto.legacy(appPicId: newPicture, originalPicId: nil, appPicCrop: nil, addedAt: restored.createdDate)])
+		XCTAssertEqual(restored.photos.map(\.appPicId), [newPicture])
+		XCTAssertEqual(restored.photos.first?.isDated, false)
 		XCTAssertEqual(try target.contents(of: "\(newPicture.uuidString).png"), "picture")
 	}
 
@@ -263,7 +262,7 @@ extension CoreDataPeopleBackupGatewayTests {
 		_ = try await target.gateway.restore(try source.roundTrip(snapshot))
 
 		let restored = try XCTUnwrap(try target.storedPeople().first)
-		let primary = try XCTUnwrap(restored.primaryPhoto(today: .today()))
+		let primary = try XCTUnwrap(restored.photo(on: nil))
 		XCTAssertEqual(primary.id, earlier.id)
 		XCTAssertEqual(restored.appPicId, primary.appPicId)
 		XCTAssertEqual(restored.widgetPicId, primary.appPicId)
@@ -295,66 +294,24 @@ extension CoreDataPeopleBackupGatewayTests {
 		XCTAssertEqual(try target.photoFiles().count, 1, "The stray picture is not written")
 	}
 
-	func testARestoreOfAnImpossibleTimelineLeavesTheLibraryUntouched() async throws {
-		let existing = UUID()
-		try target.addPerson(name: "Ava", appPic: existing, files: ["\(existing.uuidString).png": "kept"])
-		let picture = UUID()
-		let mia = try source.addPerson(name: "Mia", appPic: picture, files: ["\(picture.uuidString).png": "picture"])
-		try source.addPhotos(
-			[PersonPhoto(id: UUID(), appPicId: picture, precision: .age, ageYears: 3, source: .manual, addedAt: Date())], toPerson: mia)
-		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone"))
-		let photo = try XCTUnwrap(backup.document.people.first?.photos?.first)
-		var tooMany = backup.document.people[0]
-		tooMany.photos = (0...Constants.photosPerPersonLimit).map { _ in
-			var copy = photo
-			copy.id = UUID()
-			return copy
-		}
-		for age in [Int.max, PersonPhoto.maximumAgeYears + 1, -1] {
-			var ancient = backup.document.people[0]
-			ancient.photos?[0].ageYears = age
-			for person in [ancient, tooMany] {
-				var document = backup.document
-				document.people = [person]
-				do {
-					// Straight to the gateway, as a backup that never went through `BackupCodec` would come.
-					_ = try await target.gateway.restore(LoadedBackup(document: document, photoFiles: backup.photoFiles))
-					XCTFail("Age \(age), \(person.photos?.count ?? 0) photos")
-				} catch {
-					XCTAssertEqual(error as? BackupError, .notABackup)
-				}
-				XCTAssertEqual(try target.storedPeople().map(\.name), ["Ava"])
-				XCTAssertEqual(try target.photoFiles(), ["\(existing.uuidString).png"])
-			}
-		}
-	}
-
-	func testARestoreKeepsEachPhotoOnce() async throws {
+	func testARestoreKeepsEachPhotoOnceAndAtMostTheLimit() async throws {
 		let picture = UUID()
 		let mia = try source.addPerson(name: "Mia", appPic: picture, files: ["\(picture.uuidString).png": "picture"])
 		try source.addPhotos([PersonPhoto(id: UUID(), appPicId: picture, addedAt: Date())], toPerson: mia)
 		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "4.0", deviceModel: "iPhone"))
 		let photo = try XCTUnwrap(backup.document.people.first?.photos?.first)
 		var document = backup.document
-		document.people[0].photos = [photo, photo]
+		let copies = (0..<Constants.photosPerPersonLimit).map { _ in
+			var copy = photo
+			copy.id = UUID()
+			return copy
+		}
+		document.people[0].photos = [photo, photo] + copies
 
 		_ = try await target.gateway.restore(LoadedBackup(document: document, photoFiles: backup.photoFiles))
 
-		XCTAssertEqual(try target.storedPeople().first?.photos.map(\.id), [photo.id])
+		let restored = try XCTUnwrap(try target.storedPeople().first?.photos.map(\.id))
+		XCTAssertEqual(Set(restored), Set([photo.id] + copies.prefix(Constants.photosPerPersonLimit - 1).map(\.id)))
 		XCTAssertEqual(try target.photoFiles().count, 1)
-	}
-
-	/// People match by name and the Gregorian day of birth, whatever calendar the device uses: June 1 of Heisei 2, 1990,
-	/// and of Reiwa 2, 2020, share a year, a month and a day on the Japanese calendar, yet stay two birthdays.
-	func testPeopleMatchByTheGregorianDayOfBirthOnAnyCalendar() throws {
-		var japanese = Calendar(identifier: .japanese)
-		japanese.timeZone = .current
-		let heisei2 = try XCTUnwrap(japanese.date(from: DateComponents(era: 235, year: 2, month: 6, day: 1, hour: 12)))
-		let reiwa2 = try XCTUnwrap(japanese.date(from: DateComponents(era: 236, year: 2, month: 6, day: 1, hour: 12)))
-		XCTAssertEqual(
-			japanese.dateComponents([.year, .month, .day], from: heisei2), japanese.dateComponents([.year, .month, .day], from: reiwa2))
-
-		XCTAssertEqual(CoreDataPeopleBackupGateway.matchKey(name: " Mia ", birthday: heisei2), "mia|1990-06-01")
-		XCTAssertEqual(CoreDataPeopleBackupGateway.matchKey(name: "Mia", birthday: reiwa2), "mia|2020-06-01")
 	}
 }

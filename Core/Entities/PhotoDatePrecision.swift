@@ -8,6 +8,6 @@ public enum PhotoDatePrecision: String, Codable, Hashable, Sendable, CaseIterabl
 	case year
 	/// Taken at a known age in whole years; it shows from that birthday, and moves with the birthday.
 	case age
-	/// Not dated: it stands in only where no dated photo can.
+	/// Not dated: it ranks by the day it was added.
 	case none
 }

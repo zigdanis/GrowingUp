@@ -62,52 +62,49 @@ extension CoreDataPerson {
 			photos: storedPhotos)
 	}
 
-	/// The photos of the timeline, by when they were added. A person saved before photos had a timeline has no records
-	/// yet, and their one picture reads as an undated photo; their first save writes it.
+	/// The photo records, each identity once, by when they were added.
 	private var storedPhotos: [PersonPhoto] {
-		let records = (photos ?? []).compactMap(\.photo)
-		guard records.isEmpty else {
-			return records.sorted { ($0.addedAt, $0.id.uuidString) < ($1.addedAt, $1.id.uuidString) }
-		}
-		guard let legacyPicId = UUID(string: appPicId) else { return [] }
-		return [
-			PersonPhoto.legacy(
-				appPicId: legacyPicId, originalPicId: UUID(string: originalPicId), appPicCrop: PhotoCrop(storedValue: appPicCrop),
-				addedAt: createdDate)
-		]
+		let records = (photos ?? []).compactMap(\.photo).sorted { ($0.addedAt, $0.id.uuidString) < ($1.addedAt, $1.id.uuidString) }
+		return PersonPhoto.kept(records)
 	}
 
-	/// Saves `parameters`, with the photo timeline they give over the photos stored so far; the main picture, its
-	/// original and its region are those of the primary photo, which the widget and older readers show. A `.legacy` photo
-	/// another photo took over from is saved as an ordinary undated one, so it never reclaims its place on a later day;
-	/// see `PersonPhoto.settlingLegacy`. A timeline beyond `Constants.photosPerPersonLimit` photos, or with a date no
-	/// photo can have, throws before anything changes.
-	///
-	/// The photo stored as primary stays primary while `parameters` still give it as the main picture, in any framing:
-	/// the widget picture was framed from it, so the app and the widget keep showing one photo even when the photos rank
-	/// differently here and now, as after a flight across time zones. Otherwise the latest dated photo is primary.
-	public func populate(with parameters: AddPersonParameters, now: Date = Date(), calendar: Calendar = .current) throws {
-		let current = storedPhotos
-		// A new record has no birthday yet, and no photos to keep.
-		let drafts = try parameters.savedTimeline(
-			replacing: current, storedBirthday: current.isEmpty ? nil : birthdate, now: now, calendar: calendar
-		).map(\.photo)
-		let combined = parameters.combinedDate(in: calendar)
-		let birthday = CalendarDay(date: combined, calendar: calendar)
-		let today = CalendarDay.today(now: now, calendar: calendar)
-		let storedPrimaryID = current.first { $0.appPicId == UUID(string: appPicId) }?.id
-		let kept = drafts.first { $0.appPicId == parameters.appImage?.id && $0.id == storedPrimaryID }
-		let primary = kept ?? PersonPhoto.primary(of: drafts, birthday: birthday, today: today, calendar: calendar)
-		let timeline = PersonPhoto.settlingLegacy(drafts, primary: primary)
+	/// Saves `parameters` with the timeline they give over the stored photos, and the primary photo's pictures as the
+	/// main ones.
+	public func populate(with parameters: AddPersonParameters, now: Date = Date()) {
 		name = parameters.name
-		birthdate = combined
+		birthdate = parameters.combinedDate()
 		widgetPicId = parameters.widgetImage?.id.uuidString
 		widgetPicCrop = parameters.widgetImage?.crop?.storedValue
 		celebratesBirthdays = parameters.celebratesBirthdays
+		let timeline = PersonPhoto.kept(parameters.timeline(replacing: storedPhotos, now: now))
 		replacePhotos(with: timeline)
+		let primary = PersonPhoto.primary(of: timeline, birthday: CalendarDay(date: birthdate))
 		appPicId = primary?.appPicId.uuidString
 		originalPicId = primary?.originalPicId?.uuidString
 		appPicCrop = primary?.appPicCrop?.storedValue
+	}
+
+	/// Gives a person saved before photo timelines, with a picture but no photo records, that picture as one undated photo
+	/// added `now`; anyone else stays as they are.
+	public func convertLegacyPicture(now: Date = Date()) {
+		guard (photos ?? []).isEmpty, let picture = UUID(string: appPicId), let context = managedObjectContext,
+			let record = context.addEntity(withType: CoreDataPersonPhoto.self)
+		else { return }
+		record.populate(
+			with: PersonPhoto(
+				id: picture, appPicId: picture, originalPicId: UUID(string: originalPicId), appPicCrop: PhotoCrop(storedValue: appPicCrop),
+				addedAt: now))
+		record.person = self
+	}
+
+	/// Runs `convertLegacyPicture(now:)` for everyone in `context` and saves.
+	public static func convertLegacyPictures(in context: NSManagedObjectContext, now: Date = Date()) throws {
+		let request = fetchRequest()
+		request.predicate = NSPredicate(format: "appPicId != nil AND photos.@count == 0")
+		for person in try context.fetch(request) {
+			person.convertLegacyPicture(now: now)
+		}
+		if context.hasChanges { try context.save() }
 	}
 
 	/// Makes the photo records `timeline`: a record keeps its place by identity, and records of photos gone are deleted.

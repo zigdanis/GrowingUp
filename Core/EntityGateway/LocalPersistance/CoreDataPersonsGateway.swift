@@ -54,7 +54,7 @@ public class CoreDataPersonsGateway: PersonsGateway {
 					return
 				}
 				do {
-					try person.populate(with: parameters)
+					person.populate(with: parameters)
 					// A new person joins the end of the mosaic, after any reordered people.
 					person.displayOrder = lastOrder + 1
 					person.accessToWidget =
@@ -124,7 +124,7 @@ public class CoreDataPersonsGateway: PersonsGateway {
 					guard let storedPerson = try context.fetch(request).first else {
 						throw CoreError.coreDataFetchFailed
 					}
-					try storedPerson.populate(with: parameters)
+					storedPerson.populate(with: parameters)
 					storedPerson.accessToWidget =
 						parameters.isOnWidget
 						? try AccessToWidget.sharedInstance(in: context) : nil
