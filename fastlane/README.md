@@ -14,9 +14,11 @@ on the invoking computer using its signed-in Codex CLI and configured model; no
 OpenAI login or token is sent to GitHub Actions. Generated notes and source metadata
 are kept in ignored `build/testflight/`, with no filename to invent. Deployment
 refreshes missing/stale notes automatically. `--notes FILE` uses an explicit EN/RU
-JSON file instead. The selected source must belong to `master`. Cloud deployment is
+JSON file instead. The source is the current branch as pushed to origin (unpushed
+commits are refused), or any ref given with `--source`. Cloud deployment is
 queued immediately and returns its live Actions URL; a Linux job waits for that exact
-source's CI before starting the signing/build runner. Failed CI blocks upload with a
+source's CI before starting the signing/build runner: a master push, a pull request
+from this repository, or for a branch without one `gh workflow run ci.yml --ref BRANCH`. The workflow itself always runs from `master`. Failed CI blocks upload with a
 link to the failed job. Local deployment still requires CI to have passed before launch.
 
 Both executors reserve the next unused build number from Apple and shared private

@@ -59,6 +59,7 @@ class TestflightNotesTest(unittest.TestCase):
             with (patch.object(sys, 'argv', ['testflight.py', 'prepare-notes']),
                   patch.object(testflight, 'DEFAULT_NOTES', notes),
                   patch.object(testflight, 'api', return_value={'sha': source}),
+                  patch.object(testflight, 'pushed_branch_head', return_value=source),
                   patch.object(testflight, 'release_receipts', return_value=[{'body': json.dumps(r)} for r in records]),
                   patch.object(testflight, 'readiness') as readiness,
                   patch.object(testflight, 'gh') as gh,
@@ -69,7 +70,8 @@ class TestflightNotesTest(unittest.TestCase):
             self.assertIn(base + '..' + source, notes.with_suffix('.md').read_text())
         readiness.assert_not_called()
         gh.assert_not_called()
-        self.assertEqual(['git', 'merge-base', '--is-ancestor', base, source], commands[0])
+        self.assertEqual(['git', 'merge-base', base, source], commands[0])
+        self.assertIn(base + '...' + source, next(c for c in commands if c[:2] == ['git', 'diff']))
 
     def test_failed_generation_preserves_prepared_notes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -143,7 +145,7 @@ class TestflightNotesTest(unittest.TestCase):
 
                 with (patch.object(sys, 'argv', ['testflight.py', 'deploy', 'next']),
                       patch.object(testflight, 'DEFAULT_NOTES', notes), patch.object(testflight, 'readiness'),
-                      patch.object(testflight, 'api', return_value={'sha': 'b' * 40}),
+                      patch.object(testflight, 'pushed_branch_head', return_value='b' * 40),
                       patch.object(testflight, 'prepare_notes', side_effect=generate) as generated,
                       patch.object(testflight, 'gh', side_effect=gh), contextlib.redirect_stdout(io.StringIO())):
                     testflight.main()

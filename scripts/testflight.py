@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Dispatch and inspect manually commanded GitHub Actions TestFlight releases."""
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+from urllib.parse import quote
 
 REPO = 'zigdanis/GrowingUp'
 ENVIRONMENT = 'testflight'
-DEFAULT_NOTES = Path(__file__).resolve().parents[1] / 'build/testflight/notes.json'
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_NOTES = ROOT / 'build/testflight/notes.json'
 ACTIVE_RELEASE = DEFAULT_NOTES.with_name('cloud-active.json')
 REQUIRED_SECRETS = {'ASC_PRIVATE_KEY', 'ASC_KEY_ID', 'ASC_ISSUER_ID', 'MATCH_PASSWORD', 'MATCH_GIT_PRIVATE_KEY'}
 
@@ -36,11 +39,53 @@ def readiness():
         raise RuntimeError('The testflight environment must allow only the master branch')
     names = {s['name'] for s in api(f'environments/{ENVIRONMENT}/secrets')['secrets']}
     missing = sorted(REQUIRED_SECRETS - names)
-    print('Release environment: master only')
+    print('Release environment: master only (the workflow runs from master; the source can be any pushed branch)')
     print('Required secret names present: ' + ', '.join(sorted(REQUIRED_SECRETS & names)))
     if missing:
         raise RuntimeError('Missing environment secrets: ' + ', '.join(missing))
     print('Credentials are present; the cloud preflight must still validate their access and signing.')
+
+
+def pushed_branch_head():
+    """The checked-out branch's commit, which origin must already have: a release builds what was pushed."""
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=ROOT, text=True, capture_output=True).stdout.strip()
+
+    branch = git('symbolic-ref', '--quiet', '--short', 'HEAD')
+    if not branch:
+        raise RuntimeError('Check out the branch to release, or pass a source ref')
+    try:
+        remote = api('branches/' + quote(branch, safe='/'))['commit']['sha']
+    except RuntimeError:
+        raise RuntimeError('Push ' + branch + ' first: origin has no such branch') from None
+    local = git('rev-parse', 'HEAD')
+    if remote != local:
+        raise RuntimeError('Push ' + branch + ' first: origin has ' + remote[:8] + ', this checkout ' + local[:8])
+    return remote
+
+
+def resolve_source(ref=None):
+    """The exact commit to release: REF as origin has it, or by default the current branch as pushed."""
+    return api('commits/' + quote(ref, safe='/'))['sha'] if ref else pushed_branch_head()
+
+
+def require_ci_passed(source):
+    """The cloud gate's CI rule, checked once: a local release never waits for CI."""
+    spec = importlib.util.spec_from_file_location('testflight_ci_gate', ROOT / 'scripts/testflight-ci-gate.py')
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    try:
+        gate.wait_for_ci(REPO, source, timeout=0, fetch=lambda repo, path: api(path), report=lambda message: None)
+    except TimeoutError:
+        raise RuntimeError('CI for the selected source must pass before a local deployment') from None
+
+
+def require_releasable(source):
+    """A local release follows the cloud rules: the commit is on a branch of this repository and its CI passed."""
+    branches = subprocess.run(['git', 'branch', '-r', '--contains', source], cwd=ROOT, text=True, capture_output=True)
+    if branches.returncode or not branches.stdout.strip():
+        raise RuntimeError('The source must be on a branch of this repository; run git fetch origin and retry')
+    require_ci_passed(source)
 
 
 def release_receipts():
@@ -150,17 +195,17 @@ def prepare_notes(source):
     available = [r for r in uploaded if r.get('phase') == 'available']
     previous = max(available or uploaded, key=lambda r: tuple(int(p) for p in r['build_number'].split('.')))
     base = previous['source_sha']
-    root = Path(__file__).resolve().parents[1]
 
     def git(*args):
-        result = subprocess.run(['git', *args], cwd=root, text=True, capture_output=True)
+        result = subprocess.run(['git', *args], cwd=ROOT, text=True, capture_output=True)
         if result.returncode:
-            raise RuntimeError('Release source history is unavailable or diverged; fetch origin and retry')
+            raise RuntimeError('Release source history is unavailable; fetch origin and retry')
         return result.stdout
 
-    git('merge-base', '--is-ancestor', base, source_sha)
+    # The previous build may come from another branch: describe what this source adds since they diverged.
+    git('merge-base', base, source_sha)
     commits = git('log', '--no-merges', '--format=%s', base + '..' + source_sha)
-    diff = git('diff', '--no-ext-diff', '--no-textconv', base, source_sha, '--', 'GrowingUp', 'Core', 'Widget')
+    diff = git('diff', '--no-ext-diff', '--no-textconv', base + '...' + source_sha, '--', 'GrowingUp', 'Core', 'Widget')
     if not diff.strip():
         raise RuntimeError('No app changes since the last processed TestFlight build')
     if len(commits) + len(diff) > 100000:
@@ -212,7 +257,7 @@ def unified_main(argv):
     parser = argparse.ArgumentParser(description='Prepare and deploy GrowingUp to TestFlight locally or in GitHub Actions.')
     sub = parser.add_subparsers(dest='operation', required=True)
     generate = sub.add_parser('notes', help='Generate EN/RU notes with local Codex; no build/upload')
-    generate.add_argument('--source', default='master')
+    generate.add_argument('--source', help='source ref (default: the current branch, pushed)')
     setup = sub.add_parser('setup', help='One-time setup')
     setup.add_argument('target', choices=['local', 'cloud'])
     for operation in ('check', 'deploy', 'archive', 'status', 'resume', 'update-notes'):
@@ -221,12 +266,12 @@ def unified_main(argv):
         if operation in ('status', 'resume', 'update-notes'):
             command.add_argument('release_id', nargs='?', help='original release ID (default: latest for this target)')
         else:
-            command.add_argument('--source', default='master')
+            command.add_argument('--source', help='source ref (default: the current branch, pushed)')
         command.add_argument('--version', default='next')
         command.add_argument('--notes', type=Path, help='Override the generated EN/RU notes JSON')
     args = parser.parse_args(argv)
     if args.operation == 'notes':
-        prepare_notes(args.source)
+        prepare_notes(resolve_source(args.source))
         return
     if args.operation == 'setup':
         if args.target == 'local':
@@ -252,10 +297,7 @@ def unified_main(argv):
         recorded = receipt(release_id)
         source = recorded['source_sha']
     else:
-        source = api('commits/' + args.source)['sha']
-        comparison = api('compare/' + source + '...master')
-        if comparison['merge_base_commit']['sha'] != source:
-            raise RuntimeError('Release source must belong to master')
+        source = resolve_source(args.source)
 
     notes = {}
     if args.operation in ('deploy', 'archive', 'update-notes'):
@@ -263,10 +305,7 @@ def unified_main(argv):
         notes = notes_for_source(path, source, regenerate=args.operation != 'update-notes')
 
     if args.operation in ('deploy', 'archive') and args.target == 'local':
-        ci = json.loads(gh('run', 'list', '--repo', REPO, '--workflow', 'ci.yml', '--commit', source,
-                           '--limit', '1', '--json', 'status,conclusion'))
-        if not ci or ci[0]['status'] != 'completed' or ci[0]['conclusion'] != 'success':
-            raise RuntimeError('The latest CI run for the selected source must pass before deployment')
+        require_releasable(source)
     if args.target == 'local':
         run_local(args.operation, source, args.version, notes, api, release_id=release_id)
         return
@@ -307,10 +346,10 @@ def main():
     sub.add_parser('ready')
     sub.add_parser('preflight')
     prepare = sub.add_parser('prepare-notes', help='Generate EN/RU notes locally without uploading')
-    prepare.add_argument('source', nargs='?', default='master', help='source ref (default: remote master)')
+    prepare.add_argument('source', nargs='?', help='source ref (default: the current branch, pushed)')
     deploy = sub.add_parser('deploy')
     deploy.add_argument('version', nargs='?', default='next', help='next (default), or a new marketing version')
-    deploy.add_argument('source', nargs='?', default='master', help='source ref or full SHA on master (default: master)')
+    deploy.add_argument('source', nargs='?', help='source ref or full SHA (default: the current branch, pushed)')
     deploy.add_argument('notes', nargs='?', default=DEFAULT_NOTES,
                         help='EN/RU notes JSON (default: build/testflight/notes.json)')
     for name in ('resume', 'status'):
@@ -320,7 +359,7 @@ def main():
     notes_update.add_argument('notes', help='JSON file with en and ru changes/testing strings')
     args = parser.parse_args()
     if args.operation == 'prepare-notes':
-        prepare_notes(args.source)
+        prepare_notes(resolve_source(args.source))
         return
     readiness()
     if args.operation == 'ready':
@@ -341,8 +380,7 @@ def main():
         if args.operation == 'notes':
             payload.update(read_notes(args.notes))
     else:
-        ref = args.source if args.operation == 'deploy' else 'master'
-        source = api('commits/' + ref)['sha']
+        source = resolve_source(args.source) if args.operation == 'deploy' else api('commits/master')['sha']
         payload['source_sha'] = source
         if args.operation == 'deploy':
             payload.update(notes_for_source(args.notes, source))
