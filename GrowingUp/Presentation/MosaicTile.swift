@@ -19,6 +19,8 @@ struct MosaicTile: View {
 	private var calendar
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
+	@AppStorage(LaterPhotoStyle.storageKey)
+	private var laterPhotoStyle = LaterPhotoStyle.seal
 
 	var body: some View {
 		Color.clear
@@ -27,10 +29,6 @@ struct MosaicTile: View {
 					Image(uiImage: picture.image)
 						.resizable()
 						.scaledToFill()
-						.modifier(
-							LaterPhotoBlur(
-								isActive: person.isPicture(picture.pictureID, takenAfter: referenceDay, calendar: calendar), animation: pictureAnimation)
-						)
 						.id(ObjectIdentifier(picture.image))
 						.transition(.opacity)
 						.accessibilityHidden(true)
@@ -44,6 +42,10 @@ struct MosaicTile: View {
 					stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.42)], startPoint: .top,
 					endPoint: .bottom)
 			}
+			.overlay {
+				LaterPhotoOverlay(style: laterPhotoStyle, amount: isLater ? 1 : 0, label: laterPhotoLabel, cornerRadius: Self.cornerRadius)
+					.animation(pictureAnimation, value: isLater)
+			}
 			.overlay(alignment: .topLeading) { age }
 			.clipShape(.rect(cornerRadius: Self.cornerRadius))
 			.overlay {
@@ -55,6 +57,16 @@ struct MosaicTile: View {
 			.contentShape(.rect(cornerRadius: Self.cornerRadius))
 			.compositingGroup()
 			.shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.22), radius: 13, y: 10)
+	}
+
+	private var isLater: Bool {
+		person.isPicture(picture?.pictureID, takenAfter: referenceDay, calendar: calendar)
+	}
+
+	/// The age the shown photo was taken at, kept while its mark fades out.
+	private var laterPhotoLabel: String {
+		guard let photo = person.photo(withPicture: picture?.pictureID) else { return "" }
+		return TimeTravelFormat.photoAge(photo, of: person, locale: locale, calendar: calendar) ?? ""
 	}
 
 	private var pictureAnimation: Animation? {

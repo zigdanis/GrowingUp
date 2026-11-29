@@ -280,6 +280,21 @@
 /* Footer of the widget guide row */
 "How to add the widget with your people's photos and ages to your Home Screen or Today View." = "Как добавить виджет с фото и возрастом ваших близких на экран «Домой» или «Сегодня».";
 
+/* Settings section that picks how a photo taken after the shown day is marked */
+"Photo from later" = "Фото на вырост";
+
+/* Style of the mark on a photo from later: an amber seal with the age */
+"Seal" = "Печать";
+
+/* Style of the mark on a photo from later: the seal on a thin frame round the tile */
+"Seal and frame" = "Печать и рамка";
+
+/* Style of the mark on a photo from later: a sticker with a lifted corner */
+"Sticker" = "Стикер";
+
+/* Footer of the photo-from-later style picker in Settings */
+"How a photo is marked when you travel to a day before it was taken. A trial setting while one style is chosen." = "Как отмечается фото, если перейти на день раньше, чем оно сделано. Пробная настройка, пока выбираем один вариант.";
+
 /* Settings section about the app */
 "About" = "О приложении";
 

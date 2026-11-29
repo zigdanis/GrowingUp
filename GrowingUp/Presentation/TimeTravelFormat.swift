@@ -65,6 +65,16 @@ enum TimeTravelFormat {
 		}
 	}
 
+	/// The age a photo was taken at, written plainly for its mark, such as "18 years" or "Under 1"; nil for an undated photo.
+	static func photoAge(_ photo: PersonPhoto, of person: Person, locale: Locale, calendar: Calendar) -> String? {
+		if photo.precision == .age {
+			return photo.ageYears.map { shortPhotoDate(precision: .age, takenDay: nil, ageYears: $0, locale: locale, calendar: calendar) }
+		}
+		guard let day = photo.anchorDay(birthday: person.birthDay(in: calendar)) else { return nil }
+		let age = AgeSummary(birthday: person.birthday, now: day.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
+		return age.primary.localizedString(locale: locale)
+	}
+
 	private static func format(
 		_ day: CalendarDay, locale: Locale, calendar: Calendar, style: (Date.FormatStyle) -> Date.FormatStyle
 	) -> String {

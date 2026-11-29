@@ -46,6 +46,12 @@ final class OverviewPresenter {
 		captionedPerson?.isPicture(activePhotoID, takenAfter: captionedDay, calendar: calendar) ?? false
 	}
 
+	/// The age the shown photo was taken at, while it is from later than the shown day.
+	var laterPhotoLabel: String? {
+		guard showsLaterPhoto, let captionedPerson, let photo = captionedPerson.photo(withPicture: activePhotoID) else { return nil }
+		return TimeTravelFormat.photoAge(photo, of: captionedPerson, locale: locale, calendar: calendar)
+	}
+
 	var footerText: String {
 		guard let captionedPerson else { return "" }
 		guard !isUnborn else {

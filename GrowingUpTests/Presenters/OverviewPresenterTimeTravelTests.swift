@@ -94,11 +94,27 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		person.photos = [photo(precision: .age, ageYears: 18)]
 		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
 		XCTAssertTrue(presenter.showsLaterPhoto, "At three months, the photo from the 18th birthday is still ahead")
+		XCTAssertEqual(presenter.laterPhotoLabel, "18 years")
 		XCTAssertEqual(presenter.footerText, "Photo · at 18 years")
 		presenter.tick(person: person, now: now, referenceDay: nil, today: today)
 		XCTAssertFalse(presenter.showsLaterPhoto, "Today shows no look ahead")
+		XCTAssertNil(presenter.laterPhotoLabel)
 		await show(person, on: CalendarDay(year: 2038, month: 6, day: 3), in: presenter)
 		XCTAssertFalse(presenter.showsLaterPhoto, "From the day it was taken")
+	}
+
+	func testTheLaterPhotoSaysTheAgeItWasTakenAt() async {
+		let presenter = makePresenter()
+		var person = child
+		person.photos = [photo(precision: .month, takenDay: CalendarDay(year: 2021, month: 6, day: 1))]
+		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
+		XCTAssertEqual(presenter.laterPhotoLabel, "11 months", "Taken days before turning one")
+		person.photos = [photo(precision: .age, ageYears: 0)]
+		await show(person, on: CalendarDay(year: 2020, month: 6, day: 3), in: presenter)
+		XCTAssertNil(presenter.laterPhotoLabel, "A photo from the first year is not from later on the day of birth")
+		person.photos = [photo(precision: .age, ageYears: 1)]
+		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
+		XCTAssertEqual(presenter.laterPhotoLabel, "1 year")
 	}
 
 	func testTheCaptionNamesThePhotoOnScreenWhileTheNextOneLoads() async {

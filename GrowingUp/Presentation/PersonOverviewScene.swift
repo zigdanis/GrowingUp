@@ -37,6 +37,8 @@ struct PersonOverviewScene: View {
 	private var haptics
 	@Environment(\.scenePhase)
 	private var scenePhase
+	@AppStorage(LaterPhotoStyle.storageKey)
+	private var laterPhotoStyle = LaterPhotoStyle.seal
 
 	init(
 		person: Person, isSelected: Bool, isEditing: Bool, configurator: SceneConfigurator, safeAreaInsets: EdgeInsets,
@@ -234,7 +236,7 @@ struct PersonOverviewScene: View {
 			name: person.name, primaryValue: presenter.primaryValue, primaryUnit: presenter.primaryUnit,
 			secondaryText: presenter.secondaryText, tickerText: presenter.tickerText, accessibilityAge: presenter.accessibilityAge,
 			isShown: isSelected, isLarge: layout != .phone && UIDevice.current.userInterfaceIdiom == .pad, isUnborn: presenter.isUnborn,
-			isShifted: referenceDay != nil
+			isShifted: referenceDay != nil, laterPhotoLabel: presenter.laterPhotoLabel, laterPhotoStyle: laterPhotoStyle
 		)
 		// VoiceOver reaches edit mode and the mosaic through the age, the page's main element; activating it edits,
 		// like a tap anywhere on the page.

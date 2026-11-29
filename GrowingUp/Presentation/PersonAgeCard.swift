@@ -17,15 +17,26 @@ struct PersonAgeCard: View {
 	var isLarge = false
 	var isUnborn = false
 	var isShifted = false
+	/// The age the photo behind was taken at, while it is from later than the shown day, and how to mark it.
+	var laterPhotoLabel: String?
+	var laterPhotoStyle = LaterPhotoStyle.seal
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 2) {
-			Text(name)
-				.font(.largeTitle.bold())
-				.lineLimit(2)
-				.minimumScaleFactor(0.7)
+			HStack(alignment: .top, spacing: 12) {
+				Text(name)
+					.font(.largeTitle.bold())
+					.lineLimit(2)
+					.minimumScaleFactor(0.7)
+				Spacer(minLength: 0)
+				if let laterPhotoLabel {
+					LaterPhotoPageMark(style: laterPhotoStyle, label: laterPhotoLabel)
+						.transition(.scale(scale: 0.6).combined(with: .opacity))
+				}
+			}
+			.animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: laterPhotoLabel)
 			if isUnborn {
 				Text("Before birth")
 					.font((isLarge ? Font.title3 : .headline).weight(.semibold))

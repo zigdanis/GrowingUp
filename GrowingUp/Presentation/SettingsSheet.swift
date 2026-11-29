@@ -38,6 +38,7 @@ struct SettingsSheet: View {
 				}
 				BackupFileSection(presenter: backup, onImport: { isPickingFile = true })
 				SettingsWidgetSection { isShowingWidgetGuide = true }
+				SettingsLaterPhotoSection()
 				SettingsAboutSection(version: .current)
 			}
 			.navigationTitle("Settings")
