@@ -19,7 +19,7 @@ final class AnalyticsEventTests: XCTestCase {
 			.personEditorOpened(isNewPerson: true, source: .widget),
 			.personEditorClosed(isNewPerson: true, outcome: .saved), .personEditorClosed(isNewPerson: false, outcome: .cancelled),
 			.personEditorClosed(isNewPerson: false, outcome: .removed), .birthdayPickerOpened(.date),
-			.birthdayPickerOpened(.time), .photoPicked(source: .photos), .photoPicked(source: .camera), .photoRemoved,
+			.birthdayPickerOpened(.time), .photoPicked(source: .photos), .photoPicked(source: .camera), .photosImported(count: 3), .photoRemoved,
 			.photoReframed, .widgetPictureFramed, .personSaved(saved), .personRemoved(peopleCount: 2),
 			.peopleReordered(peopleCount: 3),
 			.reviewPromptRequested(activeDays: 3, daysSinceFirstActive: 7, viewerVisits: 5, peopleWithPhotoCount: 2, requestNumber: 1),
@@ -41,7 +41,7 @@ final class AnalyticsEventTests: XCTestCase {
 				}
 			}
 		}
-		XCTAssertEqual(Set(events.map(\.name)).count, 21, "Every event has its own name")
+		XCTAssertEqual(Set(events.map(\.name)).count, 22, "Every event has its own name")
 	}
 
 	func testTheMosaicLoadIsDescribedByCountsAndItsDuration() {

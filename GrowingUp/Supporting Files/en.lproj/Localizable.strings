@@ -534,3 +534,9 @@
 "Remove photo" = "Remove photo";
 "Remove this photo" = "Remove this photo";
 "Up to %lld photos per person" = "Up to %lld photos per person";
+"Adding photos" = "Adding photos";
+"%lld of %lld" = "%lld of %lld";
+"Stop" = "Stop";
+"%lld of %lld photos added" = "%lld of %lld photos added";
+"%lld photos added, %lld without a date" = "%lld photos added, %lld without a date";
+"%lld photos added" = "%lld photos added";

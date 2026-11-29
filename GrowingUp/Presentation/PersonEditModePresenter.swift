@@ -34,6 +34,9 @@ final class PersonEditModePresenter {
 	private(set) var isFinishing = false
 	var isTransitioningPhoto: Bool { activeTransitions > 0 }
 	private var activeTransitions = 0
+	/// How far the import of several photos picked at once has got; nil while none is under way.
+	private(set) var photoImport: PhotoImportProgress?
+	@ObservationIgnored private var importTask: Task<Void, Never>?
 	/// Where the photo rests between gestures; a gesture moves it from here.
 	private var restingFraming = PhotoFraming.identity
 	/// Where the photo shows what the saved main picture shows, as the viewer did: Done saves nothing new from here.
@@ -130,6 +133,7 @@ final class PersonEditModePresenter {
 	/// Drops every edit at once; the draft is not worth a question.
 	func cancel() {
 		guard canCancel else { return }
+		importTask?.cancel()
 		onCancel()
 	}
 
@@ -173,6 +177,60 @@ final class PersonEditModePresenter {
 	}
 
 	func clearStatusMessage() { statusMessage = nil }
+
+	/// Adds several photos picked at once, as many as the person has room for, each framed centred as the crop step
+	/// opens it; any can be framed again before Done. They load one after another, so only one photo's pixels are held
+	/// at a time. The newest of them shows once they are in.
+	func importPhotos(_ photos: [LibraryPhoto]) {
+		guard importTask == nil else { return }
+		let batch = Array(photos.prefix(editor.photoSlotsLeft))
+		guard !batch.isEmpty else { return }
+		photoImport = PhotoImportProgress(total: batch.count)
+		importTask = Task { [weak self] in await self?.runImport(of: batch) }
+	}
+
+	/// Stops an import after the photo it is on; the photos already added stay.
+	func stopImportingPhotos() { importTask?.cancel() }
+
+	private func runImport(of batch: [LibraryPhoto]) async {
+		await transition { [self] in
+			var added: [UUID] = []
+			for photo in batch {
+				guard !Task.isCancelled else { break }
+				if let id = await importPhoto(photo) { added.append(id) }
+				photoImport?.done += 1
+			}
+			finishImport(added: added, of: batch.count)
+		}
+		photoImport = nil
+		importTask = nil
+	}
+
+	private func importPhoto(_ photo: LibraryPhoto) async -> UUID? {
+		guard let picked = try? await photo.load(), !Task.isCancelled, let geometry = geometry(of: picked.image) else { return nil }
+		let centred = geometry.centredFraming
+		var framed = await geometry.output(of: picked.image, scale: centred.scale, offset: centred.offset)
+		framed.takenDay = picked.takenDay
+		framed.dateSource = picked.dateSource
+		return await editor.importPhoto(framed)
+	}
+
+	private func finishImport(added: [UUID], of total: Int) {
+		let imported = editor.orderedPhotos.filter { added.contains($0.id) }
+		if let newest = imported.last {
+			editor.selectPhoto(newest.id)
+			editor.analytics.track(.photosImported(count: imported.count))
+		}
+		let undated = imported.filter { !$0.isDated }.count
+		statusMessage =
+			if imported.count < total {
+				String(localized: "\(imported.count) of \(total) photos added", locale: locale)
+			} else if undated > 0 {
+				String(localized: "\(imported.count) photos added, \(undated) without a date", locale: locale)
+			} else {
+				String(localized: "\(imported.count) photos added", locale: locale)
+			}
+	}
 
 	func selectPhoto(_ id: UUID) async {
 		guard !isTransitioningPhoto, id != editor.selectedPhotoID else { return }
@@ -279,10 +337,7 @@ final class PersonEditModePresenter {
 	/// Where the photo shows the region of it the saved main picture shows.
 	private func framingOfSavedPicture(in geometry: CropGeometry) -> PhotoFraming {
 		// Without a stored source-relative crop, a legacy picture keeps the viewer's aspect-fill placement.
-		guard editor.originalImage != nil, let crop = editor.mainCrop else {
-			let scale = geometry.clampScale(1)
-			return PhotoFraming(scale: scale, offset: geometry.clampOffset(.zero, scale: scale))
-		}
+		guard editor.originalImage != nil, let crop = editor.mainCrop else { return geometry.centredFraming }
 		return geometry.framing(showing: crop)
 	}
 

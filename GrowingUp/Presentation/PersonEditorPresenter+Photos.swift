@@ -14,7 +14,10 @@ extension PersonEditorPresenter {
 
 	var selectedPhoto: PersonPhotoDraft? { timeline.selected }
 
-	var canAddPhoto: Bool { photos.count < Constants.photosPerPersonLimit }
+	var canAddPhoto: Bool { photoSlotsLeft > 0 }
+
+	/// How many more photos the person can have.
+	var photoSlotsLeft: Int { max(0, Constants.photosPerPersonLimit - photos.count) }
 
 	var photoToday: CalendarDay { CalendarDay(date: maximumBirthday, calendar: calendar) }
 
@@ -29,18 +32,28 @@ extension PersonEditorPresenter {
 		let draft = newDraft(of: framed)
 		timeline.add(draft)
 		analytics.track(.photoPicked(source: source))
-		if let original = draft.originalImage { stage(original, pixels: framed.source) }
+		if let original = draft.originalImage {
+			Task { [weak self] in await self?.stage(original, pixels: framed.source) }
+		}
 	}
 
-	private func stage(_ image: PersonImage, pixels: UIImage) {
-		let store = stagedOriginals
-		Task { [weak self] in
-			do {
-				let url = try await store.stage(pixels, id: image.id)
-				self?.timeline.stageOriginal(image.id, at: url)
-			} catch {
-				Logging.logError(CoreError(error: error))
-			}
+	/// Adds one photo of a batch import without showing it, and returns once its original is staged on disk, which
+	/// releases the original's pixels: a batch then holds one original in memory at a time. Nil when the person has no
+	/// room left.
+	func importPhoto(_ framed: FramedPhoto) async -> UUID? {
+		guard canAddPhoto else { return nil }
+		let draft = newDraft(of: framed)
+		timeline.append(draft)
+		if let original = draft.originalImage { await stage(original, pixels: framed.source) }
+		return draft.id
+	}
+
+	private func stage(_ image: PersonImage, pixels: UIImage) async {
+		do {
+			let url = try await stagedOriginals.stage(pixels, id: image.id)
+			timeline.stageOriginal(image.id, at: url)
+		} catch {
+			Logging.logError(CoreError(error: error))
 		}
 	}
 

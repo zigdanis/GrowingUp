@@ -1,43 +1,49 @@
 import Core
 import PhotosUI
-import UniformTypeIdentifiers
 
 final class SystemPhotoPickerCoordinator: NSObject, PHPickerViewControllerDelegate {
 	let onPicked: (PickedPhoto) -> Void
+	let onPickedSeveral: ([LibraryPhoto]) -> Void
 	let onCancel: () -> Void
 	private var isLoading = false
 	private var isFinished = false
 
-	init(onPicked: @escaping (PickedPhoto) -> Void, onCancel: @escaping () -> Void) {
+	init(onPicked: @escaping (PickedPhoto) -> Void, onPickedSeveral: @escaping ([LibraryPhoto]) -> Void, onCancel: @escaping () -> Void) {
 		self.onPicked = onPicked
+		self.onPickedSeveral = onPickedSeveral
 		self.onCancel = onCancel
 	}
 
+	/// One photo loads here, under a spinner, and goes on to be framed; several go back unloaded, to be imported one at a
+	/// time once the picker has closed.
 	func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+		guard results.count < 2 else {
+			finish { self.onPickedSeveral(results.map { LibraryPhoto(provider: $0.itemProvider) }) }
+			return
+		}
 		guard let provider = results.first?.itemProvider else {
-			finish(with: nil)
+			finish(onCancel)
 			return
 		}
 		// One photo at a time; another tap while it loads is ignored.
 		guard !isLoading else { return }
 		isLoading = true
 		showLoading(over: picker)
-		_ = provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
-			Task { @MainActor in
-				var photo: PickedPhoto?
-				if let data, let image = try? await WorkingImage.decode(data) {
-					photo = PickedPhoto(image: image, takenDay: PhotoCaptureDate.extractDay(from: data), dateSource: .exif)
-				}
-				self.finish(with: photo)
+		let photo = LibraryPhoto(provider: provider)
+		Task { @MainActor in
+			if let picked = try? await photo.load() {
+				self.finish { self.onPicked(picked) }
+			} else {
+				self.finish(self.onCancel)
 			}
 		}
 	}
 
 	/// Reports only the first outcome, so a photo that finishes loading after Cancel is dropped.
-	private func finish(with photo: PickedPhoto?) {
+	private func finish(_ report: () -> Void) {
 		guard !isFinished else { return }
 		isFinished = true
-		if let photo { onPicked(photo) } else { onCancel() }
+		report()
 	}
 
 	/// A spinner over the picker while the picked photo loads and decodes. Touches still reach the picker, so Cancel

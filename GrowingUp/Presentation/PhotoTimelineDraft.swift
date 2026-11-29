@@ -30,8 +30,13 @@ struct PhotoTimelineDraft: Equatable {
 	}
 
 	mutating func add(_ draft: PersonPhotoDraft) {
-		photos.append(draft)
+		append(draft)
 		select(draft.id)
+	}
+
+	/// Adds a photo without showing it, as a batch import does until its last photo is in.
+	mutating func append(_ draft: PersonPhotoDraft) {
+		photos.append(draft)
 	}
 
 	mutating func remove(_ id: UUID, birthday: CalendarDay, calendar: Calendar = .current) {

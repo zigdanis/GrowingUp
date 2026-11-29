@@ -34,6 +34,21 @@ final class CameraSourceTests: XCTestCase {
 		XCTAssertTrue(coordinator.imageToCrop?.image === image)
 	}
 
+	func testSeveralPickedPhotosSkipCroppingAndAreHandedOffOnceAfterDismissal() {
+		let coordinator = ImageCaptureCoordinator(stage: .photoPreview)
+		let photos = [LibraryPhoto { PickedPhoto(image: UIImage()) }, LibraryPhoto { PickedPhoto(image: UIImage()) }]
+		coordinator.choseAllPhotos()
+		coordinator.pickerFinished(importing: photos)
+		XCTAssertFalse(coordinator.isSystemPickerPresented)
+		XCTAssertNil(coordinator.imageToCrop)
+
+		let handedOff = coordinator.pickerDismissed()
+		XCTAssertEqual(handedOff?.map(\.id), photos.map(\.id))
+		XCTAssertNil(coordinator.imageToCrop, "Nothing opens for framing")
+		XCTAssertEqual(coordinator.stage, .photoPreview)
+		XCTAssertNil(coordinator.pickerDismissed())
+	}
+
 	func testCropResultIsHandedOffOnceAfterDismissal() {
 		let coordinator = ImageCaptureCoordinator(stage: .photoPreview)
 		let picked = UIImage()

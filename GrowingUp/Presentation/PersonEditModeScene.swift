@@ -27,7 +27,7 @@ struct PersonEditModeScene: View {
 			controls
 				.frame(maxWidth: columnWidth)
 				.frame(maxWidth: .infinity)
-				.disabled(editor.isBusy || editor.isLoading || mode.isFinishing)
+				.disabled(editor.isBusy || editor.isLoading || mode.isFinishing || mode.photoImport != nil)
 				// VoiceOver's escape gesture cancels, like the Cancel in the corner.
 				.accessibilityElement(children: .contain)
 				.accessibilityAction(.escape, cancel)
@@ -40,6 +40,10 @@ struct PersonEditModeScene: View {
 				.transition(.opacity)
 			}
 			if editor.isBusy || mode.isFinishing { ProgressView() }
+			if let progress = mode.photoImport {
+				PhotoImportOverlay(progress: progress, onStop: mode.stopImportingPhotos)
+					.transition(.opacity)
+			}
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
 		.background {
@@ -52,6 +56,7 @@ struct PersonEditModeScene: View {
 		}
 		.ignoresSafeArea(.container)
 		.animation(.easeOut(duration: 0.2), value: mode.popover)
+		.animation(.easeOut(duration: 0.2), value: mode.photoImport == nil)
 		.task { await editor.load() }
 		// A new person is named first, as soon as the loaded fields take input; the photo can follow.
 		.onChange(of: editor.isLoading) { _, isLoading in
@@ -66,12 +71,16 @@ struct PersonEditModeScene: View {
 		}
 		.sceneError($editor.error)
 		.sheet(item: $photoRequest) { request in
-			// A new photo lands in the frame, where it can be framed again before Done.
+			// A new photo lands in the frame, where it can be framed again before Done; several picked at once land centred.
 			ImageCaptureFlowView(
-				source: request.source, previewImages: editor.photoFixtures, cropShape: .rectangle,
+				source: request.source, previewImages: editor.photoFixtures, selectionLimit: editor.photoSlotsLeft, cropShape: .rectangle,
 				onComplete: { framed in
 					photoRequest = nil
 					Task { await mode.placePhoto(framed, from: request.source) }
+				},
+				onImport: { photos in
+					photoRequest = nil
+					mode.importPhotos(photos)
 				}, onCancel: { photoRequest = nil }
 			)
 		}

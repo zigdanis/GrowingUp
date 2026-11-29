@@ -8,6 +8,7 @@ final class ImageCaptureCoordinator {
 	private var cropImage: PickedPhoto?
 	@ObservationIgnored private var selectionOrigin: ImageCaptureSelectionOrigin?
 	@ObservationIgnored private var pendingSystemPickerPhoto: PickedPhoto?
+	@ObservationIgnored private var pendingImport: [LibraryPhoto]?
 	@ObservationIgnored private var pendingFramedPhoto: FramedPhoto?
 
 	var imageToCrop: PickedPhoto? {
@@ -39,10 +40,22 @@ final class ImageCaptureCoordinator {
 		stage = .photoPreview
 	}
 
-	func pickerDismissed() {
-		guard let photo = pendingSystemPickerPhoto else { return }
-		pendingSystemPickerPhoto = nil
-		selectedPhoto(photo, from: .photoPreview)
+	/// Several photos picked at once skip framing: they go to the parent as they are, once the picker has closed.
+	func pickerFinished(importing photos: [LibraryPhoto]) {
+		guard stage == .systemPhotoPicker else { return }
+		pendingImport = photos
+		stage = .photoPreview
+	}
+
+	/// Starts framing the one photo picked, or returns the several picked at once for the parent to import, at most once.
+	@discardableResult
+	func pickerDismissed() -> [LibraryPhoto]? {
+		defer { pendingImport = nil }
+		if let photo = pendingSystemPickerPhoto {
+			pendingSystemPickerPhoto = nil
+			selectedPhoto(photo, from: .photoPreview)
+		}
+		return pendingImport
 	}
 
 	func selectedPhoto(_ photo: PickedPhoto, from origin: ImageCaptureSelectionOrigin) {
