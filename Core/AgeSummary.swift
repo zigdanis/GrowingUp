@@ -64,9 +64,8 @@ public struct AgeSummary: Codable, Hashable, Sendable {
 	public static func nextChangeDate(birthday: Date, after now: Date, finestUnit: AgeUnit = .seconds, calendar: Calendar = .current) -> Date {
 		let summary = AgeSummary(birthday: birthday, now: now, finestUnit: finestUnit, calendar: calendar)
 		let changingUnit = summary.secondary?.unit ?? summary.finestSecondaryUnit
-		// The birthday in whole seconds, truncated as an instant like `AgeCalculator` does, never rebuilt from components that
-		// lack the era a calendar such as the Japanese one needs.
-		var anniversary = Date(timeIntervalSinceReferenceDate: floor(birthday.timeIntervalSinceReferenceDate))
+		let fields = Set(AgeUnit.allCases.map(\.calendarComponent))
+		var anniversary = calendar.date(from: calendar.dateComponents(fields, from: birthday)) ?? birthday
 		var candidates = [Date]()
 		// Replays the calendar's difference: every unit counts on from the anniversary reached by the coarser units,
 		// so the next counts of the shown units are the candidate changes. A few counts per unit are kept because a

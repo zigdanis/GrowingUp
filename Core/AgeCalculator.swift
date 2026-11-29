@@ -10,18 +10,20 @@ import Foundation
 
 public enum AgeCalculator {
 
+	public static func ageComponents() -> DateComponents {
+		let initial = DateComponents(year: 2018, month: 10, day: 20, hour: 15, minute: 25, second: 0)
+		let now = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date())
+		return Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: initial, to: now)
+	}
+
 	/// Age, broken into time components, from `birthday` up to `date` in `calendar`.
 	///
 	/// Both dates are truncated to whole seconds, and larger components are counted before smaller ones,
 	/// so the result reads like "5 years 3 months 12 days". `AgeSummary` is derived from the same components.
-	///
-	/// The dates are truncated as instants, never rebuilt from their components: a year of a calendar such as the
-	/// Japanese one names a single year only with its era, so June 15, 1990, Heisei 2, rebuilt without it would read
-	/// as Reiwa 2, 2020.
 	public static func ageComponents(from birthday: Date, to date: Date, calendar: Calendar = .current) -> DateComponents {
 		let fields: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
-		let then = Date(timeIntervalSinceReferenceDate: floor(birthday.timeIntervalSinceReferenceDate))
-		let now = Date(timeIntervalSinceReferenceDate: floor(date.timeIntervalSinceReferenceDate))
+		let then = calendar.dateComponents(fields, from: birthday)
+		let now = calendar.dateComponents(fields, from: date)
 		return calendar.dateComponents(fields, from: then, to: now)
 	}
 

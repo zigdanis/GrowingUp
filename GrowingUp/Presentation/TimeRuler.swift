@@ -96,8 +96,8 @@ struct TimeRuler: View {
 			.accessibilityValue(Text(accessibilityValue))
 			.accessibilityAdjustableAction { direction in
 				switch direction {
-				case .increment: select(currentDay.adding(months: 1, preservingDay: preservedDay, calendar: calendar))
-				case .decrement: select(currentDay.adding(months: -1, preservingDay: preservedDay, calendar: calendar))
+				case .increment: select(currentDay.adding(months: 1, preservingDay: preservedDay))
+				case .decrement: select(currentDay.adding(months: -1, preservingDay: preservedDay))
 				@unknown default: break
 				}
 			}
@@ -148,8 +148,8 @@ struct TimeRuler: View {
 	}
 
 	@ViewBuilder private var accessibilityActions: some View {
-		Button("−1 day") { select(currentDay.adding(days: -1, calendar: calendar)) }
-		Button("+1 day") { select(currentDay.adding(days: 1, calendar: calendar)) }
+		Button("−1 day") { select(currentDay.adding(days: -1)) }
+		Button("+1 day") { select(currentDay.adding(days: 1)) }
 		if let previous = photoDays.last(where: { $0 < currentDay }) {
 			Button("Previous photo") { select(previous) }
 		}
@@ -171,11 +171,11 @@ struct TimeRuler: View {
 	/// In place of the day scale at the largest text sizes: a day back and a day on, each off at its end of the range.
 	private var dayButtons: some View {
 		HStack {
-			Button("−1 day") { select(currentDay.adding(days: -1, calendar: calendar)) }
+			Button("−1 day") { select(currentDay.adding(days: -1)) }
 				.disabled(currentDay <= scale.range.lowerBound)
 				.accessibilityIdentifier("timeTravel.previousDay")
 			Spacer(minLength: 12)
-			Button("+1 day") { select(currentDay.adding(days: 1, calendar: calendar)) }
+			Button("+1 day") { select(currentDay.adding(days: 1)) }
 				.disabled(currentDay >= scale.range.upperBound)
 				.accessibilityIdentifier("timeTravel.nextDay")
 		}

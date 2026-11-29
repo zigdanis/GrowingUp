@@ -70,7 +70,6 @@ struct TimeRulerDayTrack: View {
 	private func label(for day: CalendarDay, opacity: Double, highlight: Color) -> Text? {
 		let isCurrent = day == currentDay
 		guard day.day == 1 || !(2...3).contains(day.day) || isCurrent else { return nil }
-		// The ruler's days are Gregorian, so the month is named on the Gregorian calendar whatever the device's calendar.
 		let text = day.day == 1 && !isCurrent ? TimeTravelFormat.shortMonth(day, locale: locale, calendar: calendar) : String(day.day)
 		let color: Color = isCurrent ? highlight : day == today ? TimeTravelAccent.cyanInk(for: colorScheme) : ink.opacity(min(opacity + 0.3, 1))
 		return Text(verbatim: text)

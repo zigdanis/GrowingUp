@@ -3,15 +3,11 @@ import Foundation
 
 /// The words the time ruler, the pages and the photo timeline use for a day: its date, how far it lies from today and
 /// how closely a photo is dated.
-///
-/// A `CalendarDay` is Gregorian, and so are the ruler's months and years, so dates are always written on the Gregorian
-/// calendar in the person's language, whatever calendar the device shows; `calendar` lends only its time zone.
 enum TimeTravelFormat {
 	/// The day in short, such as "Nov 5, 2021" or "5 нояб. 2021 г.".
 	static func date(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
-		let gregorian = Self.gregorian(like: calendar, locale: locale)
-		return day.startOfDay(in: gregorian).formatted(
-			Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: gregorian, timeZone: gregorian.timeZone))
+		day.startOfDay(in: calendar).formatted(
+			Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
 	}
 
 	/// The day in full, such as "November 5, 2021" or "5 ноября 2021 г.".
@@ -82,22 +78,10 @@ enum TimeTravelFormat {
 		}
 	}
 
-	// MARK: - Gregorian
-
-	/// `day` written by `style`, on the Gregorian calendar in `locale`, in the time zone of `calendar`.
+	/// `day` written by `style` in `locale`.
 	private static func format(
 		_ day: CalendarDay, locale: Locale, calendar: Calendar, style: (Date.FormatStyle) -> Date.FormatStyle
 	) -> String {
-		let gregorian = Self.gregorian(like: calendar, locale: locale)
-		return day.startOfDay(in: gregorian).formatted(
-			style(Date.FormatStyle(locale: locale, calendar: gregorian, timeZone: gregorian.timeZone)))
-	}
-
-	/// The Gregorian calendar in the time zone of `calendar`, for `locale`.
-	private static func gregorian(like calendar: Calendar, locale: Locale) -> Calendar {
-		var gregorian = Calendar(identifier: .gregorian)
-		gregorian.timeZone = calendar.timeZone
-		gregorian.locale = locale
-		return gregorian
+		day.startOfDay(in: calendar).formatted(style(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)))
 	}
 }

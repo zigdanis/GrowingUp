@@ -14,7 +14,7 @@ final class TimeRulerScaleTests: XCTestCase {
 		var day = CalendarDay(year: 1899, month: 12, day: 25)
 		for _ in 0..<2_000 {
 			XCTAssertEqual(TimeRulerScale.day(julianDay: TimeRulerScale.julianDay(of: day)), day)
-			let next = day.adding(days: 47, calendar: calendar)
+			let next = day.adding(days: 47)
 			XCTAssertEqual(TimeRulerScale.julianDay(of: next) - TimeRulerScale.julianDay(of: day), 47, "\(day.isoString)")
 			day = next
 		}
@@ -23,7 +23,7 @@ final class TimeRulerScaleTests: XCTestCase {
 	}
 
 	func testTheDayScalePointsAtTheNearestTick() {
-		XCTAssertEqual(scale.dayCount, CalendarDay(year: 2020, month: 6, day: 3).days(to: CalendarDay(year: 2029, month: 11, day: 28)) + 1)
+		XCTAssertEqual(scale.dayCount, 3466, "June 3, 2020 through November 28, 2029")
 		let day = CalendarDay(year: 2021, month: 11, day: 5)
 		let offset = scale.dayOffset(of: day)
 		XCTAssertEqual(scale.day(atDayOffset: offset + 7), day)

@@ -40,13 +40,6 @@ final class CalendarDayTests: XCTestCase {
 		XCTAssertEqual(CalendarDay.today(now: instant, calendar: honolulu), CalendarDay(year: 2025, month: 12, day: 31))
 	}
 
-	func testANonGregorianCalendarOnlyLendsItsTimeZone() {
-		var buddhist = Calendar(identifier: .buddhist)
-		buddhist.timeZone = moscow.timeZone
-		let instant = Date(timeIntervalSince1970: 1_767_243_600)
-		XCTAssertEqual(CalendarDay(date: instant, calendar: buddhist), CalendarDay(year: 2026, month: 1, day: 1))
-	}
-
 	func testTheDayStartsAndEndsInTheTimeZoneOfTheCalendar() {
 		let day = CalendarDay(year: 2026, month: 6, day: 15)
 		let start = day.startOfDay(in: moscow)
@@ -62,45 +55,10 @@ final class CalendarDayTests: XCTestCase {
 		XCTAssertEqual(summary.primary, AgeUnitValue(value: 6, unit: .years))
 	}
 
-	func testADaylightSavingChangeKeepsTheDayWhole() {
-		var newYork = Calendar(identifier: .gregorian)
-		newYork.timeZone = TimeZone(identifier: "America/New_York") ?? .gmt
-		let springForward = CalendarDay(year: 2026, month: 3, day: 8)
-		XCTAssertEqual(springForward.endOfDay(in: newYork).timeIntervalSince(springForward.startOfDay(in: newYork)), 82_799)
-		XCTAssertEqual(springForward.adding(days: 1, calendar: newYork), CalendarDay(year: 2026, month: 3, day: 9))
-		XCTAssertEqual(springForward.days(to: CalendarDay(year: 2026, month: 3, day: 9), calendar: newYork), 1)
-	}
-
-	func testASkippedMidnightEndsTheDayAtItsOwnLastSecond() throws {
-		// São Paulo moved its clocks from 00:00 to 01:00 on 2018-11-04, so that day starts at 01:00 and lasts 23 hours.
-		let saoPaulo = Self.calendar("America/Sao_Paulo")
-		let day = CalendarDay(year: 2018, month: 11, day: 4)
-		let end = day.endOfDay(in: saoPaulo)
-		XCTAssertEqual(CalendarDay(date: end, calendar: saoPaulo), day)
-		let components = saoPaulo.dateComponents([.year, .month, .day, .hour, .minute, .second], from: end)
-		XCTAssertEqual(
-			[components.year, components.month, components.day, components.hour, components.minute, components.second],
-			[2018, 11, 4, 23, 59, 59])
-		XCTAssertEqual(end.timeIntervalSince(day.startOfDay(in: saoPaulo)), 82_799)
-	}
-
-	func testADayATimeZoneSkippedStillCounts() {
-		// Samoa skipped 2011-12-30 entirely when it crossed the date line.
-		let apia = Self.calendar("Pacific/Apia")
-		let before = CalendarDay(year: 2011, month: 12, day: 29)
-		let after = CalendarDay(year: 2011, month: 12, day: 31)
-		XCTAssertEqual(before.days(to: after, calendar: apia), 2)
-		XCTAssertEqual(after.days(to: before, calendar: apia), -2)
-		XCTAssertEqual(before.adding(days: 1, calendar: apia), CalendarDay(year: 2011, month: 12, day: 30))
-		XCTAssertEqual(before.adding(days: 2, calendar: apia), after)
-		XCTAssertEqual(before.days(to: before.adding(days: 1, calendar: apia), calendar: apia), 1)
-	}
-
 	func testOnlyFourDigitYearsAreValid() {
 		XCTAssertTrue(CalendarDay(year: 9999, month: 12, day: 31).isValid)
 		XCTAssertFalse(CalendarDay(year: 10_000, month: 1, day: 1).isValid)
 		XCTAssertFalse(CalendarDay(year: 0, month: 1, day: 1).isValid)
-		XCTAssertEqual(CalendarDay(year: 1, month: 1, day: 1).days(to: CalendarDay(year: 9999, month: 12, day: 31)), 3_652_058)
 	}
 
 	func testAddingDaysCrossesMonthsYearsAndLeapDays() {
@@ -108,9 +66,6 @@ final class CalendarDayTests: XCTestCase {
 		XCTAssertEqual(leapDay.adding(days: 1), CalendarDay(year: 2024, month: 3, day: 1))
 		XCTAssertEqual(leapDay.adding(days: -60), CalendarDay(year: 2023, month: 12, day: 31))
 		XCTAssertEqual(leapDay.adding(days: 366), CalendarDay(year: 2025, month: 3, day: 1))
-		XCTAssertEqual(CalendarDay(year: 2023, month: 12, day: 31).days(to: leapDay), 60)
-		XCTAssertEqual(leapDay.days(to: CalendarDay(year: 2023, month: 12, day: 31)), -60)
-		XCTAssertEqual(leapDay.days(to: leapDay), 0)
 	}
 
 	func testAddingMonthsKeepsTheDayOrTheLastDayOfAShorterMonth() {

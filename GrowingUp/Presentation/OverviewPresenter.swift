@@ -58,8 +58,8 @@ final class OverviewPresenter {
 	///
 	/// The picture shown stays until the next one has loaded, so moving between days crossfades from photo to photo
 	/// without a black or monogram frame between them; before the day of birth the monogram shows at once.
-	func load(person: Person, referenceDay: CalendarDay? = nil, today: CalendarDay = .today()) async {
-		let candidates = PersonPictureCandidates.ids(of: person, on: referenceDay, today: today, calendar: calendar)
+	func load(person: Person, referenceDay: CalendarDay? = nil) async {
+		let candidates = PersonPictureCandidates.ids(of: person, on: referenceDay, calendar: calendar)
 		guard !candidates.isEmpty else {
 			image = nil
 			activePhotoID = nil
@@ -133,10 +133,8 @@ final class OverviewPresenter {
 		tickerText = AgeTicker.text(birthday: person.birthday, now: now, summary: summary, calendar: calendar, locale: locale)
 		birthdayText = person.celebratesBirthdays ? BirthdayCountdown.text(for: status, locale: locale) : ""
 		let age = summary.primary.localizedString(locale: locale)
-		// The day someone is born is not a birthday they turn an age on. Whole years up to the end of the birthday, rather
-		// than a difference of year numbers, which restart with each era of a calendar such as the Japanese one.
-		let birthdayEnd = (calendar.dateInterval(of: .day, for: status.date)?.end ?? status.date).addingTimeInterval(-1)
-		let turning = calendar.dateComponents([.year], from: calendar.startOfDay(for: person.birthday), to: birthdayEnd).year ?? 0
+		// The day someone is born is not a birthday they turn an age on.
+		let turning = calendar.component(.year, from: status.date) - calendar.component(.year, from: person.birthday)
 		if status.isToday, turning > 0 {
 			let years = AgeUnitValue(value: turning, unit: .years).localizedString(locale: locale)
 			let turns = String(localized: "Turns \(years) today 🎂", locale: locale)
@@ -176,7 +174,6 @@ final class OverviewPresenter {
 		self.summary = summary
 		birthdayText = ""
 		let date = TimeTravelFormat.onDate(day, locale: locale, calendar: calendar)
-		// Whole years as the age counts them, on whatever calendar the device shows, so the anniversary is the day it turns.
 		let years = calendar.dateComponents([.year], from: person.birthday, to: end).year ?? 0
 		captionedPerson = person
 		footerText = photoCaption(person: person)
@@ -186,7 +183,7 @@ final class OverviewPresenter {
 			tickerText = date
 			// The phrase says it all; "0 days" before it would only repeat it.
 			accessibilityAge = "\(phrase), \(date)"
-		} else if years > 0, birth.adding(years: years, calendar: calendar) == day {
+		} else if years > 0, birth.adding(years: years) == day {
 			let age = AgeUnitValue(value: years, unit: .years).localizedString(locale: locale)
 			let phrase = day < today ? String(localized: "Turned \(age) 🎂", locale: locale) : String(localized: "Turns \(age) 🎂", locale: locale)
 			secondaryText = phrase
