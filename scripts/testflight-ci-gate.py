@@ -28,9 +28,10 @@ def wait_for_ci(repo, source, timeout=5400, interval=30, fetch=api, clock=time.m
     deadline = clock() + timeout
     previous = None
     while True:
-        # A master push or a pull request from a branch of this repository; a fork's run is never trusted.
+        # A master push, a pull request or a manual run on a branch of this repository; never a fork's run.
         runs = fetch(repo, f'actions/workflows/ci.yml/runs?head_sha={source}&per_page=20')['workflow_runs']
-        runs = [run for run in runs if run['head_sha'] == source and run['event'] in ('push', 'pull_request')
+        runs = [run for run in runs if run['head_sha'] == source
+                and run['event'] in ('push', 'pull_request', 'workflow_dispatch')
                 and (run.get('head_repository') or {}).get('full_name') == repo]
         run = max(runs, key=lambda item: item['id']) if runs else None
         state = (run['id'], run['status'], run.get('conclusion'), run.get('run_attempt')) if run else None
@@ -58,6 +59,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source')
     parser.add_argument('--repo', default=os.environ.get('GITHUB_REPOSITORY', 'zigdanis/GrowingUp'))
+    parser.add_argument('--timeout', type=int, default=5400, help='seconds to wait; 0 checks once')
     args = parser.parse_args()
 
     def report(message):
@@ -66,7 +68,7 @@ def main():
             Path(os.environ['GITHUB_STEP_SUMMARY']).write_text('### TestFlight: source CI\n\n' + message + '\n')
 
     try:
-        wait_for_ci(args.repo, args.source, report=report)
+        wait_for_ci(args.repo, args.source, timeout=args.timeout, report=report)
     except (ValueError, RuntimeError, TimeoutError, OSError, subprocess.SubprocessError) as error:
         report(str(error))
         raise SystemExit(1) from None

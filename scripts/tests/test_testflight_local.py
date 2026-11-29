@@ -51,6 +51,7 @@ class UnifiedCommandTests(unittest.TestCase):
 
             with (patch.object(commands, 'api', side_effect=api),
                   patch.object(commands, 'pushed_branch_head', return_value=sha),
+                  patch.object(commands, 'require_ci_passed'),
                   patch.object(commands, 'readiness'), patch.object(commands, 'read_notes', return_value=notes),
                   patch.object(commands, 'gh', side_effect=gh), patch.object(local, 'run_local') as run,
                   contextlib.redirect_stdout(io.StringIO())):
@@ -88,6 +89,25 @@ class UnifiedCommandTests(unittest.TestCase):
             run.assert_not_called()
             gh.assert_not_called()
 
+    def test_local_deploy_accepts_only_this_repository_ci_for_the_exact_source(self):
+        sha = 'a' * 40
+
+        def run(event, repository='zigdanis/GrowingUp', conclusion='success'):
+            return {'id': 1, 'head_sha': sha, 'event': event, 'head_repository': {'full_name': repository},
+                    'status': 'completed', 'conclusion': conclusion, 'html_url': 'https://example.test/ci'}
+
+        for runs in ([run('pull_request')], [run('workflow_dispatch')], [run('push')]):
+            with patch.object(commands, 'api', return_value={'workflow_runs': runs}):
+                commands.require_ci_passed(sha)
+        for runs in ([], [run('pull_request', repository='fork/GrowingUp')], [run('schedule')]):
+            with (self.subTest(runs=runs), patch.object(commands, 'api', return_value={'workflow_runs': runs})):
+                with self.assertRaisesRegex(RuntimeError, 'must pass before a local deployment'):
+                    commands.require_ci_passed(sha)
+        with patch.object(commands, 'api', side_effect=[{'workflow_runs': [run('pull_request', conclusion='failure')]},
+                                                        {'jobs': []}]):
+            with self.assertRaisesRegex(RuntimeError, 'No archive or upload'):
+                commands.require_ci_passed(sha)
+
     def test_resume_uses_original_source_and_never_generates_new_notes(self):
         recorded = {'source_sha': 'c' * 40, 'version': '2.2.0'}
         with (patch.object(commands, 'receipt', return_value=recorded),
@@ -105,6 +125,7 @@ class UnifiedCommandTests(unittest.TestCase):
             notes.with_suffix('.source.json').write_text('{"source_sha":"old"}')
             with (patch.object(commands, 'DEFAULT_NOTES', notes),
                   patch.object(commands, 'pushed_branch_head', return_value='new'),
+                  patch.object(commands, 'require_ci_passed'),
                   patch.object(commands, 'prepare_notes') as generate,
                   patch.object(commands, 'gh', return_value='[{"status":"completed","conclusion":"success"}]'),
                   patch.object(local, 'run_local')):

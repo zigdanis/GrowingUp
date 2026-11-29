@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Dispatch and inspect manually commanded GitHub Actions TestFlight releases."""
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
+from urllib.parse import quote
 
 REPO = 'zigdanis/GrowingUp'
 ENVIRONMENT = 'testflight'
@@ -53,7 +55,7 @@ def pushed_branch_head():
     if not branch:
         raise RuntimeError('Check out the branch to release, or pass a source ref')
     try:
-        remote = api('branches/' + branch)['commit']['sha']
+        remote = api('branches/' + quote(branch, safe='/'))['commit']['sha']
     except RuntimeError:
         raise RuntimeError('Push ' + branch + ' first: origin has no such branch') from None
     local = git('rev-parse', 'HEAD')
@@ -64,7 +66,18 @@ def pushed_branch_head():
 
 def resolve_source(ref=None):
     """The exact commit to release: REF as origin has it, or by default the current branch as pushed."""
-    return api('commits/' + ref)['sha'] if ref else pushed_branch_head()
+    return api('commits/' + quote(ref, safe='/'))['sha'] if ref else pushed_branch_head()
+
+
+def require_ci_passed(source):
+    """The cloud gate's CI rule, checked once: a local release never waits for CI."""
+    spec = importlib.util.spec_from_file_location('testflight_ci_gate', ROOT / 'scripts/testflight-ci-gate.py')
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    try:
+        gate.wait_for_ci(REPO, source, timeout=0, fetch=lambda repo, path: api(path), report=lambda message: None)
+    except TimeoutError:
+        raise RuntimeError('CI for the selected source must pass before a local deployment') from None
 
 
 def release_receipts():
@@ -284,10 +297,7 @@ def unified_main(argv):
         notes = notes_for_source(path, source, regenerate=args.operation != 'update-notes')
 
     if args.operation in ('deploy', 'archive') and args.target == 'local':
-        ci = json.loads(gh('run', 'list', '--repo', REPO, '--workflow', 'ci.yml', '--commit', source,
-                           '--limit', '1', '--json', 'status,conclusion'))
-        if not ci or ci[0]['status'] != 'completed' or ci[0]['conclusion'] != 'success':
-            raise RuntimeError('The latest CI run for the selected source must pass before deployment')
+        require_ci_passed(source)
     if args.target == 'local':
         run_local(args.operation, source, args.version, notes, api, release_id=release_id)
         return

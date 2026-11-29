@@ -81,6 +81,11 @@ class SourceCIGateTests(unittest.TestCase):
         result, _ = self.run_gate([[branch]])
         self.assertEqual(branch, result)
 
+    def test_a_manual_branch_ci_run_releases_its_commit(self):
+        manual = self.run_state('completed', 'success', event='workflow_dispatch', head_branch='feature')
+        result, _ = self.run_gate([[manual]])
+        self.assertEqual(manual, result)
+
     def test_invalid_source_fails_before_waiting(self):
         with self.assertRaisesRegex(ValueError, 'full commit SHA'):
             self.run_gate([], source='master')

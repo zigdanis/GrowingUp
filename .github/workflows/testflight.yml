@@ -100,15 +100,18 @@ jobs:
         run: |
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'source_sha must be a full commit SHA'; exit 1; }
           # Any branch of this repository may be released; the workflow and its secrets still come from master.
-          git branch -r --contains "$SOURCE_SHA" | grep -q . || { echo 'source_sha must be on a branch of this repository'; exit 1; }
+          on_branch() {
+            git branch -r --contains "$SOURCE_SHA" | grep -q . || { echo 'source_sha must be on a branch of this repository'; exit 1; }
+          }
           case "$OPERATION" in
             deploy|archive)
               test -z "$RESUME_RUN_ID"
-              CI=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SOURCE_SHA" --limit 1 --json status,conclusion)
-              jq -e '.[0].status == "completed" and .[0].conclusion == "success"' <<< "$CI" >/dev/null
+              on_branch
+              python3 scripts/testflight-ci-gate.py "$SOURCE_SHA" --timeout 0
               ;;
+            # A receipt's source was checked when it was reserved; its branch may be gone since.
             resume|status|notes) [[ "$RESUME_RUN_ID" =~ ^[0-9]+$ ]] ;;
-            preflight|plan) test -z "$RESUME_RUN_ID" ;;
+            preflight|plan) test -z "$RESUME_RUN_ID"; on_branch ;;
             *) exit 1 ;;
           esac
           DIRECTORY=$(mktemp -d "$RUNNER_TEMP/growingup-release.XXXXXX")
