@@ -109,11 +109,14 @@ class UnifiedCommandTests(unittest.TestCase):
                 commands.require_ci_passed(sha)
 
     def test_local_release_refuses_a_commit_on_no_branch_before_checking_ci(self):
-        for output, code in (('', 0), ('', 129)):
-            with (self.subTest(code=code),
-                  patch.object(commands.subprocess, 'run', return_value=subprocess.CompletedProcess([], code, output, '')),
+        for fetched, code, message in ((0, 0, 'on a branch of this repository'), (0, 129, 'on a branch'),
+                                       (1, 0, 'Could not fetch origin')):
+            def run(command, **kwargs):
+                return subprocess.CompletedProcess(command, fetched if command[1] == 'fetch' else code, '', '')
+
+            with (self.subTest(message=message, code=code), patch.object(commands.subprocess, 'run', side_effect=run),
                   patch.object(commands, 'require_ci_passed') as ci):
-                with self.assertRaisesRegex(RuntimeError, 'on a branch of this repository'):
+                with self.assertRaisesRegex(RuntimeError, message):
                     commands.require_releasable('a' * 40)
             ci.assert_not_called()
         with (patch.object(commands.subprocess, 'run',
