@@ -80,6 +80,14 @@ def require_ci_passed(source):
         raise RuntimeError('CI for the selected source must pass before a local deployment') from None
 
 
+def require_releasable(source):
+    """A local release follows the cloud rules: the commit is on a branch of this repository and its CI passed."""
+    branches = subprocess.run(['git', 'branch', '-r', '--contains', source], cwd=ROOT, text=True, capture_output=True)
+    if branches.returncode or not branches.stdout.strip():
+        raise RuntimeError('The source must be on a branch of this repository; run git fetch origin and retry')
+    require_ci_passed(source)
+
+
 def release_receipts():
     pages = json.loads(gh('api', f'repos/{REPO}/releases?per_page=100', '--paginate', '--slurp'))
     return [r for page in pages for r in page if r['draft'] and r['tag_name'].startswith('testflight/receipts/')]
@@ -297,7 +305,7 @@ def unified_main(argv):
         notes = notes_for_source(path, source, regenerate=args.operation != 'update-notes')
 
     if args.operation in ('deploy', 'archive') and args.target == 'local':
-        require_ci_passed(source)
+        require_releasable(source)
     if args.target == 'local':
         run_local(args.operation, source, args.version, notes, api, release_id=release_id)
         return

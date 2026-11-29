@@ -51,7 +51,7 @@ class UnifiedCommandTests(unittest.TestCase):
 
             with (patch.object(commands, 'api', side_effect=api),
                   patch.object(commands, 'pushed_branch_head', return_value=sha),
-                  patch.object(commands, 'require_ci_passed'),
+                  patch.object(commands, 'require_releasable'),
                   patch.object(commands, 'readiness'), patch.object(commands, 'read_notes', return_value=notes),
                   patch.object(commands, 'gh', side_effect=gh), patch.object(local, 'run_local') as run,
                   contextlib.redirect_stdout(io.StringIO())):
@@ -108,6 +108,20 @@ class UnifiedCommandTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'No archive or upload'):
                 commands.require_ci_passed(sha)
 
+    def test_local_release_refuses_a_commit_on_no_branch_before_checking_ci(self):
+        for output, code in (('', 0), ('', 129)):
+            with (self.subTest(code=code),
+                  patch.object(commands.subprocess, 'run', return_value=subprocess.CompletedProcess([], code, output, '')),
+                  patch.object(commands, 'require_ci_passed') as ci):
+                with self.assertRaisesRegex(RuntimeError, 'on a branch of this repository'):
+                    commands.require_releasable('a' * 40)
+            ci.assert_not_called()
+        with (patch.object(commands.subprocess, 'run',
+                           return_value=subprocess.CompletedProcess([], 0, '  origin/feature\n', '')),
+              patch.object(commands, 'require_ci_passed') as ci):
+            commands.require_releasable('a' * 40)
+        ci.assert_called_once_with('a' * 40)
+
     def test_resume_uses_original_source_and_never_generates_new_notes(self):
         recorded = {'source_sha': 'c' * 40, 'version': '2.2.0'}
         with (patch.object(commands, 'receipt', return_value=recorded),
@@ -125,7 +139,7 @@ class UnifiedCommandTests(unittest.TestCase):
             notes.with_suffix('.source.json').write_text('{"source_sha":"old"}')
             with (patch.object(commands, 'DEFAULT_NOTES', notes),
                   patch.object(commands, 'pushed_branch_head', return_value='new'),
-                  patch.object(commands, 'require_ci_passed'),
+                  patch.object(commands, 'require_releasable'),
                   patch.object(commands, 'prepare_notes') as generate,
                   patch.object(commands, 'gh', return_value='[{"status":"completed","conclusion":"success"}]'),
                   patch.object(local, 'run_local')):
