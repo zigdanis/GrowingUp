@@ -40,9 +40,8 @@ struct TimeRulerScale: Equatable {
 	func day(atMonthOffset offset: CGFloat, preservingDay preservedDay: Int) -> CalendarDay {
 		if offset <= monthOffset(of: range.lowerBound) { return range.lowerBound }
 		if offset >= monthOffset(of: range.upperBound) { return range.upperBound }
-		let index = min(max(Int((offset / Self.monthWidth).rounded(.down)), 0), monthCount - 1)
-		let (year, month) = month(at: index)
-		let day = CalendarDay(year: year, month: month, day: min(max(preservedDay, 1), CalendarDay.numberOfDays(inMonth: month, of: year)))
+		let (year, month) = month(at: Int((offset / Self.monthWidth).rounded(.down)))
+		let day = CalendarDay(year: year, month: month, day: min(preservedDay, CalendarDay.numberOfDays(inMonth: month, of: year)))
 		return clamped(day)
 	}
 
@@ -72,8 +71,7 @@ struct TimeRulerScale: Equatable {
 	func day(atDayOffset offset: CGFloat) -> CalendarDay {
 		if offset <= 0 { return range.lowerBound }
 		if offset >= dayLength { return range.upperBound }
-		let index = min(max(Int((offset / Self.dayWidth).rounded()), 0), dayCount - 1)
-		return day(atIndex: index)
+		return day(atIndex: Int((offset / Self.dayWidth).rounded()))
 	}
 
 	/// Where the day scale settles from a fling that would stop at `offset`: on the nearest tick.

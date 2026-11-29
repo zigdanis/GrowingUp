@@ -69,7 +69,7 @@ struct TimeRulerDayTrack: View {
 	/// The day's number, or the month's short name on its 1st; the next two days give it room.
 	private func label(for day: CalendarDay, opacity: Double, highlight: Color) -> Text? {
 		let isCurrent = day == currentDay
-		guard day.day == 1 || !(2...3).contains(day.day) || isCurrent else { return nil }
+		guard !(2...3).contains(day.day) || isCurrent else { return nil }
 		let text = day.day == 1 && !isCurrent ? TimeTravelFormat.shortMonth(day, locale: locale, calendar: calendar) : String(day.day)
 		let color: Color = isCurrent ? highlight : day == today ? TimeTravelAccent.cyanInk(for: colorScheme) : ink.opacity(min(opacity + 0.3, 1))
 		return Text(verbatim: text)

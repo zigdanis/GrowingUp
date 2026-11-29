@@ -81,12 +81,11 @@ struct TimeRulerTrack<Ticks: View>: View {
 			)
 			.onScrollPhaseChange { _, phase in
 				isDecelerating = phase == .decelerating
-				let isTouched = phase == .tracking || phase == .interacting
-				if isTouched {
-					// A touch takes the day over, even from the other scale while it still flings.
-					if !isDriving { isDriving = true }
-				} else if phase != .decelerating, isDriving {
-					isDriving = false
+				switch phase {
+				// A touch takes the day over, even from the other scale while it still flings.
+				case .tracking, .interacting: isDriving = true
+				case .decelerating: break
+				default: isDriving = false
 				}
 			}
 			.background { ticks(offset) }

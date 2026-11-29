@@ -222,7 +222,7 @@ struct PersonEditModeScene: View {
 
 	/// Opens the circle on the primary photo, which the widget shows, whichever photo is framed.
 	private func frameWidgetPicture() {
-		guard !mode.isTransitioningPhoto, let primaryID = mode.editor.primaryPhotoID else { return }
+		guard let primaryID = mode.editor.primaryPhotoID else { return }
 		Task {
 			guard let photo = await mode.widgetFramingSource(), mode.editor.primaryPhotoID == primaryID else { return }
 			widgetCropRequest = WidgetCropRequest(

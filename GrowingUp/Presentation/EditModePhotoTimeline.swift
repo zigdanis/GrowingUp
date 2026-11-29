@@ -2,12 +2,7 @@ import Core
 import SwiftUI
 
 /// The edit mode's photo timeline above its round controls: the selected photo's date pill, which opens its date card,
-/// with the age in it and whether it is the latest, and a strip of every photo in timeline order. A tap on a thumbnail
-/// frames that photo; a badge marks the latest one, which stands for the person today and on the widget.
-///
-/// An undated photo's pill asks when it was taken, in amber. After a photo is added, a brief note says which date it
-/// brought. A single photo has nothing to choose from, so it shows its pill without a strip, which leaves the controls
-/// room at the largest text sizes.
+/// and a strip of every photo in timeline order, the latest one badged. A single photo shows its pill without a strip.
 struct EditModePhotoTimeline: View {
 	static let thumbnailSize = CGSize(width: 44, height: 56)
 
@@ -96,7 +91,7 @@ struct EditModePhotoTimeline: View {
 		let isSelected = draft.id == mode.editor.selectedPhotoID
 		let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
 		return Button {
-			guard !isSelected, !mode.isTransitioningPhoto else { return }
+			guard !isSelected else { return }
 			haptics.play(.selectionChanged)
 			Task { await mode.selectPhoto(draft.id) }
 		} label: {

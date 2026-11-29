@@ -1,12 +1,8 @@
 import Core
 import SwiftUI
 
-/// When a photo was taken, as closely as anyone knows: a day on the calendar, a month of a year, a year, or an age for a
-/// photo only known as "about three". Every choice applies at once, the summary under it shows where the photo now
-/// stands and whether it is the latest, the capture day the photo records can be restored, and a date set by mistake
-/// can be cleared. Switching between the ways of dating changes nothing by itself. Removal sits apart at the bottom.
-///
-/// Day, month and year reach back to ten months before birth, so an ultrasound can be dated the same way on each.
+/// When a photo was taken, as closely as anyone knows: a day, a month, a year, or an age. Day, month and year reach back
+/// to ten months before birth, so an ultrasound can be dated too.
 struct PhotoDateEditorCard: View {
 	let mode: PersonEditModePresenter
 	let photoID: UUID
@@ -153,7 +149,7 @@ struct PhotoDateEditorCard: View {
 		let years = mode.photoYears
 		let formatter = DateFormatter()
 		formatter.locale = locale
-		let symbols = formatter.shortStandaloneMonthSymbols ?? []
+		let symbols: [String] = formatter.shortStandaloneMonthSymbols
 		return VStack(spacing: 10) {
 			HStack {
 				Button("Previous year", systemImage: "chevron.left") { monthGridYear -= 1 }
@@ -172,7 +168,7 @@ struct PhotoDateEditorCard: View {
 				ForEach(1...12, id: \.self) { month in
 					let day = CalendarDay(year: monthGridYear, month: month, day: 1)
 					let isSelected = draft.precision == .month && draft.takenDay?.year == monthGridYear && draft.takenDay?.month == month
-					choice(symbols.indices.contains(month - 1) ? symbols[month - 1] : String(month), isSelected: isSelected) {
+					choice(symbols[month - 1], isSelected: isSelected) {
 						mode.editor.setPhotoDate(id: photoID, precision: .month, takenDay: day, ageYears: nil)
 					}
 					.disabled(day > today || CalendarDay(year: earliest.year, month: earliest.month, day: 1) > day)

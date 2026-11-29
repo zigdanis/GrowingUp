@@ -21,7 +21,7 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
 	/// Reads `yyyy-MM-dd`; nil for anything else, or for a day the calendar lacks, such as February 30.
 	public init?(isoString: String) {
 		let parts = isoString.split(separator: "-", omittingEmptySubsequences: false)
-		guard isoString.count == 10, parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+		guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
 			parts.allSatisfy({ $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }),
 			let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2])
 		else { return nil }

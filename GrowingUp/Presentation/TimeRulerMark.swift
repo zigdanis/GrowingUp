@@ -21,7 +21,7 @@ struct TimeRulerMark: Identifiable, Equatable {
 	/// The marks for `persons` across `range`: every dated photo, every day of birth and, for a single person as on their
 	/// page, every birthday of theirs. The photo `activePhotoID` names glows.
 	static func marks(
-		for persons: [Person], in range: ClosedRange<CalendarDay>, activePhotoID: UUID? = nil, calendar: Calendar = .current
+		for persons: [Person], in range: ClosedRange<CalendarDay>, activePhotoID: UUID?, calendar: Calendar
 	) -> [TimeRulerMark] {
 		var marks: [TimeRulerMark] = []
 		for person in persons {

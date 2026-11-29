@@ -14,8 +14,7 @@ final class PersonEditorPresenter {
 	let photoFixtures: [UIImage]?
 	let analytics: AnalyticsGateway
 	let calendar: Calendar
-	/// Where newly picked originals wait on disk until the draft is saved or dropped, so a timeline of many new photos
-	/// does not hold every one of them in memory; see `StagedOriginalStore`.
+	/// Where newly picked originals wait on disk until the draft is saved or dropped.
 	@ObservationIgnored let stagedOriginals = StagedOriginalStore()
 	var name: String
 	private(set) var birthday: Date

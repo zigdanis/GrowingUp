@@ -187,7 +187,7 @@ final class OverviewPresenter {
 			secondaryText = summary.localizedSecondary(locale: locale).map { String(localized: "and \($0)", locale: locale) }
 			let finestShown = summary.secondary?.unit ?? summary.primary.unit
 			let remaining = AgeCalculator.ageComponents(from: person.birthday, to: end, calendar: calendar).day ?? 0
-			let days = finestShown > .days ? AgeUnitValue(value: max(0, remaining), unit: .days).localizedString(locale: locale) : nil
+			let days = finestShown > .days ? AgeUnitValue(value: remaining, unit: .days).localizedString(locale: locale) : nil
 			tickerText = [days, date].compactMap { $0 }.joined(separator: " · ")
 			let age = [summary.primary.localizedString(locale: locale), secondaryText].compactMap { $0 }.joined(separator: " ")
 			accessibilityAge = "\(age), \(date)"

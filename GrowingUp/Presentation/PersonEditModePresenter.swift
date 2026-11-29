@@ -329,8 +329,7 @@ final class PersonEditModePresenter {
 extension PersonEditModePresenter {
 	/// The geometry of the photo the gestures may move: the selected one, once it has loaded.
 	private var currentGeometry: CropGeometry? {
-		guard isLoadedPhotoCurrent else { return nil }
-		return photo.flatMap(geometry(of:))
+		isLoadedPhotoCurrent ? photo.flatMap(geometry(of:)) : nil
 	}
 
 	func drag(by translation: CGSize) {

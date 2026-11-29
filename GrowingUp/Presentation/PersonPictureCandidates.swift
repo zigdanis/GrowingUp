@@ -24,5 +24,4 @@ enum PersonPictureCandidates {
 		guard let photo = person.photo(on: day, calendar: calendar) else { return ids(of: person) }
 		return [photo.appPicId]
 	}
-
 }

@@ -5,7 +5,7 @@ import UIKit
 struct PickedPhoto: Identifiable {
 	let id = UUID()
 	let image: UIImage
-	/// The day on the clock where the photo was taken; nil when unknown.
+	/// The day the photo was taken; nil when unknown.
 	var takenDay: CalendarDay?
 	/// `.exif` for a day the photo's own metadata or library records, `.manual` for a photo just taken with the camera.
 	var dateSource: PhotoDateSource = .unspecified

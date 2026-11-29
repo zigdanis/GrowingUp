@@ -241,13 +241,10 @@ final class ReferenceClockTests: XCTestCase {
 		presenter.settleReferenceDay()
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2020-05-05")
 	}
-
 }
 
 /// A fling still decelerating once "Today", "Collapse" or the calendar took over moves and writes no day.
 extension ReferenceClockTests {
-	// MARK: - A fling outliving the open dock
-
 	func testAFlingStillSettlingAfterTodayChangesNothing() async {
 		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
 		presenter.openTimeTravel()

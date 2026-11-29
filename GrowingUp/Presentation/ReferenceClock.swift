@@ -70,7 +70,7 @@ final class ReferenceClock {
 
 	/// The days the ruler covers for `persons`: from the eldest one's day of birth to `futureMonths` past today; nil
 	/// without anyone to look at.
-	static func range(for persons: [Person], today: CalendarDay, calendar: Calendar = .current) -> ClosedRange<CalendarDay>? {
+	static func range(for persons: [Person], today: CalendarDay, calendar: Calendar) -> ClosedRange<CalendarDay>? {
 		guard let eldest = persons.map({ $0.birthDay(in: calendar) }).min() else { return nil }
 		return min(eldest, today)...today.adding(months: futureMonths)
 	}

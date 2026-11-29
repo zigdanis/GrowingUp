@@ -74,7 +74,7 @@ public struct PersonPhoto: Codable, Equatable, Hashable, Sendable, Identifiable 
 extension PersonPhoto {
 	/// The pictures the photo refers to: the portrait picture and its original, when there is one.
 	public var pictureIds: [UUID] {
-		[appPicId] + (originalPicId.map { [$0] } ?? [])
+		[appPicId, originalPicId].compactMap { $0 }
 	}
 
 	/// The photo with its pictures under the identifiers `rename` gives them; nil when its portrait picture gets none. A

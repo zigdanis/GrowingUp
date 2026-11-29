@@ -376,6 +376,6 @@ extension PeoplePresenter {
 		hasLoadedPeople = true
 		persons = (persons + added).sorted()
 		for person in added { storedOrders[person.id] = person.displayOrder }
-		configurator.analytics.update(AnalyticsContext(people: persons.filter { $0.id != leavingID }))
+		configurator.analytics.update(AnalyticsContext(people: storedPersons))
 	}
 }

@@ -14,7 +14,7 @@ struct MosaicTile: View {
 	let picture: UIImage?
 	let now: () -> Date
 	/// The day the mosaic looks at; nil for the present, which counts on live.
-	var referenceDay: CalendarDay?
+	let referenceDay: CalendarDay?
 	@Environment(\.locale)
 	private var locale
 	@Environment(\.colorScheme)

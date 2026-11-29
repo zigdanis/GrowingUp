@@ -2,9 +2,8 @@ import Core
 import Foundation
 import UIKit
 
-/// The newly picked originals of one editing session, written to a temporary folder of their own as the image store
-/// would write them, so a timeline of many new photos keeps each original on disk rather than in memory until the draft
-/// is saved, when the image store copies the file in, or dropped. The folder goes with the session.
+/// The newly picked originals of one editing session, kept on disk rather than in memory until the draft is saved or
+/// dropped. The folder goes with the session.
 final class StagedOriginalStore: @unchecked Sendable {
 	private static let queue = DispatchQueue(label: "pro.ziganshin.GrowingUp.staged-originals", qos: .utility)
 	let directory: URL

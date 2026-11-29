@@ -9,8 +9,7 @@ struct BackupArchive: Sendable {
 	static let readmeName = "README.txt"
 
 	let directory: URL
-	/// The most a backup may unpack to, its document and photos together: room for 20 people with 24 photos each, every
-	/// one a portrait and its original, with headroom, while a zip that unpacks to more is refused as it is unpacked. An
+	/// The most a backup may unpack to: room for 20 people with 24 photos each, every one a portrait and its original. An
 	/// export never writes more, so every backup the app writes opens again.
 	var maximumSize: UInt64 = 8 << 30
 

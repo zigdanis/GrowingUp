@@ -1,9 +1,8 @@
 import Core
 import UIKit
 
-/// The person's photos in the editing session: a timeline of up to `Constants.photosPerPersonLimit` photos, each dated as
-/// closely as anyone knows, one of them selected for framing. The latest one is primary: it stands for the person today
-/// and on the widget.
+/// The person's photos in the editing session, one of them selected for framing. The latest one is primary: it stands
+/// for the person today and on the widget.
 extension PersonEditorPresenter {
 	/// Every photo, the selected one with its current pictures.
 	var photos: [PersonPhotoDraft] { timeline.photos }
@@ -45,7 +44,7 @@ extension PersonEditorPresenter {
 	}
 
 	/// Writes the new original `image` to the session's staged folder, then lets the timeline drop its pixels; one that
-	/// fails to write simply stays in memory, as every original did before.
+	/// fails to write stays in memory.
 	private func stage(_ image: PersonImage, pixels: UIImage) {
 		let store = stagedOriginals
 		Task { [weak self] in
@@ -189,9 +188,7 @@ extension PersonEditorPresenter {
 
 	// MARK: - Pictures
 
-	/// A newly picked photo: kept whole as the original, dated by the day it was taken, and added after every photo so
-	/// far. A day the photo itself records is kept as its capture day, to restore later; the day a photo was just taken
-	/// with the camera is a day set by hand.
+	/// A newly picked photo, kept whole as the original, dated by the day it was taken and added after every photo so far.
 	private func newDraft(of framed: FramedPhoto) -> PersonPhotoDraft {
 		let taken = framed.takenDay
 		let source: PhotoDateSource = taken == nil ? .unspecified : framed.dateSource == .exif ? .exif : .manual

@@ -9,11 +9,7 @@
 import Foundation
 
 /// Stores people's picture files beside the records `coreDataGateway` keeps, and removes the files nobody refers to any
-/// more.
-///
-/// Adds, edits and removals run one at a time: each tells which files are no longer needed from the library as it stands
-/// after its own change, so a change running alongside could otherwise make it remove a file that change had just stored
-/// or still refers to.
+/// more. Adds, edits and removals run one at a time, so one never removes a file another has just stored.
 public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 
 	let coreDataGateway: PersonsGateway
@@ -87,17 +83,12 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 
 	/// Everything stored for `person`, each file once, whichever roles and photos share it.
 	private func storedImages(for person: Person) -> [PersonImage] {
-		let timeline = person.photos.flatMap { [$0.appPicId, $0.originalPicId] }
-		return unique(([person.appPicId, person.widgetPicId, person.originalPicId] + timeline).compactMap { $0 }).map {
-			PersonImage(id: $0)
-		}
+		let ids = [person.appPicId, person.widgetPicId, person.originalPicId].compactMap { $0 } + person.photos.flatMap(\.pictureIds)
+		return unique(ids).map { PersonImage(id: $0) }
 	}
 
-	/// Removes those of `candidates` that nobody in the library refers to any more, in any role or photo: a picture that
-	/// became an original, one another person shares, or one of a photo the timeline keeps, stays.
-	///
-	/// The change is already saved, so the library is read even when the caller was cancelled meanwhile; a library that
-	/// can't be read keeps every file, since a file left over costs only space and one removed too early loses a photo.
+	/// Removes those of `candidates` that nobody in the library refers to any more, in any role or photo. The change is
+	/// already saved, so the library is read even when the caller was cancelled; one that can't be read keeps every file.
 	private func deleteUnreferenced(_ candidates: [PersonImage]) async {
 		let coreDataGateway = coreDataGateway
 		let library: [Person]
@@ -111,8 +102,7 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 		await deleteBestEffort(candidates.filter { !referenced.contains($0.id) })
 	}
 
-	/// Stores the pictures and originals of `parameters` that are new, held in memory or staged rather than already
-	/// stored, each once: the pictures first, then the originals. A failure removes what this call stored.
+	/// Stores the pictures and originals of `parameters` that are new, each once. A failure removes what this call stored.
 	private func saveNewImages(of parameters: AddPersonParameters) async throws -> [PersonImage] {
 		let pictures = [parameters.widgetImage].compactMap { $0 } + parameters.photos.map(\.appImage)
 		let originals = parameters.photos.compactMap(\.originalImage)
