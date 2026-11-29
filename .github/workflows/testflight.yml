@@ -109,8 +109,11 @@ jobs:
               on_branch
               python3 scripts/testflight-ci-gate.py "$SOURCE_SHA" --timeout 0
               ;;
-            # A receipt's source was checked when it was reserved; its branch may be gone since.
-            resume|status|notes) [[ "$RESUME_RUN_ID" =~ ^[0-9]+$ ]] ;;
+            # A receipt's source was checked when it was reserved; its branch may be gone since, so fetch it by SHA.
+            resume|status|notes)
+              [[ "$RESUME_RUN_ID" =~ ^[0-9]+$ ]]
+              git cat-file -e "$SOURCE_SHA^{commit}" 2>/dev/null || git fetch --no-tags origin "$SOURCE_SHA"
+              ;;
             preflight|plan) test -z "$RESUME_RUN_ID"; on_branch ;;
             *) exit 1 ;;
           esac
