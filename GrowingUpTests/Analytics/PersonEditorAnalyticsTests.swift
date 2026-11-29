@@ -12,7 +12,7 @@ final class PersonEditorAnalyticsTests: XCTestCase {
 		mode.show(.date)
 		mode.show(.time)
 		await mode.placePhoto(.whole(image()), from: .camera)
-		mode.placeWidgetPicture(.whole(image()))
+		mode.placeWidgetPicture(.whole(image()), primaryPhotoID: mode.editor.primaryPhotoID)
 		mode.editor.removeMainPhoto()
 		XCTAssertEqual(
 			analytics.events,

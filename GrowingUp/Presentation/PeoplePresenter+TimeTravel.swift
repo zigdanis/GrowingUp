@@ -11,33 +11,16 @@ extension PeoplePresenter {
 	}
 
 	/// Moves the whole app to `day`, kept within the range; today returns to the present. With `persist` false, as on
-	/// every frame of a drag along the ruler, the day is written only by `settleReferenceDay()`. Another day never hides:
-	/// with the dock away, it shows in the capsule.
+	/// every frame of a drag along the ruler, the day is written only by `settleReferenceDay()`, and only the open dock's
+	/// ruler moves it: a fling still decelerating after "Today", "Collapse" or the calendar took over changes nothing.
+	/// Another day never hides: with the dock away, it shows in the capsule.
 	func setReferenceDay(_ day: CalendarDay?, persist: Bool = true) {
+		guard persist || timeTravelDock == .open else { return }
 		referenceClock.set(day, range: referenceRange, persist: persist)
-		if !referenceClock.isShifted, timeTravelDock == .compact {
-			timeTravelDock = .closed
-		} else if referenceClock.isShifted, timeTravelDock == .closed {
-			timeTravelDock = .compact
-		}
+		syncDockWithClock()
 	}
 
-	/// Moves to `day` from a frame of a drag or fling along the ruler, without writing it; see `settleScrubbedReferenceDay()`.
-	/// Only the open dock's ruler moves the day: a fling still decelerating after "Today", "Collapse" or the calendar took
-	/// over changes nothing.
-	func scrubReferenceDay(_ day: CalendarDay) {
-		guard timeTravelDock == .open else { return }
-		setReferenceDay(day, persist: false)
-	}
-
-	/// Writes the day a drag along the open dock's ruler left in memory once it comes to rest; nothing once the dock has
-	/// folded, whose own fold already kept what it should.
-	func settleScrubbedReferenceDay() {
-		guard timeTravelDock == .open else { return }
-		referenceClock.flushPersistence()
-	}
-
-	/// Writes the day a drag along the ruler left in memory, as when the app leaves the foreground.
+	/// Writes the day a drag along the ruler left in memory, as once it comes to rest or the app leaves the foreground.
 	func settleReferenceDay() {
 		referenceClock.flushPersistence()
 	}
@@ -50,7 +33,6 @@ extension PeoplePresenter {
 
 	/// Raises the dock from the clock button or the capsule.
 	func openTimeTravel() {
-		guard !storedPersons.isEmpty else { return }
 		timeTravelDock = .open
 	}
 
@@ -62,13 +44,6 @@ extension PeoplePresenter {
 		timeTravelDock = referenceClock.isShifted ? .compact : .closed
 	}
 
-	/// Starts reordering the mosaic, as a long press on a tile does; "Done" takes the time ruler's place, which folds to
-	/// wait for it.
-	func startReorderingUnderTimeTravel() {
-		startReordering()
-		if isReordering { collapseTimeTravel() }
-	}
-
 	/// Keeps the saved day valid for the people now stored, as at launch, on return to the app and after every change;
 	/// the dock follows a day that returned to the present. Until the people are read there is nothing to keep it valid
 	/// for: an unread or unreadable library is not an empty one, so the saved day waits until the people read are in.
@@ -77,15 +52,22 @@ extension PeoplePresenter {
 		referenceClock.normalize(range: referenceRange)
 		if storedPersons.isEmpty {
 			timeTravelDock = .closed
-		} else if !referenceClock.isShifted, timeTravelDock == .compact {
-			timeTravelDock = .closed
-		} else if referenceClock.isShifted, timeTravelDock == .closed {
-			timeTravelDock = .compact
+		} else {
+			syncDockWithClock()
 		}
 	}
 
 	/// The people the store holds: a removed person whose tile is still leaving is gone already.
-	private var storedPersons: [Person] {
+	var storedPersons: [Person] {
 		persons.filter { $0.id != leavingID }
+	}
+
+	/// The capsule follows the day: away in the present, shown on another day while the dock is closed.
+	private func syncDockWithClock() {
+		switch (referenceClock.isShifted, timeTravelDock) {
+		case (false, .compact): timeTravelDock = .closed
+		case (true, .closed): timeTravelDock = .compact
+		default: break
+		}
 	}
 }

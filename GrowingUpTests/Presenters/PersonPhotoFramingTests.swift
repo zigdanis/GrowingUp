@@ -24,7 +24,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		let newPerson = configurator.editor(person: nil, onMutation: { _ in })
 		await newPerson.load()
 		newPerson.name = "Ada"
-		newPerson.setMainPhoto(tight)
+		newPerson.addPhoto(tight, from: .photos)
 		var person = try await save(newPerson)
 		XCTAssertEqual(store.originalWrites, 1)
 		XCTAssertTrue(store.contains(person.originalPicId), "The photo is kept whole")
@@ -78,7 +78,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		let editor = configurator.editor(person: nil, onMutation: { _ in })
 		await editor.load()
 		editor.name = "Wide photo"
-		editor.setMainPhoto(picked)
+		editor.addPhoto(picked, from: .photos)
 		var person = try await save(editor)
 		let pictureID = person.appPicId
 		var mode = await editMode(for: person, window: window)
@@ -151,7 +151,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		let editor = configurator.editor(person: nil, onMutation: { _ in })
 		await editor.load()
 		editor.name = "Upright iPad"
-		editor.setMainPhoto(picked)
+		editor.addPhoto(picked, from: .photos)
 		var person = try await save(editor)
 		let saved = try XCTUnwrap(person.appPicCrop)
 		XCTAssertEqual(saved, picked.crop)
@@ -178,7 +178,7 @@ final class PersonPhotoFramingTests: XCTestCase {
 		let editor = configurator.editor(person: nil, onMutation: { _ in })
 		await editor.load()
 		editor.name = "Cleo"
-		editor.setMainPhoto(.whole(original))
+		editor.addPhoto(.whole(original), from: .photos)
 		let person = try await save(editor)
 		var cancelled = false
 		let mode = PersonEditModePresenter(

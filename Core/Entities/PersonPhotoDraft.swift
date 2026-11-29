@@ -53,8 +53,10 @@ public struct PersonPhotoDraft: Equatable, Sendable, Identifiable {
 
 	public var isDated: Bool { precision != .none }
 
-	/// Every picture of the photo: the portrait picture and the original, when there is one.
-	public var images: [PersonImage] {
-		[appImage] + (originalImage.map { [$0] } ?? [])
+	/// A portrait picture saved before originals were kept becomes the original the first time a picture is framed from
+	/// it, so it stays stored, whole, once the portrait picture is replaced.
+	public mutating func keepAppImageAsOriginal() {
+		guard originalImage == nil else { return }
+		originalImage = PersonImage(id: appImage.id, uiImage: appImage.uiImage)
 	}
 }

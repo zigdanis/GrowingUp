@@ -27,8 +27,6 @@ final class ReferenceClock {
 	@ObservationIgnored private let realNow: () -> Date
 	/// The suite of a clock that keeps nothing, removed with the clock.
 	@ObservationIgnored private let ephemeralSuite: String?
-	/// Whether `day` changed without being written yet, as during a drag along the ruler.
-	@ObservationIgnored private var hasUnsavedDay = false
 
 	convenience init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent) {
 		self.init(defaults: defaults, ephemeralSuite: nil, now: now, calendar: calendar)
@@ -70,9 +68,6 @@ final class ReferenceClock {
 	/// The day the app shows: the shifted day, else today.
 	var currentDay: CalendarDay { day ?? today }
 
-	/// The instant ages are counted to: the end of the shifted day, so its birthdays count whatever their hour, else now.
-	var effectiveDate: Date { day?.endOfDay(in: calendar) ?? realNow() }
-
 	/// The days the ruler covers for `persons`: from the eldest one's day of birth to `futureMonths` past today; nil
 	/// without anyone to look at.
 	static func range(for persons: [Person], today: CalendarDay, calendar: Calendar = .current) -> ClosedRange<CalendarDay>? {
@@ -83,79 +78,37 @@ final class ReferenceClock {
 	/// Keeps the saved day valid for `range`, as at launch and on every return to the app: without anyone it is gone, a day
 	/// that became today returns to the present, and one past either end moves to it.
 	func normalize(range: ClosedRange<CalendarDay>?) {
-		guard let range else {
-			resetToToday()
-			return
-		}
-		guard let saved = day else { return }
-		let clamped = min(max(saved, range.lowerBound), range.upperBound)
-		guard clamped != today else {
-			resetToToday()
-			return
-		}
-		guard clamped != saved else { return }
-		store(clamped)
+		guard range == nil || day != nil else { return }
+		let launched = didLaunchShifted
+		set(day, range: range)
+		didLaunchShifted = launched && isShifted
 	}
 
 	/// Moves to `newDay`, kept within `range`; today, nil or no range at all returns to the present.
 	///
-	/// With `persist` false, as on every frame of a drag, the day changes in memory only, and `flushPersistence()` writes it,
-	/// or forgets the saved day when the drag came to rest on today: a drag that only passes through today leaves the day
-	/// saved before it as it was until it settles.
+	/// With `persist` false, as on every frame of a drag, the day changes in memory only until `flushPersistence()` writes
+	/// it: a drag that only passes through today leaves the day saved before it as it was until it settles.
 	func set(_ newDay: CalendarDay?, range: ClosedRange<CalendarDay>?, persist: Bool = true) {
 		didLaunchShifted = false
-		guard let newDay, let range else {
-			returnToPresent(persist: persist)
-			return
-		}
-		let clamped = min(max(newDay, range.lowerBound), range.upperBound)
-		let today = today
-		guard clamped != today else {
-			returnToPresent(persist: persist)
-			return
-		}
-		store(clamped, persist: persist)
+		let clamped = newDay.flatMap { day in range.map { min(max(day, $0.lowerBound), $0.upperBound) } }
+		let shifted = clamped == today ? nil : clamped
+		if day != shifted { day = shifted }
+		if persist { flushPersistence() }
 	}
 
-	/// Writes a day that changed in memory only, as once a drag along the ruler settles or the app leaves the foreground;
-	/// a drag that settled on today forgets the saved day.
+	/// Writes the day in memory, as once a drag along the ruler settles or the app leaves the foreground; the present
+	/// forgets the saved day.
 	func flushPersistence() {
-		guard hasUnsavedDay else { return }
-		hasUnsavedDay = false
-		guard let day else {
-			defaults.removeObject(forKey: Self.dayKey)
-			return
-		}
-		defaults.set(day.isoString, forKey: Self.dayKey)
+		defaults.set(day?.isoString, forKey: Self.dayKey)
 	}
 
 	/// Returns to the present and forgets the saved day.
 	func resetToToday() {
-		day = nil
-		didLaunchShifted = false
-		hasUnsavedDay = false
-		defaults.removeObject(forKey: Self.dayKey)
+		set(nil, range: nil)
 	}
 
 	/// The relaunch reminder has been shown.
 	func acknowledgeRelaunch() {
 		didLaunchShifted = false
-	}
-
-	/// Returns to the present: at once with `persist`, otherwise in memory only, as a drag passing through today does,
-	/// until `flushPersistence()` forgets the saved day.
-	private func returnToPresent(persist: Bool) {
-		guard !persist else {
-			resetToToday()
-			return
-		}
-		if day != nil { day = nil }
-		hasUnsavedDay = true
-	}
-
-	private func store(_ newDay: CalendarDay, persist: Bool = true) {
-		if day != newDay { day = newDay }
-		hasUnsavedDay = true
-		if persist { flushPersistence() }
 	}
 }

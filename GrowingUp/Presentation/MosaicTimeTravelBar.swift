@@ -11,7 +11,7 @@ import SwiftUI
 struct MosaicTimeTravelBar: View {
 	/// How far the clock button reaches in from the trailing edge, which a centred "Add person" keeps clear of on both
 	/// sides.
-	private static let clockClearance = TimeTravelClockButton.diameter + 16
+	private static let clockClearance = GlassCircleButton.diameter + 16
 
 	let presenter: PeoplePresenter
 	let zoom: Namespace.ID
@@ -20,58 +20,33 @@ struct MosaicTimeTravelBar: View {
 	let onAdd: () -> Void
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
-	@Environment(\.haptics)
-	private var haptics
 
 	var body: some View {
-		let clock = presenter.referenceClock
-		Group {
-			switch presenter.timeTravelDock {
-			case .closed:
-				closedControls
-					.frame(maxWidth: .infinity, minHeight: TimeTravelClockButton.diameter)
-			case .compact:
-				if let day = clock.day {
-					HStack(spacing: 10) {
-						TimeTravelCapsule(
-							day: day, today: clock.today, showsRelaunchReminder: clock.didLaunchShifted, onOpen: open, onToday: returnToToday,
-							onAcknowledgeRelaunch: clock.acknowledgeRelaunch)
-						if presenter.canAdd { roundAddButton }
-					}
-					// Long Russian dates beside "Today" and "+" shrink a little rather than truncate.
-					.minimumScaleFactor(0.75)
-					.padding(.horizontal, 16)
-					.frame(maxWidth: .infinity)
-				}
-			case .open:
-				if let range = presenter.referenceRange {
-					let scale = TimeRulerScale(range: range)
-					TimeTravelDock(
-						scale: scale, currentDay: clock.currentDay, today: clock.today, birthDay: nil,
-						marks: TimeRulerMark.marks(for: storedPersons, in: range, calendar: clock.calendar),
-						isShifted: clock.isShifted, isActive: presenter.timeTravelDock == .open && !isShowingCalendar,
-						onSelect: selectRulerDay, onSettle: presenter.settleScrubbedReferenceDay, onToday: returnToToday,
-						onPickDate: { isShowingCalendar = true }, onCollapse: collapse
-					)
-					.padding(.horizontal, 12)
-					.frame(maxWidth: .infinity)
-					.transition(.move(edge: .bottom).combined(with: .opacity))
-				}
+		TimeTravelControls(
+			presenter: presenter, persons: presenter.storedPersons, birthDay: nil, activePhotoID: nil,
+			showsRelaunchReminder: presenter.referenceClock.didLaunchShifted, dockBottomPadding: 0,
+			isShowingCalendar: $isShowingCalendar
+		) { open in
+			closedControls(open: open)
+				.frame(maxWidth: .infinity, minHeight: GlassCircleButton.diameter)
+		} compact: { capsule in
+			HStack(spacing: 10) {
+				capsule
+				if presenter.canAdd { roundAddButton }
 			}
+			// Long Russian dates beside "Today" and "+" shrink a little rather than truncate.
+			.minimumScaleFactor(0.75)
+			.padding(.horizontal, 16)
 		}
 		.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravelDock)
-	}
-
-	/// The people the store holds: a removed person whose tile is still leaving has no marks on the ruler.
-	private var storedPersons: [Person] {
-		presenter.persons.filter { $0.id != presenter.leavingID }
 	}
 
 	/// Whether there is anyone to look back at, which the clock button needs.
 	private var showsClock: Bool { presenter.referenceRange != nil }
 
 	/// "Add person" centred with the clock button at the trailing edge, or both side by side where that does not fit.
-	@ViewBuilder private var closedControls: some View {
+	@ViewBuilder
+	private func closedControls(open: @escaping () -> Void) -> some View {
 		switch (presenter.canAdd, showsClock) {
 		case (true, true):
 			ViewThatFits(in: .horizontal) {
@@ -80,20 +55,20 @@ struct MosaicTimeTravelBar: View {
 					.padding(.horizontal, Self.clockClearance)
 					.frame(maxWidth: .infinity)
 					.overlay(alignment: .trailing) {
-						TimeTravelClockButton(action: open)
+						GlassCircleButton.clock(action: open)
 							.padding(.trailing, 16)
 					}
 				HStack(spacing: 10) {
 					addCapsule
 						.minimumScaleFactor(0.8)
-					TimeTravelClockButton(action: open)
+					GlassCircleButton.clock(action: open)
 				}
 				.padding(.horizontal, 16)
 			}
 		case (true, false):
 			addCapsule
 		case (false, true):
-			TimeTravelClockButton(action: open)
+			GlassCircleButton.clock(action: open)
 				.padding(.trailing, 16)
 				.frame(maxWidth: .infinity, alignment: .trailing)
 		case (false, false):
@@ -110,50 +85,14 @@ struct MosaicTimeTravelBar: View {
 
 	/// "Add" folded into a glass circle beside the capsule on another day.
 	private var roundAddButton: some View {
-		Button(action: onAdd) {
-			Image(systemName: "plus")
-				.font(.title3.weight(.semibold))
-				.frame(width: TimeTravelClockButton.diameter, height: TimeTravelClockButton.diameter)
-				.background { TimeTravelGlass(shape: Circle()) }
-				.contentShape(Circle())
-		}
-		.buttonStyle(.plain)
-		.foregroundStyle(.primary)
-		.keyboardShortcut("n", modifiers: .command)
-		.accessibilityLabel(Text("Add person"))
-		.accessibilityShowsLargeContentViewer {
-			Image(systemName: "plus")
-			Text("Add person")
-		}
-		.accessibilityIdentifier("person.add")
-		// A transition source clips only to rounded rectangles; half the side rounds it into the circle.
-		.matchedTransitionSource(id: UUID?.none, in: zoom) { source in
-			source
-				.background(.clear)
-				.clipShape(.rect(cornerRadius: TimeTravelClockButton.diameter / 2))
-		}
-	}
-
-	/// A day the ruler moved to: a frame of a drag, which only the open dock's ruler moves, or a jump, written at once.
-	private func selectRulerDay(_ day: CalendarDay, persist: Bool) {
-		if persist {
-			presenter.setReferenceDay(day)
-		} else {
-			presenter.scrubReferenceDay(day)
-		}
-	}
-
-	private func open() {
-		haptics.play(.selectionChanged)
-		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.openTimeTravel() }
-	}
-
-	private func collapse() {
-		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.collapseTimeTravel() }
-	}
-
-	private func returnToToday() {
-		haptics.play(.saved)
-		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.returnToToday() }
+		GlassCircleButton(systemImage: "plus", title: "Add person", action: onAdd)
+			.keyboardShortcut("n", modifiers: .command)
+			.accessibilityIdentifier("person.add")
+			// A transition source clips only to rounded rectangles; half the side rounds it into the circle.
+			.matchedTransitionSource(id: UUID?.none, in: zoom) { source in
+				source
+					.background(.clear)
+					.clipShape(.rect(cornerRadius: GlassCircleButton.diameter / 2))
+			}
 	}
 }

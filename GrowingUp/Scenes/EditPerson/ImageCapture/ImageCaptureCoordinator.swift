@@ -5,12 +5,12 @@ import UIKit
 @Observable
 final class ImageCaptureCoordinator {
 	private(set) var stage: ImageCaptureStage
-	private var cropImage: IdentifiableImage?
+	private var cropImage: PickedPhoto?
 	@ObservationIgnored private var selectionOrigin: ImageCaptureSelectionOrigin?
 	@ObservationIgnored private var pendingSystemPickerPhoto: PickedPhoto?
 	@ObservationIgnored private var pendingFramedPhoto: FramedPhoto?
 
-	var imageToCrop: IdentifiableImage? {
+	var imageToCrop: PickedPhoto? {
 		get { cropImage }
 		set { if newValue == nil { cancelledCrop() } }
 	}
@@ -48,7 +48,7 @@ final class ImageCaptureCoordinator {
 	func selectedPhoto(_ photo: PickedPhoto, from origin: ImageCaptureSelectionOrigin) {
 		selectionOrigin = origin
 		stage = origin == .camera ? .camera : .photoPreview
-		cropImage = IdentifiableImage(image: photo.image, takenDay: photo.takenDay, dateSource: photo.dateSource)
+		cropImage = photo
 	}
 
 	func cancelledCrop() {
@@ -61,7 +61,10 @@ final class ImageCaptureCoordinator {
 	/// Keeps the framed photo, with when the photo being framed was taken, for `cropDismissed()`.
 	func completedCrop(with framed: FramedPhoto) {
 		guard let picked = cropImage else { return }
-		pendingFramedPhoto = framed.taken(on: picked.takenDay, source: picked.dateSource)
+		var framed = framed
+		framed.takenDay = picked.takenDay
+		framed.dateSource = picked.dateSource
+		pendingFramedPhoto = framed
 		cropImage = nil
 		selectionOrigin = nil
 	}

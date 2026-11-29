@@ -234,7 +234,7 @@ extension CoreDataPeopleBackupGatewayTests {
 		let restored = try XCTUnwrap(try target.storedPeople().first)
 		let newPicture = try XCTUnwrap(restored.appPicId)
 		XCTAssertEqual(restored.photos.map(\.appPicId), [newPicture])
-		XCTAssertEqual(restored.photos.first?.isDated, false)
+		XCTAssertEqual(restored.photos.first?.precision, PhotoDatePrecision.none)
 		XCTAssertEqual(try target.contents(of: "\(newPicture.uuidString).png"), "picture")
 	}
 

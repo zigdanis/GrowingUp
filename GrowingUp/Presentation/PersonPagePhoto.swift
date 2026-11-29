@@ -23,7 +23,7 @@ struct PersonPagePhoto: View {
 	private var photo: some View {
 		ZStack {
 			Color.black
-			photoOrMonogram
+			photoOrMonogram()
 			scrim
 		}
 	}
@@ -34,23 +34,13 @@ struct PersonPagePhoto: View {
 		HStack(spacing: 0) {
 			ZStack {
 				Color.black
-				photoOrMonogram
+				photoOrMonogram()
 			}
 			.frame(width: pageSize.width / 2)
 			ZStack {
 				Color.black
 				// Crossfades with the leading pane, so both halves change photo together.
-				ZStack {
-					if let image = presenter.image {
-						filling(image).blur(radius: 60, opaque: true)
-							.id(presenter.activePhotoID)
-							.transition(.opacity)
-					} else if presenter.showsMonogram {
-						PersonMonogram(id: person.id, name: person.name).blur(radius: 60, opaque: true)
-							.transition(.opacity)
-					}
-				}
-				.animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: presenter.activePhotoID)
+				photoOrMonogram(blur: 60)
 				Color.black.opacity(0.45)
 				scrim
 			}
@@ -59,14 +49,14 @@ struct PersonPagePhoto: View {
 
 	/// The photo, or the monogram once no photo loads; black while one loads, so a photo never flashes the monogram first.
 	/// A photo of another day crossfades over the one before it.
-	private var photoOrMonogram: some View {
+	private func photoOrMonogram(blur radius: CGFloat = 0) -> some View {
 		ZStack {
 			if let image = presenter.image {
-				filling(image)
+				filling(image).blur(radius: radius, opaque: true)
 					.id(presenter.activePhotoID)
 					.transition(.opacity)
 			} else if presenter.showsMonogram {
-				PersonMonogram(id: person.id, name: person.name)
+				PersonMonogram(id: person.id, name: person.name).blur(radius: radius, opaque: true)
 					.transition(.opacity)
 			}
 		}

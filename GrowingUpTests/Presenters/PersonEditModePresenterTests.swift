@@ -130,7 +130,7 @@ final class PersonEditModePresenterTests: XCTestCase {
 		person.widgetPicId = nil
 		let mode = mode(for: person)
 		XCTAssertFalse(mode.showsWidgetPictureButton)
-		mode.editor.setMainPhoto(.whole(image(width: 900, height: 1200)))
+		mode.editor.addPhoto(.whole(image(width: 900, height: 1200)), from: .photos)
 		XCTAssertTrue(mode.showsWidgetPictureButton)
 		mode.editor.removeMainPhoto()
 		XCTAssertFalse(mode.showsWidgetPictureButton)
@@ -144,7 +144,7 @@ final class PersonEditModePresenterTests: XCTestCase {
 		let mode = mode(for: person, gateway: gateway)
 		await mode.editor.load()
 		mode.updateCanvas(phone, safeAreaInsets: EdgeInsets())
-		mode.editor.setMainPhoto(.whole(image(width: 900, height: 1200)))
+		mode.editor.addPhoto(.whole(image(width: 900, height: 1200)), from: .photos)
 		let derived = mode.editor.widgetImage?.id
 		await mode.loadPhoto()
 		XCTAssertEqual(mode.framing, .identity)
@@ -257,12 +257,12 @@ extension PersonEditModePresenterTests {
 		await mode.loadPhoto()
 		XCTAssertEqual(mode.framing, framed)
 		XCTAssertTrue(mode.hasReframed)
-		mode.editor.setMainPhoto(.whole(image(width: 900, height: 1200)))
+		mode.editor.addPhoto(.whole(image(width: 900, height: 1200)), from: .photos)
 		await mode.loadPhoto()
 		XCTAssertEqual(mode.framing, .identity, "A new photo starts as the viewer would show it")
 		mode.magnify(by: 2)
 		mode.endMagnify()
-		mode.editor.removeMainPhoto()
+		while mode.editor.selectedPhoto != nil { mode.editor.removeMainPhoto() }
 		await mode.loadPhoto()
 		XCTAssertNil(mode.photo)
 		XCTAssertEqual(mode.framing, .identity)

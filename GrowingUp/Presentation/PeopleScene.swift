@@ -158,7 +158,6 @@ struct PeopleScene: View {
 				hinter?.appBecameActive()
 				presenter.configurator.iCloudBackup?.appBecameActive()
 			case .background:
-				presenter.settleReferenceDay()
 				prompter?.appEnteredBackground()
 				hinter?.appEnteredBackground()
 				presenter.configurator.iCloudBackup?.flushPendingBackup()
@@ -223,7 +222,7 @@ struct PeopleScene: View {
 				isReordering: presenter.isReordering, reservesHint: presenter.reservesWidgetHint,
 				hint: presenter.reservesWidgetHint ? widgetHint : nil, zoom: zoom, now: presenter.configurator.now,
 				referenceDay: presenter.referenceClock.day, onOpen: openPerson,
-				onStartReordering: presenter.startReorderingUnderTimeTravel, onFinishReordering: finishReordering, onMove: presenter.move,
+				onStartReordering: presenter.startReordering, onFinishReordering: finishReordering, onMove: presenter.move,
 				onShift: presenter.shift, onSaveOrder: presenter.saveOrder
 			)
 			.transition(.opacity)

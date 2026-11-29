@@ -114,9 +114,8 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 	/// Stores the pictures and originals of `parameters` that are new, held in memory or staged rather than already
 	/// stored, each once: the pictures first, then the originals. A failure removes what this call stored.
 	private func saveNewImages(of parameters: AddPersonParameters) async throws -> [PersonImage] {
-		let photos = parameters.photos ?? []
-		let pictures = [parameters.appImage, parameters.widgetImage].compactMap { $0 } + photos.map(\.appImage)
-		let originals = ([parameters.originalImage] + photos.map(\.originalImage)).compactMap { $0 }
+		let pictures = [parameters.widgetImage].compactMap { $0 } + parameters.photos.map(\.appImage)
+		let originals = parameters.photos.compactMap(\.originalImage)
 		var savedImages = [PersonImage]()
 		var seen = Set<UUID>()
 		do {
@@ -126,7 +125,7 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 				try await imageStore.save(picture)
 				savedImages.append(picture)
 			}
-			for original in originals where original.isHeldOutsideStore && seen.insert(original.id).inserted {
+			for original in originals where (original.uiImage != nil || original.stagedOriginalURL != nil) && seen.insert(original.id).inserted {
 				try Task.checkCancellation()
 				guard await !imageStore.contains(original) else { continue }
 				try await imageStore.saveOriginal(original)

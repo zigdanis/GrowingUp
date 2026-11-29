@@ -81,9 +81,7 @@ struct PersonViewer: View {
 						PersonOverviewScene(
 							person: person, isSelected: presenter.selectedID == person.id, isEditing: isEditing, configurator: presenter.configurator,
 							safeAreaInsets: safeAreaInsets, layout: layout, pageSize: window, windowControlsWidth: windowControlsWidth,
-							referenceDay: presenter.referenceClock.day, today: presenter.referenceClock.today,
-							calendar: presenter.referenceClock.calendar,
-							isDockOpen: presenter.timeTravelDock == .open, isDockClosed: presenter.timeTravelDock == .closed,
+							clock: presenter.referenceClock, dock: presenter.timeTravelDock,
 							onDismissDock: collapseTimeTravel,
 							onEdit: { presenter.edit(person) },
 							onClose: presenter.closeViewer,
@@ -111,72 +109,53 @@ struct PersonViewer: View {
 		}
 	}
 
-	/// The time ruler at the bottom of the shown page's column: the clock button, the capsule or the dock.
+	/// The time ruler at the bottom of the shown page's column: the clock button, the capsule or the dock, whose scales
+	/// mark the shown person's photos and birthdays.
 	private func timeTravelControls(layout: PersonPageLayout, window: CGSize, trailingInset: CGFloat) -> some View {
 		let clock = presenter.referenceClock
 		let person = presenter.persons.first { $0.id == presenter.selectedID }
-		return Group {
-			switch presenter.timeTravelDock {
-			case .closed:
-				TimeTravelClockButton(action: openTimeTravel)
-					.padding(.trailing, 24)
-					.padding(.bottom, 4)
-					.frame(maxWidth: .infinity, alignment: .trailing)
-			case .compact:
-				if let day = clock.day {
-					// A launch always starts on the mosaic, whose capsule points the shifted day out; the viewer never repeats it.
-					TimeTravelCapsule(
-						day: day, today: clock.today, showsRelaunchReminder: false, onOpen: openTimeTravel, onToday: returnToToday,
-						onAcknowledgeRelaunch: clock.acknowledgeRelaunch
-					)
-					.padding(.bottom, 8)
-					.frame(maxWidth: .infinity)
-				}
-			case .open:
-				if let range = presenter.referenceRange {
-					let active = person?.photo(on: clock.day, calendar: clock.calendar)
-					TimeTravelDock(
-						scale: TimeRulerScale(range: range), currentDay: clock.currentDay, today: clock.today,
-						birthDay: person?.birthDay(in: clock.calendar),
-						marks: TimeRulerMark.marks(
-							for: person.map { [$0] } ?? [], in: range, activePhotoID: active?.id, calendar: clock.calendar),
-						isShifted: clock.isShifted, isActive: presenter.timeTravelDock == .open && !isShowingTimeCalendar,
-						onSelect: selectRulerDay, onSettle: presenter.settleScrubbedReferenceDay, onToday: returnToToday,
-						onPickDate: { isShowingTimeCalendar = true }, onCollapse: collapseTimeTravel
-					)
-					.padding(.horizontal, 12)
-					.padding(.bottom, 8)
-					.frame(maxWidth: .infinity)
-					.transition(.move(edge: .bottom).combined(with: .opacity))
-				}
-			}
+		// A launch always starts on the mosaic, whose capsule points the shifted day out; the viewer never repeats it.
+		let controls = TimeTravelControls(
+			presenter: presenter, persons: person.map { [$0] } ?? [], birthDay: person?.birthDay(in: clock.calendar),
+			activePhotoID: person?.photo(on: clock.day, calendar: clock.calendar)?.id, showsRelaunchReminder: false,
+			dockBottomPadding: 8, isShowingCalendar: $isShowingTimeCalendar
+		) { open in
+			GlassCircleButton.clock(action: open)
+				.padding(.trailing, 24)
+				.padding(.bottom, 4)
+				.frame(maxWidth: .infinity, alignment: .trailing)
+		} compact: { capsule in
+			capsule.padding(.bottom, 8)
 		}
-		.modifier(PageColumn(layout: layout, window: window, trailingInset: trailingInset))
-		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-		.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravelDock)
+		return inPageColumn(controls, layout: layout, window: window, trailingInset: trailingInset)
+			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+			.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravelDock)
 	}
 
-	/// A day the ruler moved to: a frame of a drag, which only the open dock's ruler moves, or a jump, written at once.
-	private func selectRulerDay(_ day: CalendarDay, persist: Bool) {
-		if persist {
-			presenter.setReferenceDay(day)
-		} else {
-			presenter.scrubReferenceDay(day)
+	/// Keeps `content` in the column a person's page lays its age and birthday line in: the window on a phone, a centred
+	/// column on iPad, and the trailing half of a landscape window, clear of an iPhone Duo's fold. `window` includes the
+	/// safe areas; `trailingInset` is the trailing one, which the content's frame already excludes.
+	@ViewBuilder
+	private func inPageColumn(
+		_ content: some View, layout: PersonPageLayout, window: CGSize, trailingInset: CGFloat
+	) -> some View {
+		switch layout {
+		case .phone:
+			content
+		case .widePortrait:
+			content
+				.frame(maxWidth: layout.columnWidth)
+				.frame(maxWidth: .infinity)
+		case .landscape:
+			content
+				.frame(maxWidth: layout.columnWidth)
+				.frame(width: max(0, window.width / 2 - trailingInset))
+				.frame(maxWidth: .infinity, alignment: .trailing)
 		}
-	}
-
-	private func openTimeTravel() {
-		haptics.play(.selectionChanged)
-		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.openTimeTravel() }
 	}
 
 	private func collapseTimeTravel() {
 		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.collapseTimeTravel() }
-	}
-
-	private func returnToToday() {
-		haptics.play(.saved)
-		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.returnToToday() }
 	}
 
 	/// A hardware keyboard's keys for the shown page: the arrows page through people, Return edits the shown person and

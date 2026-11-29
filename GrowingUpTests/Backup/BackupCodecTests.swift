@@ -174,7 +174,7 @@ extension BackupCodecTests {
 		person.appPicId = newer.appPicId
 		person.widgetPicId = UUID()
 		person.widgetPicCrop = PhotoCrop(minX: 0.2, minY: 0.1, width: 0.5, height: 0.375)
-		person.photos?.append(BackupPersonPhoto(older))
+		person.photos?.append(older)
 
 		let kept = person.keepingPictures(Set(person.pictureIds))
 		XCTAssertEqual(kept.photos?.count, Constants.photosPerPersonLimit)

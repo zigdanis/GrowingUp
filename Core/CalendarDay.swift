@@ -93,7 +93,7 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
 			day: dayOfYear - (153 * shiftedMonth + 2) / 5 + 1)
 	}
 
-	private var julianDayNumber: Int {
+	public var julianDayNumber: Int {
 		let shift = (14 - month) / 12
 		let shiftedYear = year + 4800 - shift
 		let shiftedMonth = month + 12 * shift - 3
@@ -105,7 +105,7 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
 		calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? Date(timeIntervalSinceReferenceDate: 0)
 	}
 
-	private static func numberOfDays(inMonth month: Int, of year: Int) -> Int {
+	public static func numberOfDays(inMonth month: Int, of year: Int) -> Int {
 		switch month {
 		case 2: return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) ? 29 : 28
 		case 4, 6, 9, 11: return 30

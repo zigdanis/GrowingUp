@@ -32,7 +32,7 @@ struct TimeRuler: View {
 	/// The scale setting the day; nil while neither moves.
 	@State private var driver: TimeRulerDriver?
 	/// The day of the month the month scale keeps, even through shorter months.
-	@State private var preservedDay: Int
+	@State private var preservedDay = 1
 	@Environment(\.haptics)
 	private var haptics
 	@Environment(\.dynamicTypeSize)
@@ -43,25 +43,6 @@ struct TimeRuler: View {
 	private var locale
 	@Environment(\.calendar)
 	private var calendar
-
-	init(
-		scale: TimeRulerScale, currentDay: CalendarDay, today: CalendarDay, birthDay: CalendarDay?, marks: [TimeRulerMark],
-		isShifted: Bool, isActive: Bool, onSelect: @escaping (_ day: CalendarDay, _ persist: Bool) -> Void,
-		onSettle: @escaping () -> Void, onToday: @escaping () -> Void, onPickDate: @escaping () -> Void
-	) {
-		self.scale = scale
-		self.currentDay = currentDay
-		self.today = today
-		self.birthDay = birthDay
-		self.marks = marks
-		self.isShifted = isShifted
-		self.isActive = isActive
-		self.onSelect = onSelect
-		self.onSettle = onSettle
-		self.onToday = onToday
-		self.onPickDate = onPickDate
-		_preservedDay = State(initialValue: currentDay.day)
-	}
 
 	var body: some View {
 		VStack(spacing: 10) {
@@ -105,7 +86,7 @@ struct TimeRuler: View {
 			.accessibilityIdentifier("timeTravel.ruler")
 			if usesDayButtons { dayButtons }
 		}
-		.onChange(of: currentDay) { _, day in
+		.onChange(of: currentDay, initial: true) { _, day in
 			// A drag along the months keeps its day of the month; any other move starts from the day it lands on.
 			if driver != .month { preservedDay = day.day }
 		}

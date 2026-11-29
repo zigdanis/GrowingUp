@@ -28,7 +28,6 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertFalse(clock.didLaunchShifted)
 		XCTAssertEqual(clock.today, CalendarDay(year: 2026, month: 11, day: 28))
 		XCTAssertEqual(clock.currentDay, clock.today)
-		XCTAssertEqual(clock.effectiveDate, now)
 	}
 
 	func testAShiftedDaySurvivesARelaunchAndSaysSoOnce() {
@@ -38,7 +37,6 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertEqual(clock.day, past)
 		XCTAssertFalse(clock.didLaunchShifted, "Moving the ruler is no relaunch")
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2021-11-05")
-		XCTAssertEqual(clock.effectiveDate, past.endOfDay(in: calendar), "Ages count to the end of the day")
 
 		let relaunched = makeClock()
 		XCTAssertEqual(relaunched.day, past)
@@ -237,6 +235,7 @@ final class ReferenceClockTests: XCTestCase {
 
 	func testThePresenterWritesADraggedDayWhenItSettles() async {
 		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
+		presenter.openTimeTravel()
 		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5), persist: false)
 		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey))
 		presenter.settleReferenceDay()
@@ -249,26 +248,16 @@ final class ReferenceClockTests: XCTestCase {
 extension ReferenceClockTests {
 	// MARK: - A fling outliving the open dock
 
-	func testTheOpenRulersScrubsMoveTheDayAndWriteItOnceSettled() async {
-		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
-		presenter.openTimeTravel()
-		presenter.scrubReferenceDay(CalendarDay(year: 2020, month: 5, day: 5))
-		XCTAssertEqual(presenter.referenceClock.day, CalendarDay(year: 2020, month: 5, day: 5))
-		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "Not on every frame")
-		presenter.settleScrubbedReferenceDay()
-		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2020-05-05")
-	}
-
 	func testAFlingStillSettlingAfterTodayChangesNothing() async {
 		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
 		presenter.openTimeTravel()
-		presenter.scrubReferenceDay(CalendarDay(year: 2020, month: 5, day: 5))
+		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5), persist: false)
 		presenter.returnToToday()
 		XCTAssertEqual(presenter.timeTravelDock, .closed)
 
 		// The fling's last frames, and its rest, arrive after "Today".
-		presenter.scrubReferenceDay(CalendarDay(year: 2020, month: 5, day: 9))
-		presenter.settleScrubbedReferenceDay()
+		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 9), persist: false)
+		presenter.settleReferenceDay()
 
 		XCTAssertNil(presenter.referenceClock.day, "The app stays in the present")
 		XCTAssertFalse(presenter.referenceClock.isShifted)
@@ -279,12 +268,12 @@ extension ReferenceClockTests {
 	func testAFlingStillSettlingAfterCollapseKeepsTheDayTheDockFoldedOn() async {
 		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
 		presenter.openTimeTravel()
-		presenter.scrubReferenceDay(CalendarDay(year: 2020, month: 5, day: 5))
+		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5), persist: false)
 		presenter.collapseTimeTravel()
 		XCTAssertEqual(presenter.timeTravelDock, .compact)
 
-		presenter.scrubReferenceDay(CalendarDay(year: 2020, month: 5, day: 9))
-		presenter.settleScrubbedReferenceDay()
+		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 9), persist: false)
+		presenter.settleReferenceDay()
 
 		XCTAssertEqual(presenter.referenceClock.day, CalendarDay(year: 2020, month: 5, day: 5), "The capsule's day stays")
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2020-05-05")

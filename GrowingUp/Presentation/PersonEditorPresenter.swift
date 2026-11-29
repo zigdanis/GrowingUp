@@ -23,11 +23,8 @@ final class PersonEditorPresenter {
 	var celebratesBirthdays: Bool
 	/// Every photo of the person's timeline and the one selected for framing; see `PersonEditorPresenter+Photos`.
 	var timeline: PhotoTimelineDraft
-	/// The selected photo's main picture, with the region of `framingSource` it shows; nil leaves the photo out.
-	var appImage: PersonImage? {
-		get { timeline.appImage }
-		set { timeline.appImage = newValue }
-	}
+	/// The selected photo's main picture, with the region of `framingSource` it shows.
+	var appImage: PersonImage? { timeline.selected?.appImage }
 	/// The widget picture, with the region of the primary photo's `framingSource` it shows when that is known.
 	var widgetImage: PersonImage?
 	/// The photo `widgetImage` was framed from: the saved primary photo, or the one a circle was framed from by hand in
@@ -35,10 +32,7 @@ final class PersonEditorPresenter {
 	var widgetPhotoID: UUID?
 	/// The selected photo as it was picked; nil for a photo picked before originals were kept, until it is first framed
 	/// again.
-	var originalImage: PersonImage? {
-		get { timeline.originalImage }
-		set { timeline.originalImage = newValue }
-	}
+	var originalImage: PersonImage? { timeline.selected?.originalImage }
 	/// The alert the edit mode shows; every one also tells `onError`, as no moment after one is a good one to ask for a
 	/// rating.
 	var error: SceneError? {
@@ -78,7 +72,7 @@ final class PersonEditorPresenter {
 		birthTimeIsKnown = birthday != calendar.startOfDay(for: birthday)
 		isOnWidget = person?.isOnWidget ?? false
 		celebratesBirthdays = person?.celebratesBirthdays ?? true
-		timeline = PhotoTimelineDraft(person: person, now: now)
+		timeline = PhotoTimelineDraft(person: person)
 		widgetImage = PersonImage(id: person?.widgetPicId, crop: person?.widgetPicCrop)
 		widgetPhotoID = person?.photo(on: nil)?.id
 		self.addUseCase = addUseCase
@@ -139,11 +133,9 @@ final class PersonEditorPresenter {
 	/// Image identity decides equality here: every newly picked or reframed picture gets a new identifier. The whole
 	/// timeline is saved, with the primary photo's pictures as the main ones; which photo is selected is no change.
 	private var parameters: AddPersonParameters {
-		let primary = primaryPhoto
-		return AddPersonParameters(
-			name: trimmedName, dayOfBirth: birthday, timeOfBirth: birthday, appImage: primary?.appImage, widgetImage: widgetPicture,
-			isOnWidget: isOnWidget, celebratesBirthdays: celebratesBirthdays, originalImage: primary?.originalImage,
-			photos: timeline.photos)
+		AddPersonParameters(
+			name: trimmedName, dayOfBirth: birthday, timeOfBirth: birthday, widgetImage: widgetPicture, isOnWidget: isOnWidget,
+			celebratesBirthdays: celebratesBirthdays, photos: timeline.photos)
 	}
 
 	/// The widget picture a save stores: the circle framed from the primary photo, else that photo's portrait whole, as

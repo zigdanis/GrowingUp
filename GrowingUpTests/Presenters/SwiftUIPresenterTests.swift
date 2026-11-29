@@ -329,10 +329,6 @@ extension SwiftUIPresenterTests {
 		XCTAssertTrue(presenter.canSave)
 		presenter.celebratesBirthdays = person.celebratesBirthdays
 		XCTAssertFalse(presenter.isDirty)
-		presenter.appImage = PersonImage(uiImage: UIImage())
-		XCTAssertTrue(presenter.canSave)
-		presenter.appImage = PersonImage(id: person.appPicId)
-		XCTAssertFalse(presenter.isDirty)
 		presenter.widgetImage = PersonImage(uiImage: UIImage())
 		XCTAssertTrue(presenter.canSave)
 		presenter.widgetImage = PersonImage(id: person.widgetPicId)
@@ -345,11 +341,11 @@ extension SwiftUIPresenterTests {
 		let configurator = SceneConfigurator(gateway: gateway)
 		let editor = configurator.editor(person: person, onMutation: { _ in XCTFail("Unsaved") })
 		await editor.load()
-		editor.appImage = nil
-		XCTAssertTrue(editor.canSave)
-		editor.appImage = PersonImage(id: person.appPicId)
-		XCTAssertFalse(editor.canSave)
 		editor.widgetImage = nil
+		XCTAssertTrue(editor.canSave)
+		editor.widgetImage = PersonImage(id: person.widgetPicId)
+		XCTAssertFalse(editor.canSave)
+		editor.removeMainPhoto()
 		XCTAssertTrue(editor.canSave)
 		editor.name = "Unsaved"
 		let reopened = configurator.editor(person: person, onMutation: { _ in })

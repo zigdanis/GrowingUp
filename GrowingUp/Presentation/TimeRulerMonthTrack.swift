@@ -79,7 +79,7 @@ struct TimeRulerMonthTrack: View {
 		let last = min(Int((visible.upperBound / TimeRulerScale.monthWidth).rounded(.up)), scale.monthCount)
 		guard first <= last else { return }
 		for index in first...last {
-			let tickX = origin + scale.monthStart(at: index)
+			let tickX = origin + CGFloat(index) * TimeRulerScale.monthWidth
 			let (year, month) = scale.month(at: index)
 			let isYear = month == 1
 			let opacity = tickOpacity(of: CalendarDay(year: year, month: month, day: 1))

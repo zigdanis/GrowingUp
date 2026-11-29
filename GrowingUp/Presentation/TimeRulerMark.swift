@@ -37,12 +37,10 @@ struct TimeRulerMark: Identifiable, Equatable {
 				marks.append(birthday(of: person, on: birth, isBirth: true))
 			}
 			guard persons.count == 1 else { continue }
-			var years = 1
-			while true {
+			for years in 1... {
 				let anniversary = birth.adding(years: years)
 				guard anniversary <= range.upperBound else { break }
 				if range.contains(anniversary) { marks.append(birthday(of: person, on: anniversary, isBirth: false)) }
-				years += 1
 			}
 		}
 		return marks.sorted { ($0.day, $0.id) < ($1.day, $1.id) }

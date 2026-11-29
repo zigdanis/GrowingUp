@@ -68,15 +68,14 @@ extension CoreDataPerson {
 		return PersonPhoto.kept(records)
 	}
 
-	/// Saves `parameters` with the timeline they give over the stored photos, and the primary photo's pictures as the
-	/// main ones.
-	public func populate(with parameters: AddPersonParameters, now: Date = Date()) {
+	/// Saves `parameters` with the primary photo's pictures as the main ones.
+	public func populate(with parameters: AddPersonParameters) {
 		name = parameters.name
 		birthdate = parameters.combinedDate()
 		widgetPicId = parameters.widgetImage?.id.uuidString
 		widgetPicCrop = parameters.widgetImage?.crop?.storedValue
 		celebratesBirthdays = parameters.celebratesBirthdays
-		let timeline = PersonPhoto.kept(parameters.timeline(replacing: storedPhotos, now: now))
+		let timeline = PersonPhoto.kept(parameters.photos.map(\.photo))
 		replacePhotos(with: timeline)
 		let primary = PersonPhoto.primary(of: timeline, birthday: CalendarDay(date: birthdate))
 		appPicId = primary?.appPicId.uuidString

@@ -44,11 +44,6 @@ public struct PersonImage: @unchecked Sendable, Equatable {
 		self.stagedOriginalURL = stagedOriginalURL
 	}
 
-	/// Whether the picture is new, held in memory or staged in a temporary file rather than already in the image store.
-	public var isHeldOutsideStore: Bool {
-		uiImage != nil || stagedOriginalURL != nil
-	}
-
 	public init?(id: UUID?, crop: PhotoCrop? = nil) {
 		guard let id = id else { return nil }
 		self.id = id

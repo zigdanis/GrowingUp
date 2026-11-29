@@ -55,15 +55,10 @@ extension PersonEditModePresenter {
 	var photoAges: ClosedRange<Int> { 0...editor.maximumPhotoAge }
 
 	/// The earliest day a photo can be dated on, ten months before birth, as for an ultrasound.
-	var earliestPhotoDay: CalendarDay {
-		min(editor.birthDay.adding(months: -10), editor.photoToday)
-	}
+	var earliestPhotoDay: CalendarDay { editor.birthDay.adding(months: -10) }
 
 	/// The years a photo can be dated in: from the year before birth, where an ultrasound may fall, to this year.
-	var photoYears: ClosedRange<Int> {
-		let thisYear = editor.photoToday.year
-		return min(earliestPhotoDay.year, thisYear)...thisYear
-	}
+	var photoYears: ClosedRange<Int> { earliestPhotoDay.year...editor.photoToday.year }
 
 	/// The age a photo dated another way starts at on the age wheel: the one it was dated at, else the whole years the
 	/// person was on its day, else 0, the youngest age, so a newborn's single choice is already made.
@@ -83,24 +78,6 @@ extension PersonEditModePresenter {
 	func showPhotoDate() {
 		guard let id = editor.selectedPhotoID else { return }
 		show(.photoDate(id))
-	}
-
-	/// Dates the photo with `id` by hand; a day matching the capture day the photo records keeps that as its source.
-	func setPhotoDate(id: UUID, precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?) {
-		let recorded = editor.photos.first { $0.id == id }?.exifDay
-		let source: PhotoDateSource = precision == .day && takenDay != nil && takenDay == recorded ? .exif : .manual
-		editor.updatePhotoDate(id: id, precision: precision, takenDay: takenDay, ageYears: ageYears, source: source)
-	}
-
-	/// Leaves the photo with `id` undated again, as when it was dated by mistake.
-	func clearPhotoDate(id: UUID) {
-		editor.updatePhotoDate(id: id, precision: .none, takenDay: nil, ageYears: nil, source: .unspecified)
-	}
-
-	/// Restores the capture day the photo with `id` records.
-	func usePhotoDate(id: UUID) {
-		guard let recorded = editor.photos.first(where: { $0.id == id })?.exifDay else { return }
-		setPhotoDate(id: id, precision: .day, takenDay: recorded, ageYears: nil)
 	}
 
 	/// Removes the photo with `id` from the timeline, closing its card.

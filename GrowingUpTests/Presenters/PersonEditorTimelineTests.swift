@@ -11,7 +11,7 @@ final class PersonEditorTimelineTests: XCTestCase {
 	/// 28 November 2026 at noon, when the session starts.
 	private let now = Date(timeIntervalSince1970: 1_795_867_200)
 
-	func testAPhotoBringsTheCaptureDayItRecordsUnlessThatIsInTheFuture() async {
+	func testAPhotoBringsTheCaptureDayItRecords() async {
 		let editor = await newPersonEditor()
 		let taken = day(2020, 4, 16)
 		editor.addPhoto(framed(takenOn: taken), from: .photos)
@@ -21,10 +21,7 @@ final class PersonEditorTimelineTests: XCTestCase {
 		XCTAssertEqual(editor.selectedPhoto?.source, .exif)
 		editor.addPhoto(framed(), from: .camera)
 		XCTAssertEqual(editor.selectedPhoto?.precision, PhotoDatePrecision.none, "A screenshot records no capture day")
-		editor.addPhoto(framed(takenOn: day(2027, 1, 1)), from: .photos)
-		XCTAssertEqual(editor.selectedPhoto?.precision, PhotoDatePrecision.none, "A clock set wrong cannot date a photo in the future")
-		XCTAssertNil(editor.selectedPhoto?.exifDay)
-		XCTAssertEqual(editor.photos.count, 3)
+		XCTAssertEqual(editor.photos.count, 2)
 		XCTAssertEqual(editor.appImage?.id, editor.selectedPhoto?.appImage.id, "The added photo is the one framed")
 	}
 
@@ -39,7 +36,7 @@ final class PersonEditorTimelineTests: XCTestCase {
 		XCTAssertEqual(editor.primaryPhotoID, latest.id, "An earlier photo never takes the latest one's place")
 		XCTAssertEqual(editor.orderedPhotos.map(\.id), [earlier, latest.id])
 
-		editor.updatePhotoDate(id: earlier, precision: .year, takenDay: day(2025, 1, 1), ageYears: nil, source: .manual)
+		editor.setPhotoDate(id: earlier, precision: .year, takenDay: day(2025, 1, 1), ageYears: nil)
 		XCTAssertEqual(editor.primaryPhotoID, earlier, "Dated later by hand, it becomes the latest")
 		XCTAssertEqual(editor.widgetPicture?.id, editor.primaryPhoto?.appImage.id, "and the widget picture follows it")
 		XCTAssertEqual(editor.photos.first { $0.id == earlier }?.source, .manual)
@@ -55,15 +52,13 @@ final class PersonEditorTimelineTests: XCTestCase {
 		let editor = SceneConfigurator(gateway: PersonsGatewaySpy(), now: { [now] in now }).editor(person: person, onMutation: { _ in })
 		await editor.load()
 		XCTAssertEqual(editor.selectedPhotoID, person.photos[1].id, "The primary photo opens first")
-		let reframed = PersonImage(uiImage: UIImage(), crop: PhotoCrop(minX: 0, minY: 0, width: 0.5, height: 1))
-		editor.appImage = reframed
 		editor.selectPhoto(person.photos[0].id)
 		XCTAssertEqual(editor.appImage?.id, person.photos[0].appPicId)
+		XCTAssertFalse(editor.isDirty, "Choosing which photo to frame changes nothing stored")
+		editor.reframePhoto(id: person.photos[1].id, framed: framed())
+		let reframed = editor.photos.first { $0.id == person.photos[1].id }?.appImage
 		editor.selectPhoto(person.photos[1].id)
 		XCTAssertEqual(editor.appImage, reframed, "The other photo's new framing was kept")
-		editor.appImage = PersonImage(id: person.photos[1].appPicId, crop: .whole)
-		editor.selectPhoto(person.photos[0].id)
-		XCTAssertFalse(editor.isDirty, "Choosing which photo to frame changes nothing stored")
 	}
 
 	func testRemovingThePrimaryPhotoMovesTheSelectionAndTheWidget() async throws {
@@ -94,7 +89,7 @@ final class PersonEditorTimelineTests: XCTestCase {
 		XCTAssertNil(editor.widgetPicture?.crop)
 	}
 
-	func testSavingSendsTheWholeTimelineWithThePrimaryPhotosPictures() async throws {
+	func testSavingSendsTheWholeTimelineWithThePrimaryPhotoOnTheWidget() async throws {
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .success([])
 		gateway.addPersonResultToBeReturned = .success(.createPerson())
@@ -107,9 +102,8 @@ final class PersonEditorTimelineTests: XCTestCase {
 		let saved = await editor.save()
 		XCTAssertTrue(saved)
 		let parameters = try XCTUnwrap(gateway.addPersonParameters)
-		XCTAssertEqual(parameters.photos?.count, 2)
-		XCTAssertEqual(parameters.appImage?.id, latest?.appImage.id, "The main picture is the primary photo's, not the one framed last")
-		XCTAssertEqual(parameters.originalImage?.id, latest?.originalImage?.id)
+		XCTAssertEqual(parameters.photos.map(\.id), editor.photos.map(\.id))
+		XCTAssertEqual(parameters.widgetImage?.id, latest?.appImage.id, "The primary photo's picture, not the one framed last")
 	}
 
 	func testAPersonHasRoomForTwentyFourPhotos() async {
@@ -124,24 +118,10 @@ final class PersonEditorTimelineTests: XCTestCase {
 		let editor = await newPersonEditor()
 		editor.addPhoto(framed(), from: .photos)
 		let id = try XCTUnwrap(editor.selectedPhotoID)
-		editor.updatePhotoDate(id: id, precision: .age, takenDay: day(2020, 1, 1), ageYears: 3, source: .manual)
+		editor.setPhotoDate(id: id, precision: .age, takenDay: nil, ageYears: 3)
 		let dated = editor.photos.first { $0.id == id }
 		XCTAssertEqual(dated?.precision, .age)
-		XCTAssertNil(dated?.takenDay, "An age keeps no day, so an edited birthday moves it")
 		XCTAssertEqual(dated?.ageYears, 3)
-	}
-
-	func testAnAgeIsKeptWithinTheAgesThePersonHasReached() async throws {
-		let editor = await newPersonEditor()
-		editor.addPhoto(framed(), from: .photos)
-		let id = try XCTUnwrap(editor.selectedPhotoID)
-		XCTAssertEqual(editor.maximumPhotoAge, 8, "Born in March 2018")
-		editor.updatePhotoDate(id: id, precision: .age, takenDay: nil, ageYears: 250, source: .manual)
-		XCTAssertEqual(editor.selectedPhoto?.ageYears, 8, "No age the person has not reached")
-		editor.updatePhotoDate(id: id, precision: .age, takenDay: nil, ageYears: -3, source: .manual)
-		XCTAssertEqual(editor.selectedPhoto?.ageYears, 0)
-		editor.updatePhotoDate(id: id, precision: .age, takenDay: nil, ageYears: nil, source: .manual)
-		XCTAssertEqual(editor.selectedPhoto?.ageYears, 0, "An age without years changes nothing")
 	}
 
 	// MARK: - Helpers

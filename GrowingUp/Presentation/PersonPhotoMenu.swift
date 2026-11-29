@@ -22,14 +22,8 @@ struct PersonPhotoMenu<MenuLabel: View>: View {
 			if !presenter.canAddPhoto {
 				Text("Up to \(Constants.photosPerPersonLimit) photos per person")
 			}
-			if presenter.selectedPhoto != nil {
-				Button("Remove this photo", systemImage: "trash", role: .destructive) {
-					mode.removeSelectedPhoto()
-					haptics.play(.photoRemoved)
-				}
-				.accessibilityIdentifier("photo.source.remove")
-			} else if hasPhoto {
-				Button("Remove", systemImage: "trash", role: .destructive) {
+			if hasPhoto {
+				Button(presenter.selectedPhoto != nil ? "Remove this photo" : "Remove", systemImage: "trash", role: .destructive) {
 					mode.removeSelectedPhoto()
 					haptics.play(.photoRemoved)
 				}

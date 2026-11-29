@@ -17,7 +17,7 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 	public var appPicCrop: PhotoCrop?
 	public var widgetPicCrop: PhotoCrop?
 	/// Every photo of the timeline; nil in a version 1 backup, written before timelines, whose `appPicId` is the one photo.
-	public var photos: [BackupPersonPhoto]?
+	public var photos: [PersonPhoto]?
 
 	public init(_ person: Person) {
 		id = person.id
@@ -32,7 +32,7 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 		originalPicId = person.originalPicId
 		appPicCrop = person.appPicCrop
 		widgetPicCrop = person.widgetPicCrop
-		photos = person.photos.map(BackupPersonPhoto.init)
+		photos = person.photos
 	}
 
 	/// The person with only the pictures in `stored`, the others gone, and so the photos whose portrait picture is gone,
@@ -40,23 +40,16 @@ public struct BackupPerson: Codable, Equatable, Sendable {
 	/// it, as for a picture picked before originals were kept. When the main picture's photo is gone, the primary photo
 	/// takes its place.
 	public func keepingPictures(_ stored: Set<UUID>) -> BackupPerson {
-		let kept = { (id: UUID?) in id.flatMap { stored.contains($0) ? $0 : nil } }
+		let kept = { (id: UUID) in stored.contains(id) ? id : nil }
 		var person = self
-		person.appPicId = kept(appPicId)
-		person.widgetPicId = kept(widgetPicId)
-		person.originalPicId = kept(originalPicId)
+		person.appPicId = appPicId.flatMap(kept)
+		person.widgetPicId = widgetPicId.flatMap(kept)
+		person.originalPicId = originalPicId.flatMap(kept)
 		if person.appPicId == nil || (originalPicId != nil && person.originalPicId == nil) { person.appPicCrop = nil }
 		if person.widgetPicId == nil || (originalPicId != nil && person.originalPicId == nil) { person.widgetPicCrop = nil }
 		guard let photos, !photos.isEmpty else { return person }
-		let timeline = PersonPhoto.kept(
-			photos.compactMap { photo in
-				guard stored.contains(photo.appPicId) else { return nil }
-				var kept = photo.photo
-				kept.originalPicId = photo.originalPicId.flatMap { stored.contains($0) ? $0 : nil }
-				if photo.originalPicId != nil && kept.originalPicId == nil { kept.appPicCrop = nil }
-				return kept
-			})
-		person.photos = timeline.map(BackupPersonPhoto.init)
+		let timeline = PersonPhoto.kept(photos.compactMap { $0.renamingPictures(kept) })
+		person.photos = timeline
 		if !timeline.contains(where: { $0.appPicId == person.appPicId }) {
 			person.mirror(PersonPhoto.primary(of: timeline, birthday: CalendarDay(date: birthday)), replacing: appPicId)
 		}

@@ -165,7 +165,7 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 		record.appPicCrop = record.appPicId == nil ? nil : person.appPicCrop?.storedValue
 		record.widgetPicCrop = record.widgetPicId == nil ? nil : person.widgetPicCrop?.storedValue
 		record.displayOrder = order
-		for photo in (person.photos ?? []).compactMap({ $0.photo(renaming: pictures) }) {
+		for photo in (person.photos ?? []).compactMap({ $0.renamingPictures { pictures[$0] } }) {
 			guard let photoRecord = record.managedObjectContext?.addEntity(withType: CoreDataPersonPhoto.self) else {
 				throw CoreError.coreDataAddFailed
 			}

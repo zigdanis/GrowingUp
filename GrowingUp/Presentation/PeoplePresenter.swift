@@ -123,10 +123,11 @@ final class PeoplePresenter {
 	}
 
 	/// Lets the mosaic's tiles be dragged to new places, as a long press on one does; a removed person's tile that is
-	/// still leaving is no longer among them.
+	/// still leaving is no longer among them. "Done" takes the time ruler's place, which folds to wait for it.
 	func startReordering() {
 		guard persons.contains(where: { $0.id != leavingID }) else { return }
 		isReordering = true
+		collapseTimeTravel()
 	}
 
 	/// Returns the mosaic to opening people from their tiles.
@@ -349,9 +350,8 @@ extension PeoplePresenter {
 		guard let result = await library.read() else { return }
 		switch result {
 		case .success(let loaded):
-			persons = loaded.sorted()
 			hasLoadedPeople = true
-			normalizeReferenceDay()
+			persons = loaded.sorted()
 			storedOrders = Dictionary(persons.map { ($0.id, $0.displayOrder) }, uniquingKeysWith: { first, _ in first })
 			configurator.analytics.update(AnalyticsContext(people: persons))
 			selectWidgetPerson()
@@ -373,8 +373,8 @@ extension PeoplePresenter {
 		let shown = Set(persons.map(\.id))
 		let added = stored.filter { !shown.contains($0.id) }
 		guard !added.isEmpty else { return }
-		persons = (persons + added).sorted()
 		hasLoadedPeople = true
+		persons = (persons + added).sorted()
 		for person in added { storedOrders[person.id] = person.displayOrder }
 		configurator.analytics.update(AnalyticsContext(people: persons.filter { $0.id != leavingID }))
 	}

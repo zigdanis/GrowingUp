@@ -20,10 +20,10 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 			source: precision == .none ? .unspecified : .exif, exifDay: takenDay, addedAt: Date(timeIntervalSince1970: added))
 	}
 
-	private func parameters(photos: [PersonPhotoDraft]?, born: Date? = nil) -> AddPersonParameters {
+	private func parameters(photos: [PersonPhotoDraft], born: Date? = nil) -> AddPersonParameters {
 		AddPersonParameters(
-			name: "Mia", dayOfBirth: born ?? birthday, timeOfBirth: born ?? birthday, appImage: photos?.first?.appImage,
-			widgetImage: PersonImage(id: UUID(), crop: .whole), isOnWidget: false, photos: photos)
+			name: "Mia", dayOfBirth: born ?? birthday, timeOfBirth: born ?? birthday, widgetImage: PersonImage(id: UUID(), crop: .whole),
+			isOnWidget: false, photos: photos)
 	}
 
 	private func photoRecords() throws -> Int {
@@ -79,8 +79,7 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 
 	func testAnEmptyTimelineLeavesNoMainPicture() async throws {
 		let added = try await gateway.add(parameters: parameters(photos: [draft(.none, added: 1)]))
-		var cleared = parameters(photos: [])
-		cleared.appImage = PersonImage(id: UUID())
+		let cleared = parameters(photos: [])
 		let edited = try await gateway.edit(person: added, with: cleared)
 		XCTAssertEqual(edited.photos, [])
 		assertPrimary(edited, is: nil)
@@ -97,23 +96,6 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 		let edited = try await gateway.edit(
 			person: added, with: parameters(photos: [atOne, dayPhoto], born: birthday.addingTimeInterval(365 * 86_400)))
 		assertPrimary(edited, is: atOne)
-	}
-
-	func testASinglePhotoSaveReplacesThePrimaryPhotoAndKeepsTheOthers() async throws {
-		let older = draft(.day, on: CalendarDay(year: 2021, month: 1, day: 5), added: 1)
-		let primary = draft(.day, on: CalendarDay(year: 2023, month: 1, day: 5), added: 2)
-		let added = try await gateway.add(parameters: parameters(photos: [older, primary]))
-		let picture = PersonImage(id: UUID(), uiImage: nil, crop: PhotoCrop(minX: 0, minY: 0, width: 0.4, height: 0.8))
-		var single = parameters(photos: nil)
-		single.appImage = picture
-		single.originalImage = primary.originalImage
-
-		let edited = try await gateway.edit(person: added, with: single)
-
-		XCTAssertEqual(edited.photos.map(\.id), [older.id, picture.id])
-		XCTAssertEqual(edited.appPicId, picture.id)
-		XCTAssertEqual(edited.appPicCrop, picture.crop)
-		XCTAssertEqual(try photoRecords(), 2)
 	}
 
 	func testRemovingAPersonRemovesTheirPhotoRecords() async throws {

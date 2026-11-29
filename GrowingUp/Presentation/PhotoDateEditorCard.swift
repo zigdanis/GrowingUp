@@ -92,7 +92,7 @@ struct PhotoDateEditorCard: View {
 			if let recorded = draft.exifDay, !(draft.precision == .day && draft.takenDay == recorded) {
 				Button("Use photo date") {
 					haptics.play(.selectionChanged)
-					mode.usePhotoDate(id: photoID)
+					mode.editor.setPhotoDate(id: photoID, precision: .day, takenDay: recorded, ageYears: nil)
 					precision = .day
 					monthGridYear = Self.clamped(recorded.year, to: mode.photoYears)
 				}
@@ -101,7 +101,7 @@ struct PhotoDateEditorCard: View {
 			if draft.isDated {
 				Button("Clear date") {
 					haptics.play(.selectionChanged)
-					mode.clearPhotoDate(id: photoID)
+					mode.editor.setPhotoDate(id: photoID, precision: .none, takenDay: nil, ageYears: nil)
 					// The age wheel would show an age the photo no longer has.
 					if precision == .age { precision = .day }
 				}
@@ -124,7 +124,7 @@ struct PhotoDateEditorCard: View {
 				let shown = (draft.precision == .day ? draft.takenDay : nil) ?? draft.exifDay ?? today
 				return min(max(shown, earliest), today).startOfDay(in: calendar)
 			},
-			set: { mode.setPhotoDate(id: photoID, precision: .day, takenDay: CalendarDay(date: $0, calendar: calendar), ageYears: nil) })
+			set: { mode.editor.setPhotoDate(id: photoID, precision: .day, takenDay: CalendarDay(date: $0, calendar: calendar), ageYears: nil) })
 		// A photo may predate the birth, as an ultrasound does, but is never picked after today.
 		let range = earliest.startOfDay(in: calendar)...today.endOfDay(in: calendar)
 		return VStack(spacing: 8) {
@@ -136,7 +136,7 @@ struct PhotoDateEditorCard: View {
 			if !(draft.precision == .day && draft.takenDay == today) {
 				Button("Today") {
 					haptics.play(.selectionChanged)
-					mode.setPhotoDate(id: photoID, precision: .day, takenDay: today, ageYears: nil)
+					mode.editor.setPhotoDate(id: photoID, precision: .day, takenDay: today, ageYears: nil)
 				}
 				.buttonStyle(.bordered)
 				.buttonBorderShape(.capsule)
@@ -173,7 +173,7 @@ struct PhotoDateEditorCard: View {
 					let day = CalendarDay(year: monthGridYear, month: month, day: 1)
 					let isSelected = draft.precision == .month && draft.takenDay?.year == monthGridYear && draft.takenDay?.month == month
 					choice(symbols.indices.contains(month - 1) ? symbols[month - 1] : String(month), isSelected: isSelected) {
-						mode.setPhotoDate(id: photoID, precision: .month, takenDay: day, ageYears: nil)
+						mode.editor.setPhotoDate(id: photoID, precision: .month, takenDay: day, ageYears: nil)
 					}
 					.disabled(day > today || CalendarDay(year: earliest.year, month: earliest.month, day: 1) > day)
 				}
@@ -190,7 +190,7 @@ struct PhotoDateEditorCard: View {
 				LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
 					ForEach(Array(mode.photoYears.reversed()), id: \.self) { year in
 						choice(String(year), isSelected: draft.precision == .year && draft.takenDay?.year == year) {
-							mode.setPhotoDate(id: photoID, precision: .year, takenDay: CalendarDay(year: year, month: 1, day: 1), ageYears: nil)
+							mode.editor.setPhotoDate(id: photoID, precision: .year, takenDay: CalendarDay(year: year, month: 1, day: 1), ageYears: nil)
 						}
 						.id(year)
 					}
@@ -213,7 +213,7 @@ struct PhotoDateEditorCard: View {
 			get: { Self.clamped(draft.precision == .age ? draft.ageYears ?? selectedAge : selectedAge, to: mode.photoAges) },
 			set: { years in
 				selectedAge = years
-				mode.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: years)
+				mode.editor.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: years)
 			})
 		return VStack(spacing: 8) {
 			Picker("Age", selection: selection) {
@@ -228,7 +228,7 @@ struct PhotoDateEditorCard: View {
 			if draft.precision != .age {
 				Button("Set age") {
 					haptics.play(.selectionChanged)
-					mode.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: selectedAge)
+					mode.editor.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: selectedAge)
 				}
 				.buttonStyle(.bordered)
 				.buttonBorderShape(.capsule)

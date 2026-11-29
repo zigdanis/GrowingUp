@@ -2,7 +2,7 @@ import Foundation
 
 /// One photo on a person's timeline: the portrait picture the app shows, the original it is framed from, and when it was
 /// taken, as closely as anyone knows.
-public struct PersonPhoto: Equatable, Hashable, Sendable, Identifiable {
+public struct PersonPhoto: Codable, Equatable, Hashable, Sendable, Identifiable {
 	public var id: UUID
 	/// The portrait picture, in the image store.
 	public var appPicId: UUID
@@ -44,8 +44,6 @@ public struct PersonPhoto: Equatable, Hashable, Sendable, Identifiable {
 		self.addedAt = addedAt
 	}
 
-	public var isDated: Bool { precision != .none }
-
 	/// The day the photo's date starts on; nil for an undated photo. A month or a year starts on its first day, or on
 	/// `birthday` when the person was born in it; an age on the birthday that reaches it.
 	public func anchorDay(birthday: CalendarDay) -> CalendarDay? {
@@ -68,6 +66,26 @@ public struct PersonPhoto: Equatable, Hashable, Sendable, Identifiable {
 	/// The day the photo ranks by on the timeline: its anchor day, or for an undated photo the day it was added.
 	public func effectiveDay(birthday: CalendarDay, calendar: Calendar = .current) -> CalendarDay {
 		anchorDay(birthday: birthday) ?? CalendarDay(date: addedAt, calendar: calendar)
+	}
+}
+
+// MARK: - Pictures
+
+extension PersonPhoto {
+	/// The pictures the photo refers to: the portrait picture and its original, when there is one.
+	public var pictureIds: [UUID] {
+		[appPicId] + (originalPicId.map { [$0] } ?? [])
+	}
+
+	/// The photo with its pictures under the identifiers `rename` gives them; nil when its portrait picture gets none. A
+	/// framing that refers to an original that gets none goes with it.
+	public func renamingPictures(_ rename: (UUID) -> UUID?) -> PersonPhoto? {
+		guard let renamedAppPicId = rename(appPicId) else { return nil }
+		var photo = self
+		photo.appPicId = renamedAppPicId
+		photo.originalPicId = originalPicId.flatMap(rename)
+		if originalPicId != nil && photo.originalPicId == nil { photo.appPicCrop = nil }
+		return photo
 	}
 }
 

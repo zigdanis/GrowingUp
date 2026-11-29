@@ -21,12 +21,12 @@ enum TimeTravelFormat {
 	}
 
 	/// The month alone, such as "June 2021" or "июнь 2021 г.".
-	static func monthYear(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
+	private static func monthYear(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
 		format(day, locale: locale, calendar: calendar) { $0.month(.wide).year() }
 	}
 
 	/// The month in short, such as "Jun 2021", for a thumbnail's caption.
-	static func shortMonthYear(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
+	private static func shortMonthYear(_ day: CalendarDay, locale: Locale, calendar: Calendar) -> String {
 		format(day, locale: locale, calendar: calendar) { $0.month(.abbreviated).year() }
 	}
 

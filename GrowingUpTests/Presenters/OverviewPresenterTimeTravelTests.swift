@@ -18,7 +18,6 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 	func testAnotherDayCountsWholeDaysOverThatDay() {
 		let presenter = makePresenter()
 		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2025, month: 9, day: 15), today: today)
-		XCTAssertTrue(presenter.isShifted)
 		XCTAssertFalse(presenter.isUnborn)
 		XCTAssertEqual([presenter.primaryValue, presenter.primaryUnit, presenter.secondaryText], ["5", "years", "and 3 months"])
 		XCTAssertEqual(presenter.tickerText, "12 days · on September 15, 2025", "The days left, and the day in place of the seconds")
@@ -31,7 +30,6 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		let presenter = makePresenter()
 		presenter.tick(person: child, now: date(2025, 9, 15, 12, 7, 33), referenceDay: CalendarDay(year: 2022, month: 1, day: 1), today: today)
 		presenter.tick(person: child, now: date(2025, 9, 15, 12, 7, 33), referenceDay: nil, today: today)
-		XCTAssertFalse(presenter.isShifted)
 		XCTAssertEqual(presenter.tickerText, "12 days · 04:07:33")
 		XCTAssertEqual(presenter.birthdayText, "Birthday in 261 days")
 		XCTAssertEqual(presenter.footerText, "")

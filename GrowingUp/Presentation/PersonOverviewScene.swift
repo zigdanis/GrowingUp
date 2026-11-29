@@ -9,15 +9,11 @@ import SwiftUI
 struct PersonOverviewScene: View {
 	let person: Person
 	let isSelected: Bool
-	/// The day the viewer looks at; nil for the present, which ticks every second.
-	let referenceDay: CalendarDay?
-	let today: CalendarDay
-	/// The reference clock's calendar, whose time zone decides the day of a birth or a photo, as on the mosaic.
-	let calendar: Calendar
-	/// Whether the time ruler's dock is open over the page, which a tap on the page folds instead of editing.
-	let isDockOpen: Bool
-	/// Whether the time ruler shows only its clock button, which leaves the birthday line its place.
-	let isDockClosed: Bool
+	/// The day the viewer looks at, and the calendar that decides the day of a birth or a photo, as on the mosaic.
+	let clock: ReferenceClock
+	/// The time ruler's state: open over the page, a tap folds it instead of editing; closed to its clock button, it leaves
+	/// the birthday line its place.
+	let dock: TimeTravelDockState
 	let onDismissDock: () -> Void
 	/// Whether the viewer's edit mode lies over the pages, which the birthday haptics keep out of.
 	let isEditing: Bool
@@ -53,18 +49,14 @@ struct PersonOverviewScene: View {
 
 	init(
 		person: Person, isSelected: Bool, isEditing: Bool, configurator: SceneConfigurator, safeAreaInsets: EdgeInsets,
-		layout: PersonPageLayout, pageSize: CGSize, windowControlsWidth: CGFloat, referenceDay: CalendarDay?, today: CalendarDay,
-		calendar: Calendar, isDockOpen: Bool, isDockClosed: Bool, onDismissDock: @escaping () -> Void, onEdit: @escaping () -> Void,
-		onClose: @escaping () -> Void, onNext: (() -> Void)?,
+		layout: PersonPageLayout, pageSize: CGSize, windowControlsWidth: CGFloat, clock: ReferenceClock, dock: TimeTravelDockState,
+		onDismissDock: @escaping () -> Void, onEdit: @escaping () -> Void, onClose: @escaping () -> Void, onNext: (() -> Void)?,
 		onPrevious: (() -> Void)?
 	) {
 		self.person = person
 		self.isSelected = isSelected
-		self.referenceDay = referenceDay
-		self.today = today
-		self.calendar = calendar
-		self.isDockOpen = isDockOpen
-		self.isDockClosed = isDockClosed
+		self.clock = clock
+		self.dock = dock
 		self.onDismissDock = onDismissDock
 		self.isEditing = isEditing
 		self.onEdit = onEdit
@@ -76,7 +68,7 @@ struct PersonOverviewScene: View {
 		self.pageSize = pageSize
 		self.windowControlsWidth = windowControlsWidth
 		now = configurator.now
-		_presenter = State(initialValue: OverviewPresenter(loadImage: configurator.loadImage, calendar: calendar))
+		_presenter = State(initialValue: OverviewPresenter(loadImage: configurator.loadImage, calendar: clock.calendar))
 	}
 
 	var body: some View {
@@ -120,7 +112,7 @@ struct PersonOverviewScene: View {
 		// While the time ruler's dock is open, the first tap only folds it, as a tap beside a menu does.
 		.contentShape(Rectangle())
 		.onTapGesture {
-			if isDockOpen { onDismissDock() } else { edit() }
+			if dock == .open { onDismissDock() } else { edit() }
 		}
 		.onChange(of: presenter.celebrationID) { _, celebration in
 			let started = reduceMotion ? nil : Date()
@@ -139,7 +131,7 @@ struct PersonOverviewScene: View {
 			burstStarted = nil
 			stopCelebrating()
 		}
-		.task(id: PersonPictureCandidates.ids(of: person, on: referenceDay, calendar: calendar)) {
+		.task(id: PersonPictureCandidates.ids(of: person, on: referenceDay, calendar: clock.calendar)) {
 			await presenter.load(person: person, referenceDay: referenceDay)
 		}
 		.onChange(of: isSelected) { _, selected in
@@ -166,7 +158,7 @@ struct PersonOverviewScene: View {
 		}
 		.onDisappear {
 			stopCelebrating()
-			presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: today, isSelected: false)
+			presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: clock.today, isSelected: false)
 		}
 		// Restart with every saved change so the ticking loop never reads a stale birthday or celebration choice. Only the
 		// shown page in the present ticks every second.
@@ -179,17 +171,19 @@ struct PersonOverviewScene: View {
 		}
 	}
 
+	private var referenceDay: CalendarDay? { clock.day }
+
 	private var ticksLive: Bool { isSelected && referenceDay == nil }
 
 	/// Whether the caption shows: never over the open dock, and when it names a photo, only once that photo is on screen,
 	/// so a photo that failed to load never gets a date under the monogram. Before birth it names the day of birth.
 	private var showsCaption: Bool {
-		guard !isDockOpen, !presenter.footerText.isEmpty else { return false }
+		guard dock != .open, !presenter.footerText.isEmpty else { return false }
 		return presenter.isUnborn || (presenter.activePhotoID != nil && !presenter.showsMonogram)
 	}
 
 	private func tick(_ person: Person) {
-		presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: today, isSelected: isSelected)
+		presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: clock.today, isSelected: isSelected)
 	}
 
 	/// Turns the page into its edit mode, which the celebration does not carry into.
@@ -217,12 +211,12 @@ struct PersonOverviewScene: View {
 			// Second after the card: the age takes the height the card leaves, scrolling when it does not fit.
 			.layoutPriority(1)
 			Spacer(minLength: 24)
-			if referenceDay == nil, isDockClosed, person.celebratesBirthdays {
+			if referenceDay == nil, dock == .closed, person.celebratesBirthdays {
 				// At the largest text sizes the countdown wraps and the line grows rather than truncating it. It stops short of
 				// the clock button across from it.
 				BirthdayLine(birthdayText: presenter.birthdayText, isShown: isSelected)
 					.padding(.leading, 24)
-					.padding(.trailing, 24 + TimeTravelClockButton.diameter)
+					.padding(.trailing, 24 + GlassCircleButton.diameter)
 					.padding(.bottom, 16)
 					// The line gets its full height first, ahead of the age above it.
 					.layoutPriority(2)
@@ -256,7 +250,7 @@ struct PersonOverviewScene: View {
 			name: person.name, primaryValue: presenter.primaryValue, primaryUnit: presenter.primaryUnit,
 			secondaryText: presenter.secondaryText, tickerText: presenter.tickerText, accessibilityAge: presenter.accessibilityAge,
 			isShown: isSelected, isLarge: layout != .phone && UIDevice.current.userInterfaceIdiom == .pad, isUnborn: presenter.isUnborn,
-			isShifted: presenter.isShifted
+			isShifted: referenceDay != nil
 		)
 		// VoiceOver reaches edit mode and the mosaic through the age, the page's main element; activating it edits,
 		// like a tap anywhere on the page.
