@@ -51,12 +51,8 @@ extension PersonEditModePresenter {
 		TimeTravelFormat.shortPhotoDate(precision: .age, takenDay: nil, ageYears: years, locale: locale, calendar: calendar)
 	}
 
-	/// The ages a photo can be dated at: up to the person's age today, which moves on at midnight while edit mode stays
-	/// open, and never beyond `PersonPhoto.maximumAgeYears`, which no save accepts.
-	var photoAges: ClosedRange<Int> {
-		let years = calendar.dateComponents([.year], from: editor.birthday, to: editor.photoToday.endOfDay(in: calendar)).year ?? 0
-		return 0...min(max(0, years), PersonPhoto.maximumAgeYears)
-	}
+	/// The ages a photo can be dated at: up to the person's age today; see `PersonEditorPresenter.maximumPhotoAge`.
+	var photoAges: ClosedRange<Int> { 0...editor.maximumPhotoAge }
 
 	/// The earliest day a photo can be dated on, ten months before birth, as for an ultrasound.
 	var earliestPhotoDay: CalendarDay {

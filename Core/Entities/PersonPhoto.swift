@@ -102,25 +102,33 @@ public struct PersonPhoto: Equatable, Hashable, Sendable, Identifiable {
 			return nil
 		}
 	}
+
+	/// Whether the photo is dated by a month, a year or an age that starts after `today`, a date nobody can know yet, as
+	/// an age the person has not reached. A photo dated to the day never is: a capture day taken east of here can be
+	/// ahead of today here.
+	public func hasApproximateDateAhead(of today: CalendarDay, birthday: CalendarDay, calendar: Calendar = .current) -> Bool {
+		guard precision != .day, let day = unclampedAnchorDay(birthday: birthday, calendar: calendar) else { return false }
+		return day > today
+	}
 }
 
 // MARK: - Timeline order
 
 extension PersonPhoto {
-	/// A photo with the day it ranks by on the timeline; see `chronology(of:birthday:today:calendar:)`.
+	/// A photo with the day it ranks by on the timeline; see `chronology(of:birthday:calendar:)`.
 	private typealias Anchored = (photo: PersonPhoto, day: CalendarDay)
 
 	/// `photos` in the order a timeline shows them: dated photos from the earliest, by the day they rank by and then by
 	/// when they were added, followed by undated photos in the order they were added.
 	///
-	/// A photo dated to the day ranks by the day it was taken rather than the day it shows from, so photos taken ahead of
-	/// today east of here still follow the days they were taken, and midnight never reorders them. A month, a year or an
-	/// age that lies ahead of `today`, as an age does once the birthday moves later, ranks as today, as it shows from it,
-	/// so it never outranks a photo taken today; see `chronology(of:birthday:today:calendar:)`.
+	/// Every dated photo ranks by `unclampedAnchorDay(birthday:calendar:)`, the day it was taken or starts from, even one
+	/// ahead of today, as a capture day taken east of here can be. The order is therefore the same on every day: `today`
+	/// is accepted for symmetry with the other methods and does not change it; see
+	/// `chronology(of:birthday:calendar:)`.
 	public static func timeline(
-		of photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current
+		of photos: [PersonPhoto], birthday: CalendarDay, today _: CalendarDay, calendar: Calendar = .current
 	) -> [PersonPhoto] {
-		let (dated, undated) = chronology(of: photos, birthday: birthday, today: today, calendar: calendar)
+		let (dated, undated) = chronology(of: photos, birthday: birthday, calendar: calendar)
 		return dated.map(\.photo) + undated
 	}
 
@@ -131,13 +139,14 @@ extension PersonPhoto {
 	/// counts as taken today, when it was added, so a photo dated earlier, such as a baby photo added later, never
 	/// replaces it or its widget picture, while one dated today and added after it does.
 	///
-	/// Among photos that all show from today, the one taken latest stands for the person, even on a day ahead of today,
-	/// as a capture day taken east of here can be: it is already the latest today, so midnight never hands its place,
-	/// and the widget's, to another photo.
+	/// Apart from the `.legacy` photo, the answer is the same on every day: dated photos rank by the day they were taken
+	/// or start from, even one ahead of today, so midnight never hands the place of the latest photo, or the widget's, to
+	/// another one. The editor and the stores keep a month, a year or an age from lying ahead of today; see
+	/// `AddPersonParameters.savedTimeline(replacing:storedBirthday:now:calendar:)`.
 	public static func primary(
 		of photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar = .current
 	) -> PersonPhoto? {
-		let (dated, undated) = chronology(of: photos, birthday: birthday, today: today, calendar: calendar)
+		let (dated, undated) = chronology(of: photos, birthday: birthday, calendar: calendar)
 		return primary(dated: dated, undated: undated, today: today)
 	}
 
@@ -171,7 +180,7 @@ extension PersonPhoto {
 		calendar: Calendar = .current
 	) -> PersonPhoto? {
 		guard referenceDay >= birthday, !photos.isEmpty else { return nil }
-		let (dated, undated) = chronology(of: photos, birthday: birthday, today: today, calendar: calendar)
+		let (dated, undated) = chronology(of: photos, birthday: birthday, calendar: calendar)
 		guard referenceDay < today else { return primary(dated: dated, undated: undated, today: today) }
 		// Before today, a photo taken by `referenceDay` is one that shows from it.
 		if let taken = dated.last(where: { $0.day <= referenceDay }) { return taken.photo }
@@ -181,18 +190,17 @@ extension PersonPhoto {
 	/// The dated photos in timeline order with the days they rank by, and the undated ones in the order they were added.
 	/// A photo whose precision lacks the value it needs counts as undated.
 	///
-	/// A photo dated to the day ranks by the day it was taken, even one ahead of `today`, as a capture day taken east of
-	/// here can be, so it keeps its place across midnight. A month, a year or an age ranks by the day it shows from, never
-	/// later than `today`: one that fell ahead of today, as an age does once the birthday moves later, shows from today
-	/// like a photo taken today, and the one added last of them stands for the person.
+	/// Every dated photo ranks by `unclampedAnchorDay(birthday:calendar:)`, never by a day clamped to today: a day that
+	/// moved with the clock would carry a photo ahead of today past the others one midnight after another, and the app,
+	/// which saved its main picture on one day, and the widget, which reads the timeline on the next, would disagree.
 	private static func chronology(
-		of photos: [PersonPhoto], birthday: CalendarDay, today: CalendarDay, calendar: Calendar
+		of photos: [PersonPhoto], birthday: CalendarDay, calendar: Calendar
 	) -> (dated: [Anchored], undated: [PersonPhoto]) {
 		var dated: [Anchored] = []
 		var undated: [PersonPhoto] = []
 		for photo in photos {
 			if let day = photo.unclampedAnchorDay(birthday: birthday, calendar: calendar) {
-				dated.append((photo, photo.precision == .day ? day : min(day, today)))
+				dated.append((photo, day))
 			} else {
 				undated.append(photo)
 			}

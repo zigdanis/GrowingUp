@@ -111,7 +111,7 @@ final class PersonEditorPresenter {
 		set {
 			let calendar = Calendar.current
 			guard birthTimeIsKnown else {
-				birthday = clamped(calendar.startOfDay(for: newValue))
+				setBirthday(calendar.startOfDay(for: newValue))
 				return
 			}
 			let time = calendar.dateComponents([.hour, .minute, .second], from: birthday)
@@ -156,7 +156,14 @@ final class PersonEditorPresenter {
 
 	private func updateBirthday(day: Date, hour: Int, minute: Int, second: Int) {
 		guard let date = Calendar.current.date(bySettingHour: hour, minute: minute, second: second, of: day) else { return }
+		setBirthday(date)
+	}
+
+	/// Moves the birthday to `date`, kept in the past, and brings any age a photo is dated at that the person has not
+	/// reached with it down to the age they are today; see `keepPhotoAgesReached()`.
+	private func setBirthday(_ date: Date) {
 		birthday = clamped(date)
+		keepPhotoAgesReached()
 	}
 
 	/// Keeps the birthday in the past; an unknown time stays at midnight.

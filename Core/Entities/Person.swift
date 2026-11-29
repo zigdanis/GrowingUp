@@ -99,7 +99,7 @@ public struct Person: Equatable, Hashable, Sendable {
 	}
 
 	public var dayOfBirth: Date {
-		let dayComponents = Calendar.current.dateComponents([.year, .month, .day], from: birthday)
+		let dayComponents = Calendar.current.dateComponents([.era, .year, .month, .day], from: birthday)
 		return Calendar.current.date(from: dayComponents) ?? Date()
 	}
 

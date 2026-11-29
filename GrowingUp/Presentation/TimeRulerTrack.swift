@@ -99,13 +99,15 @@ struct TimeRulerTrack<Ticks: View>: View {
 		// At rest the scale settles on its day; one that lost the day mid-fling, to the other scale or to a ruler no longer
 		// active, stops at once and follows it.
 		.onChange(of: isDriving) { _, driving in
-			if !driving { follow(target, animated: !followsInstantly && !isDecelerating) }
+			if !driving { follow(target, animated: !followsInstantly && !isDecelerating, force: isDecelerating) }
 		}
 	}
 
-	private func follow(_ newTarget: CGFloat, animated: Bool) {
+	/// Scrolls the scale to `newTarget`; one already within half a point of it stays, unless `force`, as a fling that
+	/// still moves must be stopped by a scroll even that close, or it drifts on past its day.
+	private func follow(_ newTarget: CGFloat, animated: Bool, force: Bool = false) {
 		followedDay = day
-		guard abs(newTarget - offset) > 0.5 else { return }
+		guard force || abs(newTarget - offset) > 0.5 else { return }
 		if animated, !reduceMotion {
 			withAnimation(.snappy(duration: 0.35)) { position.scrollTo(point: CGPoint(x: newTarget, y: 0)) }
 		} else {

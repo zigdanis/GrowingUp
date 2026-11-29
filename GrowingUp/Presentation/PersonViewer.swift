@@ -53,6 +53,8 @@ struct PersonViewer: View {
 		.onChange(of: editMode != nil || presenter.isAddingPerson) { _, isCovered in
 			if isCovered { isShowingTimeCalendar = false }
 		}
+		// So does a widget link to another person while the viewer is already open: their page opens without it.
+		.onChange(of: presenter.selectedID) { _, _ in isShowingTimeCalendar = false }
 		.background { keyboardCommands }
 		.animation(.easeInOut(duration: 0.25), value: editMode != nil)
 		.animation(.easeInOut(duration: 0.25), value: presenter.isAddingPerson)

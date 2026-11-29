@@ -71,7 +71,7 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		XCTAssertEqual(mia.photo(for: day(2020, 7, 1), today: today, calendar: calendar), baby, "Scrubbing back shows the baby photo")
 		XCTAssertEqual(mia.photo(for: day(2020, 4, 1), today: today, calendar: calendar), legacy, "Before the first dated photo")
 		let future = photo(.day, on: day(2030, 1, 1), added: 100)
-		XCTAssertEqual(person([legacy, future]).primaryPhoto(today: today, calendar: calendar), future, "Clamped to today, added later")
+		XCTAssertEqual(person([legacy, future]).primaryPhoto(today: today, calendar: calendar), future, "Ranked by its own day, ahead of today")
 	}
 
 	func testAPhotoTakenTodayReplacesTheLegacyPhoto() {
@@ -273,13 +273,43 @@ final class PersonPhotoTimelineTests: XCTestCase {
 	}
 }
 
-/// Ages ahead of today, and ages on calendars whose years are not Gregorian ones.
+/// A primary photo midnight never changes, and ages on calendars whose years are not Gregorian ones.
 extension PersonPhotoTimelineTests {
-	// MARK: - An age ahead of today
+	// MARK: - Midnight never changes the primary photo
 
-	/// Dated at six while the person is six, then the birthday moves a year later, so they are five and the age lies ahead:
-	/// it shows from today, like the photo taken today and added after it, which stays primary.
-	func testAnAgeAheadOfTodayAfterAYoungerBirthdayNeverOutranksAPhotoTakenToday() {
+	/// A photo taken in Tokyo the day after today here, an age reached this year, a month, a year and a day here: the one
+	/// that stands for the person is the same today, tomorrow and a month on, and so is the order of the timeline, so the
+	/// app, which saved its main picture today, and the widget, which reads the timeline tomorrow, agree.
+	func testThePrimaryPhotoAndTheTimelineAreTheSameOnEveryLaterDay() {
+		let yesterday = photo(.day, on: day(2026, 11, 27), added: 6)
+		let atSix = photo(.age, age: 6, added: 5)
+		let november = photo(.month, on: day(2026, 11, 1), added: 4)
+		let thisYear = photo(.year, on: day(2026, 1, 1), added: 3)
+		let takenToday = photo(.day, on: today, added: 1)
+		let tokyo = photo(.day, on: day(2026, 11, 29), added: 2)
+		let screenshot = photo(.none, added: 7)
+		let photos = [yesterday, atSix, november, thisYear, takenToday, tokyo, screenshot]
+		let later = [today.adding(days: 1), today.adding(days: 30)]
+
+		XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: birthday, today: today, calendar: calendar), tokyo)
+		XCTAssertEqual(PersonPhoto.primary(of: photos.filter { $0 != tokyo }, birthday: birthday, today: today, calendar: calendar), takenToday)
+		for subset in [photos, photos.filter { $0 != tokyo }, photos.filter { $0 != tokyo && $0 != takenToday }, [atSix, thisYear]] {
+			let primary = PersonPhoto.primary(of: subset, birthday: birthday, today: today, calendar: calendar)
+			let timeline = PersonPhoto.timeline(of: subset, birthday: birthday, today: today, calendar: calendar)
+			for laterDay in later {
+				XCTAssertEqual(PersonPhoto.primary(of: subset, birthday: birthday, today: laterDay, calendar: calendar), primary, "\(laterDay)")
+				XCTAssertEqual(PersonPhoto.timeline(of: subset, birthday: birthday, today: laterDay, calendar: calendar), timeline, "\(laterDay)")
+			}
+		}
+		XCTAssertEqual(
+			PersonPhoto.timeline(of: photos, birthday: birthday, today: today, calendar: calendar),
+			[thisYear, atSix, november, yesterday, takenToday, tokyo, screenshot])
+	}
+
+	/// Dated at six while the person is six, then the birthday moves a year later, as a store written before the editor
+	/// brought such an age down could hold: the age ranks by the birthday that reaches it, in March, so it stays where it
+	/// is from one midnight to the next rather than creep past the photo taken today one day and stay there.
+	func testAnAgeAheadOfTodayRanksByItsOwnDayOnEveryDay() {
 		let atSix = photo(.age, age: 6, added: 1)
 		let takenToday = photo(.day, on: today, added: 2)
 		let baby = photo(.day, on: day(2021, 6, 1), added: 3)
@@ -288,19 +318,21 @@ extension PersonPhotoTimelineTests {
 
 		let younger = day(2021, 3, 15)
 		XCTAssertEqual(atSix.unclampedAnchorDay(birthday: younger, calendar: calendar), day(2027, 3, 15), "Six lies ahead now")
-		XCTAssertEqual(
-			PersonPhoto.primary(of: photos, birthday: younger, today: today, calendar: calendar), takenToday,
-			"The photo taken today, added after the age, still stands for the person")
-		XCTAssertEqual(PersonPhoto.timeline(of: photos, birthday: younger, today: today, calendar: calendar), [baby, atSix, takenToday])
-		XCTAssertEqual(PersonPhoto.photo(on: today, of: photos, birthday: younger, today: today, calendar: calendar), takenToday)
+		XCTAssertTrue(atSix.hasApproximateDateAhead(of: today, birthday: younger, calendar: calendar), "No save accepts it so")
+		XCTAssertFalse(atSix.hasApproximateDateAhead(of: today, birthday: birthday, calendar: calendar))
+		XCTAssertFalse(photo(.day, on: day(2026, 11, 29)).hasApproximateDateAhead(of: today, birthday: younger, calendar: calendar))
+		for laterDay in [today, today.adding(days: 1), today.adding(days: 30), day(2027, 3, 15)] {
+			XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: younger, today: laterDay, calendar: calendar), atSix, "\(laterDay)")
+			XCTAssertEqual(PersonPhoto.timeline(of: photos, birthday: younger, today: laterDay, calendar: calendar), [baby, takenToday, atSix])
+		}
 		XCTAssertEqual(
 			PersonPhoto.photo(on: day(2026, 11, 27), of: photos, birthday: younger, today: today, calendar: calendar), baby,
 			"Yesterday still shows the photo taken by then")
 
-		let tomorrow = photo(.day, on: day(2026, 11, 29), added: 0)
+		let atFive = photo(.age, age: 5, added: 1, id: atSix.id)
 		XCTAssertEqual(
-			PersonPhoto.primary(of: photos + [tomorrow], birthday: younger, today: today, calendar: calendar), tomorrow,
-			"A capture day taken east of here, ahead of today, keeps its own day")
+			PersonPhoto.primary(of: [takenToday, atFive, baby], birthday: younger, today: today, calendar: calendar), takenToday,
+			"Brought down to the age reached, the photo taken today stands for the person")
 	}
 
 	// MARK: - Other calendars

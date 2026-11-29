@@ -70,6 +70,9 @@ final class MosaicPicturesPresenter {
 	///
 	/// A newer load supersedes this one: from then on this one publishes nothing, so an older photo, monogram or removed
 	/// person never comes back over the newer ones, however fast the time ruler moves.
+	///
+	/// A tile with no photo to show on that day, as before the person was born, drops the photo it shows at once, before
+	/// the tiles ahead of it have loaded, so the person never shows before their birth while their monogram is drawn.
 	func load(_ persons: [Person], referenceDay: CalendarDay? = nil, today: CalendarDay? = nil) async {
 		let today = today ?? .today(calendar: calendar)
 		report.begin(persons, at: uptime())
@@ -79,9 +82,16 @@ final class MosaicPicturesPresenter {
 		listedDay = (referenceDay, today)
 		let listed = Set(persons.map(\.id))
 		pictures = pictures.filter { listed.contains($0.key) }
-		for person in persons {
+		let candidatesByPerson = persons.map { person in
+			PersonPictureCandidates.ids(of: person, on: referenceDay, today: today, calendar: calendar).filter { !failedPictures.contains($0) }
+		}
+		for (person, candidates) in zip(persons, candidatesByPerson) where candidates.isEmpty && pictures[person.id]?.pictureID != nil {
+			pictures[person.id] = nil
+		}
+		for (person, candidates) in zip(persons, candidatesByPerson) {
+			// A picture that failed for a tile ahead of this one is not asked for again.
+			let candidates = candidates.filter { !failedPictures.contains($0) }
 			// A cached fallback must not hide a new preferred picture, and a renamed person needs a new monogram.
-			let candidates = PersonPictureCandidates.ids(of: person, on: referenceDay, today: today, calendar: calendar).filter { !failedPictures.contains($0) }
 			if let current = pictures[person.id], current.pictureID == candidates.first, current.pictureID != nil || current.name == person.name {
 				continue
 			}

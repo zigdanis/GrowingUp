@@ -261,3 +261,46 @@ extension BackupCodecTests {
 			"and stays primary the next day")
 	}
 }
+
+/// A backup whose main picture is not the photo that stands for the person, as an earlier version could save one.
+extension BackupCodecTests {
+	/// Saved by an earlier version that ranked an age ahead of today as today: the photo taken today was the main picture,
+	/// though the age, which ranks by its own day now, stands for the person. Restored, both the main and the widget
+	/// pictures are the age photo's, so the app and the widget show the same photo; a circle framed from the main
+	/// picture's own photo stays.
+	func testARestoreHandsBothPicturesToThePhotoThatStandsForThePerson() throws {
+		var calendar = Calendar(identifier: .gregorian)
+		calendar.timeZone = .gmt
+		let today = CalendarDay(year: 2026, month: 11, day: 28)
+		let born = calendar.date(from: DateComponents(year: 2021, month: 3, day: 15, hour: 12))!
+		let atSix = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .age, ageYears: 6, source: .manual,
+			addedAt: Date(timeIntervalSince1970: 1_700_000_000))
+		let takenToday = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: PhotoCrop(minX: 0.1, minY: 0, width: 0.8, height: 1),
+			precision: .day, takenDay: today, source: .exif, exifDay: today, addedAt: Date(timeIntervalSince1970: 1_795_867_200))
+		let widgetCrop = PhotoCrop(minX: 0.2, minY: 0.1, width: 0.5, height: 0.375)
+		let person = BackupPerson(
+			Person(
+				id: UUID(), name: "Mia", birthday: born, appPicId: takenToday.appPicId, widgetPicId: UUID(), isOnWidget: true,
+				createdDate: born, originalPicId: takenToday.originalPicId, appPicCrop: takenToday.appPicCrop, widgetPicCrop: widgetCrop,
+				photos: [atSix, takenToday]))
+		let birthDay = CalendarDay(date: born, calendar: calendar)
+		XCTAssertEqual(PersonPhoto.primary(of: [atSix, takenToday], birthday: birthDay, today: today, calendar: calendar), atSix)
+
+		let restored = try person.restorable(today: today, calendar: calendar)
+
+		XCTAssertEqual(restored.appPicId, atSix.appPicId)
+		XCTAssertEqual(restored.originalPicId, atSix.originalPicId)
+		XCTAssertEqual(restored.appPicCrop, atSix.appPicCrop)
+		XCTAssertEqual(restored.widgetPicId, atSix.appPicId, "The widget shows the same photo as the app")
+		XCTAssertNil(restored.widgetPicCrop, "The circle framed from the photo taken today goes with it")
+
+		var consistent = person
+		consistent.photos = [BackupPersonPhoto(takenToday)]
+		let kept = try consistent.restorable(today: today, calendar: calendar)
+		XCTAssertEqual(kept.appPicId, takenToday.appPicId)
+		XCTAssertEqual(kept.widgetPicId, person.widgetPicId, "A circle framed from the primary photo itself stays")
+		XCTAssertEqual(kept.widgetPicCrop, widgetCrop)
+	}
+}

@@ -186,16 +186,62 @@ final class PersonEditorTimelineTests: XCTestCase {
 			"On the timeline it stands at today here until today catches up")
 	}
 
-	func testAnAgeIsKeptWithinAnyRealOne() async throws {
+	func testAnAgeIsKeptWithinTheAgesThePersonHasReached() async throws {
 		let editor = await newPersonEditor()
 		editor.addPhoto(framed(), from: .photos)
 		let id = try XCTUnwrap(editor.selectedPhotoID)
+		XCTAssertEqual(editor.maximumPhotoAge, 8, "Born in March 2018")
 		editor.updatePhotoDate(id: id, precision: .age, takenDay: nil, ageYears: 250, source: .manual)
-		XCTAssertEqual(editor.selectedPhoto?.ageYears, PersonPhoto.maximumAgeYears)
+		XCTAssertEqual(editor.selectedPhoto?.ageYears, 8, "No age the person has not reached")
 		editor.updatePhotoDate(id: id, precision: .age, takenDay: nil, ageYears: -3, source: .manual)
 		XCTAssertEqual(editor.selectedPhoto?.ageYears, 0)
 		editor.updatePhotoDate(id: id, precision: .age, takenDay: nil, ageYears: nil, source: .manual)
 		XCTAssertEqual(editor.selectedPhoto?.ageYears, 0, "An age without years changes nothing")
+	}
+
+	/// Born in March 2020, with a photo dated at six and one taken today: the birthday moves to March 2021, so the person is
+	/// five, and the photo at six comes down to five rather than lie ahead of today, where it would outrank the photo taken
+	/// today; that one stays primary today and tomorrow, and the widget picture with it, and the save is accepted.
+	func testAYoungerBirthdayBringsAnAgeAheadOfTodayDownToTheAgeReached() async throws {
+		let calendar = Calendar.autoupdatingCurrent
+		let today = CalendarDay.today(now: now, calendar: calendar)
+		let atSix = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .age, ageYears: 6, source: .manual,
+			addedAt: now.addingTimeInterval(-60))
+		let takenToday = PersonPhoto(
+			id: UUID(), appPicId: UUID(), originalPicId: UUID(), appPicCrop: .whole, precision: .day, takenDay: today, source: .exif,
+			exifDay: today, addedAt: now)
+		var person = storedPerson(photos: [atSix, takenToday])
+		person.birthday = Calendar.current.date(from: DateComponents(year: 2020, month: 3, day: 2))!
+		person.widgetPicId = UUID()
+		let gateway = PersonsGatewaySpy()
+		gateway.editPersonResultToBeReturned = .success(person)
+		let editor = SceneConfigurator(gateway: gateway, now: { [now] in now }).editor(person: person, onMutation: { _ in })
+		await editor.load()
+		XCTAssertEqual(editor.primaryPhotoID, takenToday.id)
+		let widget = editor.widgetImage
+
+		editor.dayOfBirth = Calendar.current.date(from: DateComponents(year: 2021, month: 3, day: 2))!
+
+		XCTAssertEqual(editor.maximumPhotoAge, 5)
+		XCTAssertEqual(editor.photos.first { $0.id == atSix.id }?.ageYears, 5, "Six, not reached yet, comes down to five")
+		XCTAssertEqual(editor.primaryPhotoID, takenToday.id, "The photo taken today still stands for the person")
+		XCTAssertEqual(editor.widgetImage, widget, "and the widget picture stays with it")
+		let photos = editor.photos.map(\.photo)
+		for day in [today, today.adding(days: 1)] {
+			XCTAssertEqual(PersonPhoto.primary(of: photos, birthday: editor.birthDay, today: day, calendar: calendar)?.id, takenToday.id, "\(day)")
+		}
+		XCTAssertFalse(photos.contains { $0.hasApproximateDateAhead(of: today, birthday: editor.birthDay, calendar: calendar) })
+
+		editor.dayOfBirth = Calendar.current.date(from: DateComponents(year: 2020, month: 3, day: 2))!
+		XCTAssertEqual(editor.photos.first { $0.id == atSix.id }?.ageYears, 5, "An older birthday leaves the age as it is")
+		editor.dayOfBirth = Calendar.current.date(from: DateComponents(year: 2021, month: 3, day: 2))!
+
+		let saved = await editor.save()
+		XCTAssertTrue(saved)
+		let parameters = try XCTUnwrap(gateway.addPersonParameters)
+		XCTAssertNoThrow(try parameters.savedTimeline(replacing: person.photos, storedBirthday: person.birthday, now: now, calendar: calendar))
+		XCTAssertEqual(parameters.photos?.first { $0.id == atSix.id }?.ageYears, 5)
 	}
 
 	// MARK: - Helpers

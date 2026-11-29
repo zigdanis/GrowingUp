@@ -83,12 +83,17 @@ extension CoreDataPerson {
 	/// see `PersonPhoto.settlingLegacy`. A timeline beyond `Constants.photosPerPersonLimit` photos, or with a date no
 	/// photo can have, throws before anything changes.
 	public func populate(with parameters: AddPersonParameters, now: Date = Date(), calendar: Calendar = .current) throws {
-		let drafts = try parameters.savedTimeline(replacing: storedPhotos, now: now, calendar: calendar).map(\.photo)
-		let birthday = CalendarDay(date: parameters.combinedDate(), calendar: calendar)
+		let current = storedPhotos
+		// A new record has no birthday yet, and no photos to keep.
+		let drafts = try parameters.savedTimeline(
+			replacing: current, storedBirthday: current.isEmpty ? nil : birthdate, now: now, calendar: calendar
+		).map(\.photo)
+		let combined = parameters.combinedDate(in: calendar)
+		let birthday = CalendarDay(date: combined, calendar: calendar)
 		let today = CalendarDay.today(now: now, calendar: calendar)
 		let timeline = PersonPhoto.settlingLegacy(drafts, birthday: birthday, today: today, calendar: calendar)
 		name = parameters.name
-		birthdate = parameters.combinedDate()
+		birthdate = combined
 		widgetPicId = parameters.widgetImage?.id.uuidString
 		widgetPicCrop = parameters.widgetImage?.crop?.storedValue
 		celebratesBirthdays = parameters.celebratesBirthdays

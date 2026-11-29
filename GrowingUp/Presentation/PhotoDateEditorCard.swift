@@ -137,7 +137,9 @@ struct PhotoDateEditorCard: View {
 				.datePickerStyle(.graphical)
 				.labelsHidden()
 				.accessibilityIdentifier("editor.photoDate.day")
-			// A tap on the day the calendar shows changes nothing, so today has its own button unless it is the date.
+			// A tap on the day the calendar shows changes nothing, so today has its own button unless it is the date. A capture
+			// day taken east of here, ahead of today, shows as today on the calendar, where a tap could not date the photo
+			// today; the button, shown for it as for any other date, does in one tap.
 			if !(draft.precision == .day && draft.takenDay == today) {
 				Button("Today") {
 					haptics.play(.selectionChanged)

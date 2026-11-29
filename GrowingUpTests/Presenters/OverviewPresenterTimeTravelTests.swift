@@ -299,3 +299,30 @@ extension OverviewPresenterTimeTravelTests {
 		XCTAssertEqual(mode.startingAge(of: PersonPhotoDraft(dayPhoto)), 27, "A photo taken on the anniversary starts the wheel at it")
 	}
 }
+
+/// Ages on the Japanese calendar, whose years restart with each era.
+extension OverviewPresenterTimeTravelTests {
+	/// Born on June 15, 1990, Heisei 2, and looked at on June 15, 2025, Reiwa 7: the person is 35, not the 5 years from
+	/// Reiwa 2, 2020, that the year would name without its era, and the page names the anniversary.
+	func testTheAgeCountsAcrossTheErasOfTheJapaneseCalendar() {
+		var japanese = Calendar(identifier: .japanese)
+		japanese.timeZone = TimeZone(secondsFromGMT: 0)!
+		let english = Locale(identifier: "en")
+		let born = person(born: date(1990, 6, 15, 8))
+		let anniversary = CalendarDay(year: 2025, month: 6, day: 15)
+		let end = anniversary.endOfDay(in: japanese)
+		XCTAssertEqual(AgeCalculator.ageComponents(from: born.birthday, to: end, calendar: japanese).year, 35)
+		let summary = AgeSummary(birthday: born.birthday, now: end, finestUnit: .days, calendar: japanese)
+		XCTAssertEqual(summary.primary, AgeUnitValue(value: 35, unit: .years))
+		XCTAssertEqual(born.birthDay(in: japanese).adding(years: 35, calendar: japanese), anniversary)
+
+		let presenter = OverviewPresenter(loadImage: { _ in UIImage() }, calendar: japanese, locale: english)
+		presenter.tick(person: born, now: now, referenceDay: anniversary, today: today)
+		XCTAssertEqual([presenter.primaryValue, presenter.primaryUnit, presenter.secondaryText], ["35", "years", "Turned 35 years old 🎂"])
+		presenter.tick(person: born, now: date(2025, 6, 15, 15))
+		XCTAssertEqual([presenter.primaryValue, presenter.primaryUnit], ["35", "years"], "The present counts the same years")
+		XCTAssertEqual(presenter.secondaryText, "Turns 35 years old today 🎂")
+		presenter.tick(person: born, now: date(2025, 6, 20, 12))
+		XCTAssertEqual(presenter.birthdayText, "Birthday in 360 days", "The next birthday falls in Reiwa 8, 2026, not Reiwa 2")
+	}
+}

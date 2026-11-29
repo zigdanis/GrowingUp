@@ -230,6 +230,8 @@
 		091BEEB5223D61F600A3D057 /* PersonsGatewaySpy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 091BEEB4223D61F600A3D057 /* PersonsGatewaySpy.swift */; };
 		0929F1EB2259120300212F29 /* CachePersonsGatewayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0929F1EA2259120300212F29 /* CachePersonsGatewayTests.swift */; };
 		EF2F84967F0E69D7DA5AAB6D /* CachePersonsGatewayLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8E7D9F0A52151168A9BA682 /* CachePersonsGatewayLibraryTests.swift */; };
+		6C9B93B0731B05DE6E7774FF /* CachePersonsGatewayStaleEditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7456729A403FE3E358420B26 /* CachePersonsGatewayStaleEditTests.swift */; };
+		4EEFEC187489F599A5BD2C40 /* CachePersonsGatewayPhotoDateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E43E6DD36F455BD27A3FCCAB /* CachePersonsGatewayPhotoDateTests.swift */; };
 		092C32D322612AC70067B2DB /* DisplayPersonsUseCaseSpy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 092C32D222612AC70067B2DB /* DisplayPersonsUseCaseSpy.swift */; };
 		092F4190226F9A370049E29E /* Logging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 092C32CC226129310067B2DB /* Logging.swift */; };
 		094145FF2222CD2F0035D0E6 /* Core.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 09051B5621C55EB6008A99C6 /* Core.framework */; };
@@ -820,6 +822,8 @@
 		091BEEB4223D61F600A3D057 /* PersonsGatewaySpy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonsGatewaySpy.swift; sourceTree = "<group>"; };
 		0929F1EA2259120300212F29 /* CachePersonsGatewayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachePersonsGatewayTests.swift; sourceTree = "<group>"; };
 		F8E7D9F0A52151168A9BA682 /* CachePersonsGatewayLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachePersonsGatewayLibraryTests.swift; sourceTree = "<group>"; };
+		7456729A403FE3E358420B26 /* CachePersonsGatewayStaleEditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachePersonsGatewayStaleEditTests.swift; sourceTree = "<group>"; };
+		E43E6DD36F455BD27A3FCCAB /* CachePersonsGatewayPhotoDateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachePersonsGatewayPhotoDateTests.swift; sourceTree = "<group>"; };
 		092C32CC226129310067B2DB /* Logging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logging.swift; sourceTree = "<group>"; };
 		092C32D222612AC70067B2DB /* DisplayPersonsUseCaseSpy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayPersonsUseCaseSpy.swift; sourceTree = "<group>"; };
 		09410BCE2253DAEC006D672F /* CachePersonsGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachePersonsGateway.swift; sourceTree = "<group>"; };
@@ -1647,6 +1651,8 @@
 				ED18EF40553A6D416F5697C0 /* CoreDataPersonsOrderTests.swift */,
 				0929F1EA2259120300212F29 /* CachePersonsGatewayTests.swift */,
 				F8E7D9F0A52151168A9BA682 /* CachePersonsGatewayLibraryTests.swift */,
+				7456729A403FE3E358420B26 /* CachePersonsGatewayStaleEditTests.swift */,
+				E43E6DD36F455BD27A3FCCAB /* CachePersonsGatewayPhotoDateTests.swift */,
 				CA9319E726711F9C5D5FB002 /* ImagesCacheTests.swift */,
 				F62522DEC9C03AEB3232D628 /* ThumbnailCacheBenchmarkTests.swift */,
 				2DEAEF9ABD6BC8D680E29E31 /* ThumbnailCacheTests.swift */,
@@ -2563,6 +2569,8 @@
 				ED19B45C9634A0F497E0CAC5 /* MemoryImageStore.swift in Sources */,
 				0929F1EB2259120300212F29 /* CachePersonsGatewayTests.swift in Sources */,
 				EF2F84967F0E69D7DA5AAB6D /* CachePersonsGatewayLibraryTests.swift in Sources */,
+				6C9B93B0731B05DE6E7774FF /* CachePersonsGatewayStaleEditTests.swift in Sources */,
+				4EEFEC187489F599A5BD2C40 /* CachePersonsGatewayPhotoDateTests.swift in Sources */,
 				CA9319E726711F9C5D5FB001 /* ImagesCacheTests.swift in Sources */,
 				A2C269DAA8BDD7C260422676 /* ThumbnailCacheBenchmarkTests.swift in Sources */,
 				06A3204555F906BD0D429542 /* ThumbnailCacheTests.swift in Sources */,

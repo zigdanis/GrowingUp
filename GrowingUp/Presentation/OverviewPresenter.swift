@@ -133,8 +133,10 @@ final class OverviewPresenter {
 		tickerText = AgeTicker.text(birthday: person.birthday, now: now, summary: summary, calendar: calendar, locale: locale)
 		birthdayText = person.celebratesBirthdays ? BirthdayCountdown.text(for: status, locale: locale) : ""
 		let age = summary.primary.localizedString(locale: locale)
-		// The day someone is born is not a birthday they turn an age on.
-		let turning = calendar.component(.year, from: status.date) - calendar.component(.year, from: person.birthday)
+		// The day someone is born is not a birthday they turn an age on. Whole years up to the end of the birthday, rather
+		// than a difference of year numbers, which restart with each era of a calendar such as the Japanese one.
+		let birthdayEnd = (calendar.dateInterval(of: .day, for: status.date)?.end ?? status.date).addingTimeInterval(-1)
+		let turning = calendar.dateComponents([.year], from: calendar.startOfDay(for: person.birthday), to: birthdayEnd).year ?? 0
 		if status.isToday, turning > 0 {
 			let years = AgeUnitValue(value: turning, unit: .years).localizedString(locale: locale)
 			let turns = String(localized: "Turns \(years) today 🎂", locale: locale)

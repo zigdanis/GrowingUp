@@ -48,10 +48,14 @@ public struct AddPersonParameters: Equatable, Sendable {
 
 public extension AddPersonParameters {
 
-	func dateComponents() -> DateComponents {
+	/// The day of `dayOfBirth` and the time of `timeOfBirth` as `calendar` counts them, with the era, which the year of a
+	/// calendar such as the Japanese one needs to name a single year: without it, Heisei 2, 1990, would read as Reiwa 2,
+	/// 2020.
+	func dateComponents(in calendar: Calendar = .current) -> DateComponents {
 		var components = DateComponents()
-		let yearMonthDay = Calendar.current.dateComponents([.year, .month, .day], from: dayOfBirth)
-		let hourMinuteSecond = Calendar.current.dateComponents([.hour, .minute, .second], from: timeOfBirth)
+		let yearMonthDay = calendar.dateComponents([.era, .year, .month, .day], from: dayOfBirth)
+		let hourMinuteSecond = calendar.dateComponents([.hour, .minute, .second], from: timeOfBirth)
+		components.setValue(yearMonthDay.era, for: .era)
 		components.setValue(yearMonthDay.year, for: .year)
 		components.setValue(yearMonthDay.month, for: .month)
 		components.setValue(yearMonthDay.day, for: .day)
@@ -61,9 +65,10 @@ public extension AddPersonParameters {
 		return components
 	}
 
-	func combinedDate() -> Date {
-		let components = dateComponents()
-		guard let combined = Calendar.current.date(from: components) else {
+	/// The birthday as the store keeps it: the day of `dayOfBirth` at the time of `timeOfBirth`, in whole seconds.
+	func combinedDate(in calendar: Calendar = .current) -> Date {
+		let components = dateComponents(in: calendar)
+		guard let combined = calendar.date(from: components) else {
 			Logging.logError(CoreError.failedToCreateDate)
 			return Date()
 		}
@@ -78,7 +83,7 @@ public extension AddPersonParameters {
 	func timelineDrafts(replacing current: [PersonPhoto], now: Date = Date(), calendar: Calendar = .current) -> [PersonPhotoDraft] {
 		if let photos { return photos }
 		let primary = PersonPhoto.primary(
-			of: current, birthday: CalendarDay(date: combinedDate(), calendar: calendar), today: .today(now: now, calendar: calendar),
+			of: current, birthday: CalendarDay(date: combinedDate(in: calendar), calendar: calendar), today: .today(now: now, calendar: calendar),
 			calendar: calendar)
 		let others = current.filter { $0.id != primary?.id }.map(PersonPhotoDraft.init)
 		guard let appImage else { return others }
@@ -91,27 +96,44 @@ public extension AddPersonParameters {
 		return others + [reframed]
 	}
 
-	/// The timeline these parameters save over `current` as the stores keep it: `timelineDrafts(replacing:now:calendar:)`
-	/// with each photo once, the first of an identity kept. Beyond `Constants.photosPerPersonLimit` photos it throws
-	/// `CoreError.photosLimitReached`, and for a date that makes no sense for its precision, such as an age beyond
-	/// `PersonPhoto.maximumAgeYears`, `CoreError.invalidPhotoDate`, so nothing is written.
-	func savedTimeline(replacing current: [PersonPhoto], now: Date = Date(), calendar: Calendar = .current) throws -> [PersonPhotoDraft] {
+	/// The timeline these parameters save over `current`, the photos stored so far with a person born at
+	/// `storedBirthday`, as the stores keep it: `timelineDrafts(replacing:now:calendar:)` with each photo once, the first
+	/// of an identity kept. Beyond `Constants.photosPerPersonLimit` photos it throws `CoreError.photosLimitReached`, and
+	/// for a date that makes no sense `CoreError.invalidPhotoDate`, so nothing is written: one inconsistent with its
+	/// precision, such as an age beyond `PersonPhoto.maximumAgeYears`, or a month, a year or an age that starts after
+	/// today, such as an age the person has not reached; see `PersonPhoto.hasApproximateDateAhead(of:birthday:calendar:)`.
+	///
+	/// A photo `current` holds with the same date, saved with a person born on the same day, saves as it is even ahead of
+	/// today: today moved back since it was dated, as after a flight west on the birthday that reached its age.
+	func savedTimeline(
+		replacing current: [PersonPhoto], storedBirthday: Date? = nil, now: Date = Date(), calendar: Calendar = .current
+	) throws -> [PersonPhotoDraft] {
 		var seen = Set<UUID>()
 		let timeline = timelineDrafts(replacing: current, now: now, calendar: calendar).filter { seen.insert($0.id).inserted }
 		guard timeline.count <= Constants.photosPerPersonLimit else { throw CoreError.photosLimitReached }
 		guard timeline.allSatisfy(\.photo.hasConsistentDate) else { throw CoreError.invalidPhotoDate }
+		let birthday = CalendarDay(date: combinedDate(in: calendar), calendar: calendar)
+		let today = CalendarDay.today(now: now, calendar: calendar)
+		let isSameBirthday = storedBirthday.map { CalendarDay(date: $0, calendar: calendar) == birthday } ?? false
+		let stored = Dictionary(current.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+		for draft in timeline where draft.photo.hasApproximateDateAhead(of: today, birthday: birthday, calendar: calendar) {
+			guard isSameBirthday, let kept = stored[draft.id], kept.precision == draft.precision, kept.takenDay == draft.takenDay,
+				kept.ageYears == draft.ageYears
+			else { throw CoreError.invalidPhotoDate }
+		}
 		return timeline
 	}
 
 	/// Whether saving these parameters over `person`, as the editor last saw them, changes their photos: the timeline, or
 	/// for a save without one the main picture with its original and region, and the widget picture with its region
-	/// either way. Throws like `savedTimeline(replacing:now:calendar:)`.
-	func changesPhotos(of person: Person) throws -> Bool {
+	/// either way. Throws like `savedTimeline(replacing:storedBirthday:now:calendar:)`.
+	func changesPhotos(of person: Person, now: Date = Date(), calendar: Calendar = .current) throws -> Bool {
 		guard widgetImage?.id == person.widgetPicId, widgetImage?.crop == person.widgetPicCrop else { return true }
 		guard photos != nil else {
 			return appImage?.id != person.appPicId || appImage?.crop != person.appPicCrop || originalImage?.id != person.originalPicId
 		}
-		return Set(try savedTimeline(replacing: person.photos).map(\.photo)) != Set(person.photos)
+		let saved = try savedTimeline(replacing: person.photos, storedBirthday: person.birthday, now: now, calendar: calendar)
+		return Set(saved.map(\.photo)) != Set(person.photos)
 	}
 
 	/// These parameters with the photos `person` has stored in place of their own: the timeline, the main picture with

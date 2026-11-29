@@ -49,6 +49,40 @@ final class MosaicPicturesTimeTravelTests: XCTestCase {
 		XCTAssertEqual(requests, [earlier.appPicId, later.appPicId])
 	}
 
+	/// Scrubbed back to March 2022, the first tile waits on the photo of that day while the second person, born in 2023,
+	/// is not born yet: their portrait leaves the tile at once, never shown before their birth while the first one loads,
+	/// and their monogram follows.
+	func testAnUnbornTileDropsItsPortraitBeforeTheTilesAheadOfItHaveLoaded() async throws {
+		let earlier = photo(CalendarDay(year: 2021, month: 6, day: 1))
+		let later = photo(CalendarDay(year: 2024, month: 1, day: 10))
+		var first = child
+		first.photos = [earlier, later]
+		first.appPicId = later.appPicId
+		var unborn = Person.createPerson()
+		unborn.birthday = CalendarDay(year: 2023, month: 4, day: 1).startOfDay().addingTimeInterval(8 * 3600)
+		unborn.photos = []
+		var isHeld = false
+		var held: CheckedContinuation<Void, Never>?
+		let presenter = MosaicPicturesPresenter(loadThumbnail: { _, _ in
+			if isHeld { await withCheckedContinuation { held = $0 } }
+			return TileThumbnail(image: Self.picture(), isFromCache: false)
+		})
+		await presenter.load([first, unborn], referenceDay: nil, today: today)
+		XCTAssertEqual(presenter.picture(for: unborn)?.pictureID, unborn.appPicId, "Today the tile shows their portrait")
+
+		isHeld = true
+		let loading = Task { await presenter.load([first, unborn], referenceDay: CalendarDay(year: 2022, month: 3, day: 1), today: today) }
+		while held == nil { await Task.yield() }
+		XCTAssertNil(presenter.picture(for: unborn), "Not born yet, the portrait is gone while the first tile still loads")
+		XCTAssertEqual(presenter.picture(for: first)?.pictureID, later.appPicId, "The first tile keeps its photo until the next one loads")
+
+		held?.resume()
+		await loading.value
+		XCTAssertEqual(presenter.picture(for: first)?.pictureID, earlier.appPicId)
+		let monogram = try XCTUnwrap(presenter.picture(for: unborn))
+		XCTAssertNil(monogram.pictureID, "Then the monogram")
+	}
+
 	func testAPhotoOfTheDayThatFailsGivesWayToTheMonogramAndIsRetriedOnTheSameDay() async throws {
 		let earlier = photo(CalendarDay(year: 2021, month: 6, day: 1))
 		let later = photo(CalendarDay(year: 2024, month: 1, day: 10))

@@ -13,19 +13,20 @@ import Foundation
 ///
 /// Adds, edits and removals run one at a time: each tells which files are no longer needed from the library as it stands
 /// after its own change, so a change running alongside could otherwise make it remove a file that change had just stored
-/// or still refers to. An edit made from photos another edit has changed since never overwrites them; see
-/// `reconciled(_:editing:over:)`.
+/// or still refers to. An edit made from a person another edit has changed since never overwrites that edit's changes;
+/// see `reconciled(_:editing:over:)`.
 public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 
 	let coreDataGateway: PersonsGateway
 	let imageStore: ImageStore
 	private let mutations = SerialAsyncQueue()
-	/// The calendar and clock that decide which photo stands for a person today, as the store decides it on a save.
+	/// The calendar and clock that decide which photo stands for a person today, and whether a date lies ahead of it, as
+	/// the store decides them on a save.
 	private let calendar: Calendar
 	private let now: @Sendable () -> Date
 
 	public init(
-		coreDataGateway: PersonsGateway, imageStore: ImageStore, calendar: Calendar = .current, now: @escaping @Sendable () -> Date = { Date() }
+		coreDataGateway: PersonsGateway, imageStore: ImageStore, calendar: Calendar = .autoupdatingCurrent, now: @escaping @Sendable () -> Date = { Date() }
 	) {
 		self.coreDataGateway = coreDataGateway
 		self.imageStore = imageStore
@@ -36,7 +37,7 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 	public func add(parameters: AddPersonParameters) async throws -> Person {
 		try await mutations.run { [self] in
 			try Task.checkCancellation()
-			let savedImages = try await saveNewImages(of: parameters, over: [])
+			let savedImages = try await saveNewImages(of: parameters, over: nil)
 			do {
 				try Task.checkCancellation()
 				return try await coreDataGateway.add(parameters: parameters)
@@ -60,7 +61,7 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 			try Task.checkCancellation()
 			let previous = try await storedState(of: person)
 			let parameters = try reconciled(parameters, editing: person, over: previous)
-			let savedImages = try await saveNewImages(of: parameters, over: previous.photos)
+			let savedImages = try await saveNewImages(of: parameters, over: previous)
 			let updatedPerson: Person
 			do {
 				try Task.checkCancellation()
@@ -92,30 +93,79 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 	/// `parameters`, made from `baseline`, the person as the caller last saw them, as they may be saved over `stored`, the
 	/// person as the library holds them now.
 	///
-	/// An edit made from the photos the library still holds saves as it is. One made from photos another edit has changed
-	/// since, as from an editor a widget link opened on the people read before that edit landed, keeps the newer photos
-	/// when it leaves the photos alone, as a new name does, and throws `CoreError.personChanged` when it changes them,
-	/// before any file is written: it can neither remove the photos that edit stored nor bring back those it removed.
+	/// An edit made from the person the library still holds saves as it is. One made from a person another edit has
+	/// changed since, as from an editor a widget link opened on the people read before that edit landed, merges the name,
+	/// the birthday, the birthday celebrations and the place on the widget one by one: what only that edit changed stays
+	/// as it saved it, what only this one changed is saved, and a field both changed to different values throws
+	/// `CoreError.personChanged`, before any file is written, so a new name never brings back the birthday that edit
+	/// corrected.
 	///
-	/// A new birthday leaves the photos alone but may still hand the primary photo to another one of the newer timeline,
-	/// as when a photo dated by age moves before one dated to the day. The newer widget picture, which this edit keeps,
-	/// was framed from the photo that stood for the person until then, so such an edit throws `CoreError.personChanged`
-	/// too, rather than leave the app and the widget showing two different photos.
+	/// The photos and pictures merge as one: an edit that leaves them alone keeps those the other edit saved, and one that
+	/// changes them can neither remove the photos that edit stored nor bring back those it removed, so it throws.
+	///
+	/// A birthday that ends up beside photos it was not chosen with, the newer photos with this edit's birthday or this
+	/// edit's photos with the other edit's birthday, may still hand the primary photo to another one, as when a photo
+	/// dated by age moves before one dated to the day, or carry an age ahead of today. The widget picture was framed from
+	/// the photo that stood for the person with the birthday it was saved with, so such an edit throws too, rather than
+	/// leave the app and the widget showing two different photos.
 	private func reconciled(_ parameters: AddPersonParameters, editing baseline: Person, over stored: Person) throws -> AddPersonParameters {
-		guard photosDiffer(stored, from: baseline) else { return parameters }
-		guard try !parameters.changesPhotos(of: baseline) else { throw CoreError.personChanged }
-		guard !movesPrimaryPhoto(of: stored, to: CalendarDay(date: parameters.combinedDate(), calendar: calendar)) else {
-			throw CoreError.personChanged
+		let photosDiverged = photosDiffer(stored, from: baseline)
+		let fieldsDiverged =
+			!isSameInstant(stored.birthday, baseline.birthday) || stored.name != baseline.name
+			|| stored.celebratesBirthdays != baseline.celebratesBirthdays || stored.isOnWidget != baseline.isOnWidget
+		guard photosDiverged || fieldsDiverged else { return parameters }
+		var merged = parameters
+		merged.name = try merge(parameters.name, baseline: baseline.name, stored: stored.name, matches: ==)
+		merged.celebratesBirthdays = try merge(
+			parameters.celebratesBirthdays, baseline: baseline.celebratesBirthdays, stored: stored.celebratesBirthdays, matches: ==)
+		merged.isOnWidget = try merge(parameters.isOnWidget, baseline: baseline.isOnWidget, stored: stored.isOnWidget, matches: ==)
+		let chosenBirthday = parameters.combinedDate(in: calendar)
+		let birthday = try merge(chosenBirthday, baseline: baseline.birthday, stored: stored.birthday, matches: isSameInstant)
+		if !isSameInstant(birthday, chosenBirthday) {
+			merged.dayOfBirth = birthday
+			merged.timeOfBirth = birthday
 		}
-		return parameters.keepingPhotos(of: stored)
+		guard photosDiverged else {
+			// This edit's photos, chosen with its own birthday, now saved with the one the other edit stored.
+			guard !isSameInstant(birthday, chosenBirthday) else { return merged }
+			let photos = try parameters.savedTimeline(replacing: stored.photos, storedBirthday: stored.birthday, now: now(), calendar: calendar)
+			try ensureBirthdayKeepsPrimaryPhoto(of: photos.map(\.photo), from: chosenBirthday, to: birthday)
+			return merged
+		}
+		guard try !parameters.changesPhotos(of: baseline, now: now(), calendar: calendar) else { throw CoreError.personChanged }
+		// The other edit's photos, saved with its birthday, now with this edit's one.
+		try ensureBirthdayKeepsPrimaryPhoto(of: stored.photos, from: stored.birthday, to: birthday)
+		return merged.keepingPhotos(of: stored)
 	}
 
-	/// Whether `birthday` in place of `person`'s own hands the photo that stands for them today to another photo.
-	private func movesPrimaryPhoto(of person: Person, to birthday: CalendarDay) -> Bool {
+	/// The value of a field an edit made from `baseline` saves over `stored`: `stored`'s when only another edit changed
+	/// it, `incoming` otherwise. Throws `CoreError.personChanged` when both edits changed it, to different values.
+	private func merge<Value>(_ incoming: Value, baseline: Value, stored: Value, matches: (Value, Value) -> Bool) throws -> Value {
+		guard !matches(stored, baseline) else { return incoming }
+		guard matches(incoming, baseline) || matches(incoming, stored) else { throw CoreError.personChanged }
+		return stored
+	}
+
+	/// Whether two birthdays are the same in the whole seconds the store keeps of them.
+	private func isSameInstant(_ lhs: Date, _ rhs: Date) -> Bool {
+		floor(lhs.timeIntervalSinceReferenceDate) == floor(rhs.timeIntervalSinceReferenceDate)
+	}
+
+	/// Throws `CoreError.personChanged` when `photos`, whose primary photo and widget picture were settled for a person born
+	/// at `previous`, would have another primary photo with a person born at `birthday`, or a month, a year or an age
+	/// newly ahead of today, which no save accepts.
+	private func ensureBirthdayKeepsPrimaryPhoto(of photos: [PersonPhoto], from previous: Date, to birthday: Date) throws {
 		let today = CalendarDay.today(now: now(), calendar: calendar)
-		let current = person.primaryPhoto(today: today, calendar: calendar)
-		let edited = PersonPhoto.primary(of: person.photos, birthday: birthday, today: today, calendar: calendar)
-		return edited?.id != current?.id
+		let before = CalendarDay(date: previous, calendar: calendar)
+		let after = CalendarDay(date: birthday, calendar: calendar)
+		guard before != after else { return }
+		let primaryBefore = PersonPhoto.primary(of: photos, birthday: before, today: today, calendar: calendar)
+		let primaryAfter = PersonPhoto.primary(of: photos, birthday: after, today: today, calendar: calendar)
+		let aheadAfter = photos.contains { photo in
+			photo.hasApproximateDateAhead(of: today, birthday: after, calendar: calendar)
+				&& !photo.hasApproximateDateAhead(of: today, birthday: before, calendar: calendar)
+		}
+		guard primaryBefore?.id == primaryAfter?.id, !aheadAfter else { throw CoreError.personChanged }
 	}
 
 	/// Whether the photos and pictures of `stored` differ from those of `baseline`, in any role or region.
@@ -158,12 +208,14 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 		await deleteBestEffort(candidates.filter { !referenced.contains($0.id) })
 	}
 
-	/// Stores the pictures and originals of the timeline `parameters` save over `current` that are new, held in memory or
-	/// staged rather than already stored, each once: the pictures first, then the originals. A timeline beyond
-	/// `Constants.photosPerPersonLimit` throws before anything is written, and a failure removes what this call stored,
-	/// never a file that was there before.
-	private func saveNewImages(of parameters: AddPersonParameters, over current: [PersonPhoto]) async throws -> [PersonImage] {
-		let photos = try parameters.savedTimeline(replacing: current)
+	/// Stores the pictures and originals of the timeline `parameters` save over `current`, the person as the library
+	/// holds them, or nil for a new one, that are new, held in memory or staged rather than already stored, each once: the
+	/// pictures first, then the originals. A timeline the store refuses, such as one beyond
+	/// `Constants.photosPerPersonLimit` or with a date ahead of today, throws before anything is written, and a failure
+	/// removes what this call stored, never a file that was there before.
+	private func saveNewImages(of parameters: AddPersonParameters, over current: Person?) async throws -> [PersonImage] {
+		let photos = try parameters.savedTimeline(
+			replacing: current?.photos ?? [], storedBirthday: current?.birthday, now: now(), calendar: calendar)
 		let pictures = [parameters.appImage, parameters.widgetImage].compactMap { $0 } + photos.map(\.appImage)
 		let originals = ([parameters.originalImage] + photos.map(\.originalImage)).compactMap { $0 }
 		var savedImages = [PersonImage]()

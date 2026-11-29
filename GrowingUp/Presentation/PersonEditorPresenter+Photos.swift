@@ -35,6 +35,13 @@ extension PersonEditorPresenter {
 	/// The edited day of birth, which dates a photo taken at an age.
 	var birthDay: CalendarDay { CalendarDay(date: birthday, calendar: calendar) }
 
+	/// The oldest age a photo can be dated at: the person's age today, as `calendar` counts whole years, which moves on
+	/// at midnight while the session stays open, and never beyond `PersonPhoto.maximumAgeYears`, which no save accepts.
+	var maximumPhotoAge: Int {
+		let years = calendar.dateComponents([.year], from: birthday, to: photoToday.endOfDay(in: calendar)).year ?? 0
+		return max(0, min(years, PersonPhoto.maximumAgeYears))
+	}
+
 	// MARK: - Timeline
 
 	/// Adds a newly picked photo from `source`, dated by the capture day it records when that is no later than today, and
@@ -76,14 +83,29 @@ extension PersonEditorPresenter {
 	}
 
 	/// Dates the photo with `id`; the primary photo, and the widget picture with it, may move to another photo. An age
-	/// is kept within 0 to `PersonPhoto.maximumAgeYears`, and an age without a number of years changes nothing.
+	/// is kept within 0 to `maximumPhotoAge`, the age the person has reached, and an age without a number of years changes
+	/// nothing.
 	func updatePhotoDate(id: UUID, precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?, source: PhotoDateSource) {
 		guard precision != .age || ageYears != nil else { return }
+		let oldest = maximumPhotoAge
 		timeline.update(id) { draft in
 			draft.precision = precision
 			draft.takenDay = precision == .day || precision == .month || precision == .year ? takenDay : nil
-			draft.ageYears = precision == .age ? ageYears.map { min(max($0, 0), PersonPhoto.maximumAgeYears) } : nil
+			draft.ageYears = precision == .age ? ageYears.map { min(max($0, 0), oldest) } : nil
 			draft.source = precision == .none ? .unspecified : source
+		}
+		syncWidgetPicture()
+	}
+
+	/// Brings every photo dated at an age the person has not reached, as one dated at six once the birthday moves a year
+	/// later, down to `maximumPhotoAge`, so no photo is dated ahead of today, which no save accepts, and the primary photo,
+	/// with the widget picture, moves as the new dates say.
+	func keepPhotoAgesReached() {
+		let oldest = maximumPhotoAge
+		let ahead = photos.filter { $0.precision == .age && ($0.ageYears ?? 0) > oldest }
+		guard !ahead.isEmpty else { return }
+		for draft in ahead {
+			timeline.update(draft.id) { $0.ageYears = oldest }
 		}
 		syncWidgetPicture()
 	}

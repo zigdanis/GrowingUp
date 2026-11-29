@@ -12,9 +12,12 @@ public struct BirthdayStatus: Equatable, Sendable {
 	public init(birthday: Date, now: Date, calendar: Calendar = .current) {
 		let today = calendar.startOfDay(for: now)
 		let birth = calendar.dateComponents([.month, .day], from: birthday)
-		let year = calendar.component(.year, from: today)
-		let anniversary = Self.anniversary(year: year, birth: birth, calendar: calendar)
-		date = anniversary >= today ? anniversary : Self.anniversary(year: year + 1, birth: birth, calendar: calendar)
+		// The era names the year on a calendar such as the Japanese one, whose year 27 is Heisei 27, 2015, or Reiwa 27, 2045.
+		let thisYear = calendar.dateComponents([.era, .year], from: today)
+		let era = thisYear.era
+		let year = thisYear.year ?? 1
+		let anniversary = Self.anniversary(era: era, year: year, birth: birth, calendar: calendar)
+		date = anniversary >= today ? anniversary : Self.anniversary(era: era, year: year + 1, birth: birth, calendar: calendar)
 		isToday = calendar.isDate(date, inSameDayAs: today)
 		daysRemaining = calendar.dateComponents([.day], from: today, to: date).day ?? 0
 		let seconds = max(0, date.timeIntervalSince(now))
@@ -31,11 +34,11 @@ public struct BirthdayStatus: Equatable, Sendable {
 		countdown = remaining
 	}
 
-	private static func anniversary(year: Int, birth: DateComponents, calendar: Calendar) -> Date {
-		let first = calendar.date(from: DateComponents(year: year, month: birth.month, day: 1))!
+	private static func anniversary(era: Int?, year: Int, birth: DateComponents, calendar: Calendar) -> Date {
+		let first = calendar.date(from: DateComponents(era: era, year: year, month: birth.month, day: 1))!
 		let lastDay = calendar.range(of: .day, in: .month, for: first)!.count
 		// February 29 is celebrated on February 28 in non-leap years.
 		let day = min(birth.day ?? 1, lastDay)
-		return calendar.startOfDay(for: calendar.date(from: DateComponents(year: year, month: birth.month, day: day))!)
+		return calendar.startOfDay(for: calendar.date(from: DateComponents(era: era, year: year, month: birth.month, day: day))!)
 	}
 }

@@ -37,7 +37,7 @@
 					if seed == .birthdays {
 						let month = index == 2 ? 2 : 1
 						let day = index == 0 ? 16 : 15
-						person.birthdate = Calendar.current.date(from: DateComponents(year: 2020, month: month, day: day, hour: 6, minute: 30))!
+						person.birthdate = Self.gregorian.date(from: DateComponents(year: 2020, month: month, day: day, hour: 6, minute: 30))!
 					}
 					if seed == .sixPinned || seed == .fourPinned {
 						person.birthdate = Calendar.current.date(byAdding: UITestStore.sixPinnedAges[index], to: now)!
@@ -69,7 +69,7 @@
 					let picture = UUID()
 					person.id = String(format: "00000000-0000-0000-0000-%012d", index + 1)
 					person.name = demo.name
-					person.birthdate = Calendar.current.date(from: demo.birthday)!
+					person.birthdate = Self.gregorian.date(from: demo.birthday)!
 					person.widgetPicId = picture.uuidString
 					person.appPicId = picture.uuidString
 					person.createdDate = Date(timeIntervalSince1970: Double(index))
@@ -79,6 +79,14 @@
 				try context.save()
 			}
 			return pictures
+		}
+
+		/// The calendar the seeded birthdays are written in, in the device's time zone: their years are Gregorian ones on a
+		/// device showing any calendar, such as the Japanese one, whose year 2020 would need an era.
+		private static var gregorian: Calendar {
+			var calendar = Calendar(identifier: .gregorian)
+			calendar.timeZone = .current
+			return calendar
 		}
 
 		/// The App Store demo people with the birthdays its capture enters; on 16 January 2027 Leo has his birthday.
