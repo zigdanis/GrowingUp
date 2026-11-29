@@ -46,7 +46,7 @@ struct PersonPagePhoto: View {
 		ZStack {
 			if let image = presenter.image {
 				filling(image)
-					.modifier(LaterPhotoFade(isActive: presenter.showsLaterPhoto, animation: pictureAnimation))
+					.modifier(LaterPhotoBlur(isActive: presenter.showsLaterPhoto, animation: pictureAnimation))
 					.blur(radius: radius, opaque: true)
 					.id(presenter.activePhotoID)
 					.transition(.opacity)

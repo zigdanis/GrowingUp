@@ -28,7 +28,7 @@ struct MosaicTile: View {
 						.resizable()
 						.scaledToFill()
 						.modifier(
-							LaterPhotoFade(
+							LaterPhotoBlur(
 								isActive: person.isPicture(picture.pictureID, takenAfter: referenceDay, calendar: calendar), animation: pictureAnimation)
 						)
 						.id(ObjectIdentifier(picture.image))
