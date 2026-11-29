@@ -28,6 +28,22 @@ final class PhotoCropTests: XCTestCase {
 		}
 	}
 
+	func testASmallPictureFromAWidePhotoHoldsOnlyItsOwnPixels() async throws {
+		let format = UIGraphicsImageRendererFormat()
+		format.scale = 1
+		let panorama = UIGraphicsImageRenderer(size: CGSize(width: 4000, height: 1000), format: format).image { context in
+			UIColor.green.setFill()
+			context.fill(CGRect(x: 0, y: 0, width: 4000, height: 1000))
+		}
+
+		let picture = await panorama.rendered(PhotoCrop(minX: 0.4, minY: 0, width: 0.12, height: 1), maxPixelSide: 1800)
+
+		let pixels = try XCTUnwrap(picture.cgImage)
+		XCTAssertEqual(pixels.width, 480)
+		XCTAssertEqual(pixels.height, 1000)
+		XCTAssertLessThan(pixels.bytesPerRow, 4000 * 4, "Not a window onto the whole panorama, which stays alive behind it")
+	}
+
 	func testCroppingTakesTheRegionsPixelsAtTheOriginalsResolution() throws {
 		let format = UIGraphicsImageRendererFormat()
 		format.scale = 1

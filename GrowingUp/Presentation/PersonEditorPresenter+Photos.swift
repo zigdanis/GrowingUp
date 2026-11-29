@@ -27,37 +27,40 @@ extension PersonEditorPresenter {
 	}
 
 	func addPhoto(_ framed: FramedPhoto, from source: ImageCaptureSource) {
-		guard let draft = append(framed) else { return }
-		timeline.select(draft.id)
-		analytics.track(.photoPicked(source: source))
-		if let original = draft.originalImage {
-			Task { [weak self] in await self?.stage(original, pixels: framed.source) }
-		}
-	}
-
-	/// Adds one photo of a batch import without showing it, and returns once its original is staged on disk, which
-	/// releases the original's pixels: a batch then holds one original in memory at a time. Nil when the person has no
-	/// room left.
-	func importPhoto(_ framed: FramedPhoto) async -> UUID? {
-		guard let draft = append(framed) else { return nil }
-		if let original = draft.originalImage { await stage(original, pixels: framed.source) }
-		return draft.id
-	}
-
-	private func append(_ framed: FramedPhoto) -> PersonPhotoDraft? {
-		guard canAddPhoto else { return nil }
+		guard canAddPhoto else { return }
 		let draft = newDraft(of: framed)
 		timeline.append(draft)
-		return draft
+		timeline.select(draft.id)
+		analytics.track(.photoPicked(source: source))
+		guard let original = draft.originalImage else { return }
+		let store = stagedOriginals
+		Task { [weak self] in
+			do {
+				let url = try await store.stage(framed.source, id: original.id)
+				self?.timeline.stageOriginal(original.id, at: url)
+			} catch {
+				Logging.logError(CoreError(error: error))
+			}
+		}
 	}
 
-	private func stage(_ image: PersonImage, pixels: UIImage) async {
+	/// Adds one photo of a batch import without showing it, its original already written to disk rather than kept in
+	/// memory, so a batch holds one decoded original at a time. Nil when the person has no room left, the original
+	/// can't be written, or the import was stopped meanwhile.
+	func importPhoto(_ framed: FramedPhoto) async -> UUID? {
+		guard canAddPhoto else { return nil }
+		var draft = newDraft(of: framed)
+		guard let original = draft.originalImage else { return nil }
 		do {
-			let url = try await stagedOriginals.stage(pixels, id: image.id)
-			timeline.stageOriginal(image.id, at: url)
+			let url = try await stagedOriginals.stage(framed.source, id: original.id)
+			draft.originalImage = PersonImage(id: original.id, stagedOriginalURL: url)
 		} catch {
 			Logging.logError(CoreError(error: error))
+			return nil
 		}
+		guard !Task.isCancelled else { return nil }
+		timeline.append(draft)
+		return draft.id
 	}
 
 	func selectPhoto(_ id: UUID) {

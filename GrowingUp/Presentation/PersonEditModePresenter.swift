@@ -38,6 +38,8 @@ final class PersonEditModePresenter {
 	private(set) var photoImport: PhotoImportProgress?
 	var isImportingPhotos: Bool { photoImport != nil }
 	@ObservationIgnored private var importTask: Task<Void, Never>?
+	/// Whether the edit mode closed under an import, which then ends without a summary.
+	@ObservationIgnored private var isImportAbandoned = false
 	/// Where the photo rests between gestures; a gesture moves it from here.
 	private var restingFraming = PhotoFraming.identity
 	/// Where the photo shows what the saved main picture shows, as the viewer did: Done saves nothing new from here.
@@ -177,60 +179,6 @@ final class PersonEditModePresenter {
 	}
 
 	func clearStatusMessage() { statusMessage = nil }
-
-	/// Adds several photos picked at once, as many as the person has room for, each framed centred as the crop step
-	/// opens it; any can be framed again before Done. They load one at a time, so only one original is decoded at once.
-	/// The newest of them shows once they are in. Ignored while an import is already running.
-	func importPhotos(_ photos: [LibraryPhoto]) {
-		guard importTask == nil else { return }
-		let batch = Array(photos.prefix(editor.photoSlotsLeft))
-		guard !batch.isEmpty else { return }
-		photoImport = PhotoImportProgress(total: batch.count)
-		importTask = Task { [weak self] in await self?.runImport(of: batch) }
-	}
-
-	/// Stops an import, also when the edit mode closes under it; the photos already added stay, and the one still
-	/// loading is dropped.
-	func stopImportingPhotos() { importTask?.cancel() }
-
-	private func runImport(of batch: [LibraryPhoto]) async {
-		await transition { [self] in
-			var added: Set<UUID> = []
-			for photo in batch {
-				guard !Task.isCancelled else { break }
-				if let id = await importPhoto(photo) { added.insert(id) }
-				photoImport?.done += 1
-			}
-			finishImport(added: added, of: batch.count)
-		}
-		photoImport = nil
-		importTask = nil
-	}
-
-	private func importPhoto(_ photo: LibraryPhoto) async -> UUID? {
-		guard let picked = try? await photo.load(), !Task.isCancelled, let geometry = geometry(of: picked.image) else { return nil }
-		let centred = geometry.centredFraming
-		let framed = await geometry.output(of: picked.image, scale: centred.scale, offset: centred.offset)
-		return await editor.importPhoto(framed.dated(like: picked))
-	}
-
-	/// Shows the newest photo the import added and says how many landed; the batch is counted here, where it ends.
-	private func finishImport(added: Set<UUID>, of total: Int) {
-		let imported = editor.orderedPhotos.filter { added.contains($0.id) }
-		if let newest = imported.last {
-			editor.selectPhoto(newest.id)
-			editor.analytics.track(.photosImported(count: imported.count))
-		}
-		let undated = imported.filter { !$0.isDated }.count
-		statusMessage =
-			if imported.count < total {
-				String(localized: "\(imported.count) of \(total) photos added", locale: locale)
-			} else if undated > 0 {
-				String(localized: "\(imported.count) photos added, \(undated) without a date", locale: locale)
-			} else {
-				String(localized: "\(imported.count) photos added", locale: locale)
-			}
-	}
 
 	func selectPhoto(_ id: UUID) async {
 		guard !isTransitioningPhoto, id != editor.selectedPhotoID else { return }
@@ -400,5 +348,69 @@ extension PersonEditModePresenter {
 		framing = savedFraming
 		restingFraming = savedFraming
 		isFraming = false
+	}
+}
+
+// MARK: - Importing photos
+
+extension PersonEditModePresenter {
+	/// Adds several photos picked at once, as many as the person has room for, each framed centred as the crop step
+	/// opens it; any can be framed again before Done. They load one at a time, so only one original is decoded at once.
+	/// The newest of them shows once they are in. Ignored while an import is already running.
+	func importPhotos(_ photos: [LibraryPhoto]) {
+		guard importTask == nil else { return }
+		let batch = Array(photos.prefix(editor.photoSlotsLeft))
+		guard !batch.isEmpty else { return }
+		photoImport = PhotoImportProgress(total: batch.count)
+		importTask = Task { [weak self] in await self?.runImport(of: batch) }
+	}
+
+	/// Stops an import; the photos already added stay, and the one still loading is dropped.
+	func stopImportingPhotos() { importTask?.cancel() }
+
+	/// Ends an import when the edit mode closes under it, as a widget link or a new session closes it: nothing more is
+	/// loaded, shown or counted for a draft that is gone.
+	func abandonImport() {
+		isImportAbandoned = true
+		importTask?.cancel()
+	}
+
+	private func runImport(of batch: [LibraryPhoto]) async {
+		await transition { [self] in
+			var added: Set<UUID> = []
+			for photo in batch {
+				guard !Task.isCancelled else { break }
+				if let id = await importPhoto(photo) { added.insert(id) }
+				photoImport?.done += 1
+			}
+			if !isImportAbandoned { finishImport(added: added, of: batch.count) }
+		}
+		photoImport = nil
+		importTask = nil
+	}
+
+	private func importPhoto(_ photo: LibraryPhoto) async -> UUID? {
+		guard let picked = try? await photo.load(), !Task.isCancelled, let geometry = geometry(of: picked.image) else { return nil }
+		let centred = geometry.centredFraming
+		let framed = await geometry.output(of: picked.image, scale: centred.scale, offset: centred.offset)
+		return await editor.importPhoto(framed.dated(like: picked))
+	}
+
+	/// Shows the newest photo the import added and says how many landed; the batch is counted here, where it ends.
+	private func finishImport(added: Set<UUID>, of total: Int) {
+		let imported = editor.orderedPhotos.filter { added.contains($0.id) }
+		if let newest = imported.last {
+			editor.selectPhoto(newest.id)
+			editor.analytics.track(.photosImported(count: imported.count))
+		}
+		let undated = imported.filter { !$0.isDated }.count
+		statusMessage =
+			if imported.count < total {
+				String(localized: "\(imported.count) of \(total) photos added", locale: locale)
+			} else if undated > 0 {
+				String(localized: "\(imported.count) photos added, \(undated) without a date", locale: locale)
+			} else {
+				String(localized: "\(imported.count) photos added", locale: locale)
+			}
 	}
 }

@@ -47,17 +47,16 @@ struct PersonEditModeScene: View {
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
 		.background {
-			// While the name field has no keyboard, Escape stops an import, closes a picker or else cancels, and Command-Return
-			// saves; the
-			// field answers Command-Return itself while it has the keyboard. A sheet, cover or confirmation shown over
-			// edit mode keeps its own keys, so the anchor leaves until it closes.
+			// While the name field has no keyboard, Escape stops an import, closes a picker or else cancels, and
+			// Command-Return saves; the field answers Command-Return itself while it has the keyboard. A sheet, cover or
+			// confirmation shown over edit mode keeps its own keys, so the anchor leaves until it closes.
 			if !isNameFocused, photoRequest == nil, widgetCropRequest == nil, !mode.isConfirmingRemoval {
 				KeyboardFocusAnchor(commands: keyboardCommands).frame(width: 0, height: 0)
 			}
 		}
 		.ignoresSafeArea(.container)
 		// A widget link or a new session can close the mode mid-import; the photos left are not worth loading.
-		.onDisappear(perform: mode.stopImportingPhotos)
+		.onDisappear(perform: mode.abandonImport)
 		.animation(.easeOut(duration: 0.2), value: mode.popover)
 		.animation(.easeOut(duration: 0.2), value: mode.isImportingPhotos)
 		.task { await editor.load() }

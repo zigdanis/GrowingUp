@@ -13,16 +13,16 @@ final class SystemPhotoPickerCoordinator: NSObject, PHPickerViewControllerDelega
 	/// One photo loads here, under a spinner, and goes on to be framed; several go back unloaded, to be imported one at a
 	/// time once the picker has closed.
 	func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-		guard results.count < 2 else {
-			finish(.photos(results.map { LibraryPhoto(provider: $0.itemProvider) }))
-			return
-		}
 		guard let provider = results.first?.itemProvider else {
 			finish(.cancelled)
 			return
 		}
-		// One photo at a time; another tap while it loads is ignored.
+		// While one photo loads, another confirmation is ignored; Cancel still works.
 		guard !isLoading else { return }
+		guard results.count == 1 else {
+			finish(.photos(results.map { LibraryPhoto(provider: $0.itemProvider) }))
+			return
+		}
 		isLoading = true
 		showLoading(over: picker)
 		let photo = LibraryPhoto(provider: provider)

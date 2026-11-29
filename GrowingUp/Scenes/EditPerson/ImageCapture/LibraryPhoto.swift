@@ -23,24 +23,28 @@ struct LibraryPhoto: Sendable {
 		self.load = load
 	}
 
-	/// The photo's data, downloaded from iCloud when need be. Cancelling the task cancels the download, so Stop doesn't
-	/// wait for a slow one to finish.
-	private static func data(of provider: NSItemProvider) async throws -> Data {
-		let loading = OSAllocatedUnfairLock<(progress: Progress?, isCancelled: Bool)>(initialState: (nil, false))
+	/// The photo's data, downloaded from iCloud when need be. Cancelling the task cancels the download and ends the wait
+	/// at once, whether or not the provider ever answers; its late answer is then ignored.
+	static func data(of provider: NSItemProvider) async throws -> Data {
+		let loading = OSAllocatedUnfairLock<LibraryPhotoLoad>(initialState: LibraryPhotoLoad())
 		return try await withTaskCancellationHandler {
 			try await withCheckedThrowingContinuation { continuation in
-				let progress = provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, error in
-					if let data {
-						continuation.resume(returning: data)
-					} else {
-						continuation.resume(throwing: error ?? CocoaError(.fileReadUnknown))
-					}
-				}
 				let isCancelled = loading.withLock { state in
+					state.continuation = continuation
+					return state.isCancelled
+				}
+				guard !isCancelled else {
+					Self.finish(loading, with: .failure(CancellationError()))
+					return
+				}
+				let progress = provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, error in
+					Self.finish(loading, with: data.map(Result.success) ?? .failure(error ?? CocoaError(.fileReadUnknown)))
+				}
+				let cancelledMeanwhile = loading.withLock { state in
 					state.progress = progress
 					return state.isCancelled
 				}
-				if isCancelled { progress.cancel() }
+				if cancelledMeanwhile { progress.cancel() }
 			}
 		} onCancel: {
 			let progress = loading.withLock { state in
@@ -48,6 +52,16 @@ struct LibraryPhoto: Sendable {
 				return state.progress
 			}
 			progress?.cancel()
+			finish(loading, with: .failure(CancellationError()))
 		}
+	}
+
+	/// Resumes the wait with the first outcome only.
+	private static func finish(_ loading: OSAllocatedUnfairLock<LibraryPhotoLoad>, with result: Result<Data, Error>) {
+		let continuation = loading.withLock { state in
+			defer { state.continuation = nil }
+			return state.continuation
+		}
+		continuation?.resume(with: result)
 	}
 }

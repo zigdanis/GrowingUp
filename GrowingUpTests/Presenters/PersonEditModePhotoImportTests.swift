@@ -125,6 +125,28 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 		XCTAssertTrue(mode.canCancel)
 	}
 
+	func testAnImportAbandonedWithTheEditModeIsNeitherShownNorCounted() async throws {
+		let mode = await makeMode(photoCount: 1)
+		let shown = mode.editor.selectedPhotoID
+		let gate = AsyncStream.makeStream(of: Void.self)
+		let image = photo()
+		let held = LibraryPhoto {
+			for await _ in gate.stream { break }
+			return PickedPhoto(image: image, takenDay: nil, dateSource: .exif)
+		}
+
+		mode.importPhotos([library(takenDay: summer2020), held])
+		let deadline = Date().addingTimeInterval(10)
+		while mode.photoImport?.done != 1, Date() < deadline { await Task.yield() }
+		mode.abandonImport()
+		gate.continuation.yield()
+		await finished(mode)
+
+		XCTAssertEqual(mode.editor.selectedPhotoID, shown)
+		XCTAssertNil(mode.statusMessage)
+		XCTAssertFalse(analytics.events.contains { if case .photosImported = $0 { true } else { false } })
+	}
+
 	func testNothingIsAddedWhenNoPhotoLoads() async throws {
 		let mode = await makeMode(photoCount: 1)
 		let shown = mode.editor.selectedPhotoID
