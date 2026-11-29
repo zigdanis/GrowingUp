@@ -55,8 +55,6 @@ struct PersonEditModeScene: View {
 			}
 		}
 		.ignoresSafeArea(.container)
-		// A widget link or a new session can close the mode mid-import; the photos left are not worth loading.
-		.onDisappear(perform: mode.abandonImport)
 		.animation(.easeOut(duration: 0.2), value: mode.popover)
 		.animation(.easeOut(duration: 0.2), value: mode.isImportingPhotos)
 		.task { await editor.load() }

@@ -69,8 +69,8 @@ extension UIImage {
 		return redrawn(maxPixelSide: maxPixelSide)
 	}
 
-	/// Drawn into pixels of its own, scaled down like `downsized(maxPixelSide:)` when larger. A cropped image only
-	/// references the photo it was cut from, so redrawing it lets that photo's pixels go.
+	/// Drawn into pixels of its own, scaled down like `downsized(maxPixelSide:)` when larger, and transparent where it
+	/// is. A cropped image only references the photo it was cut from, so redrawing it lets that photo's pixels go.
 	func redrawn(maxPixelSide: CGFloat) -> UIImage {
 		let pixelWidth = size.width * scale
 		let pixelHeight = size.height * scale
@@ -78,11 +78,16 @@ extension UIImage {
 		let target = CGSize(width: (pixelWidth * ratio).rounded(), height: (pixelHeight * ratio).rounded())
 		let format = UIGraphicsImageRendererFormat.default()
 		format.scale = 1
-		format.opaque = true
+		format.opaque = !hasAlpha
 		let renderer = UIGraphicsImageRenderer(size: target, format: format)
 		return renderer.image { _ in
 			draw(in: CGRect(origin: .zero, size: target))
 		}
+	}
+
+	private var hasAlpha: Bool {
+		guard let alpha = cgImage?.alphaInfo else { return false }
+		return ![.none, .noneSkipFirst, .noneSkipLast].contains(alpha)
 	}
 
 	/// The pixels of `crop`, at the photo's own resolution. Cropping only references the pixels; the app frames upright

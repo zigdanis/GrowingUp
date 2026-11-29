@@ -141,7 +141,9 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 		mode.abandonImport()
 		gate.continuation.yield()
 		await finished(mode)
+		mode.importPhotos([library(takenDay: spring2023), library(takenDay: nil)])
 
+		XCTAssertNil(mode.photoImport, "A session that ended takes no new import")
 		XCTAssertEqual(mode.editor.selectedPhotoID, shown)
 		XCTAssertNil(mode.statusMessage)
 		XCTAssertFalse(analytics.events.contains { if case .photosImported = $0 { true } else { false } })

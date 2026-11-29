@@ -44,6 +44,21 @@ final class PhotoCropTests: XCTestCase {
 		XCTAssertLessThan(pixels.bytesPerRow, 4000 * 4, "Not a window onto the whole panorama, which stays alive behind it")
 	}
 
+	func testASmallPictureKeepsTheTransparencyOfItsPhoto() async throws {
+		let format = UIGraphicsImageRendererFormat()
+		format.scale = 1
+		format.opaque = false
+		let sticker = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 400), format: format).image { context in
+			UIColor.orange.setFill()
+			context.fill(CGRect(x: 100, y: 100, width: 200, height: 200))
+		}
+
+		let picture = await sticker.rendered(.whole, maxPixelSide: 1800)
+
+		let alpha = try XCTUnwrap(picture.cgImage?.alphaInfo)
+		XCTAssertFalse([.none, .noneSkipFirst, .noneSkipLast].contains(alpha), "The clear corners stay clear")
+	}
+
 	func testCroppingTakesTheRegionsPixelsAtTheOriginalsResolution() throws {
 		let format = UIGraphicsImageRendererFormat()
 		format.scale = 1

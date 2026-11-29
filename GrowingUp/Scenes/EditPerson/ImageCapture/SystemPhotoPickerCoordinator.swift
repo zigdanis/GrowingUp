@@ -3,32 +3,37 @@ import PhotosUI
 
 final class SystemPhotoPickerCoordinator: NSObject, PHPickerViewControllerDelegate {
 	let onFinish: (SystemPickerResult) -> Void
-	private var isLoading = false
+	private var loading: Task<Void, Never>?
 	private var isFinished = false
 
 	init(onFinish: @escaping (SystemPickerResult) -> Void) {
 		self.onFinish = onFinish
 	}
 
+	deinit {
+		loading?.cancel()
+	}
+
 	/// One photo loads here, under a spinner, and goes on to be framed; several go back unloaded, to be imported one at a
 	/// time once the picker has closed.
 	func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
 		guard let provider = results.first?.itemProvider else {
+			// Cancel also stops a photo still loading.
+			loading?.cancel()
 			finish(.cancelled)
 			return
 		}
 		// While one photo loads, another confirmation is ignored; Cancel still works.
-		guard !isLoading else { return }
+		guard loading == nil else { return }
 		guard results.count == 1 else {
 			finish(.photos(results.map { LibraryPhoto(provider: $0.itemProvider) }))
 			return
 		}
-		isLoading = true
 		showLoading(over: picker)
 		let photo = LibraryPhoto(provider: provider)
-		Task { @MainActor in
+		loading = Task { @MainActor [weak self] in
 			let picked = try? await photo.load()
-			self.finish(picked.map(SystemPickerResult.photo) ?? .cancelled)
+			self?.finish(picked.map(SystemPickerResult.photo) ?? .cancelled)
 		}
 	}
 

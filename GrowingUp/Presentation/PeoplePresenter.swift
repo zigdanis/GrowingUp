@@ -258,6 +258,7 @@ final class PeoplePresenter {
 	private func endEditing(_ outcome: PersonEditorOutcome) {
 		guard let editor else { return }
 		self.editor = nil
+		inPlaceEditMode?.abandonImport()
 		inPlaceEditMode = nil
 		configurator.analytics.track(.personEditorClosed(isNewPerson: editor.person == nil, outcome: outcome))
 	}

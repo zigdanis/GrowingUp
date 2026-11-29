@@ -38,7 +38,8 @@ final class PersonEditModePresenter {
 	private(set) var photoImport: PhotoImportProgress?
 	var isImportingPhotos: Bool { photoImport != nil }
 	@ObservationIgnored private var importTask: Task<Void, Never>?
-	/// Whether the edit mode closed under an import, which then ends without a summary.
+	/// Whether the session ended, as a widget link or a new session ends it: an import under way stops without a
+	/// summary, and none starts.
 	@ObservationIgnored private var isImportAbandoned = false
 	/// Where the photo rests between gestures; a gesture moves it from here.
 	private var restingFraming = PhotoFraming.identity
@@ -358,7 +359,7 @@ extension PersonEditModePresenter {
 	/// opens it; any can be framed again before Done. They load one at a time, so only one original is decoded at once.
 	/// The newest of them shows once they are in. Ignored while an import is already running.
 	func importPhotos(_ photos: [LibraryPhoto]) {
-		guard importTask == nil else { return }
+		guard importTask == nil, !isImportAbandoned else { return }
 		let batch = Array(photos.prefix(editor.photoSlotsLeft))
 		guard !batch.isEmpty else { return }
 		photoImport = PhotoImportProgress(total: batch.count)
@@ -368,7 +369,7 @@ extension PersonEditModePresenter {
 	/// Stops an import; the photos already added stay, and the one still loading is dropped.
 	func stopImportingPhotos() { importTask?.cancel() }
 
-	/// Ends an import when the edit mode closes under it, as a widget link or a new session closes it: nothing more is
+	/// Ends the session's importing when the session ends, as a widget link or a new session ends it: nothing more is
 	/// loaded, shown or counted for a draft that is gone.
 	func abandonImport() {
 		isImportAbandoned = true
