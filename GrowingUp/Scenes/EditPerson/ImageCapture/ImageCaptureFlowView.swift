@@ -4,7 +4,7 @@ import SwiftUI
 struct ImageCaptureFlowView: View {
 	let cropShape: CropShape
 	let previewImages: [UIImage]?
-	/// How many photos the system picker lets through at once; more than one skip framing and go to `onImport`.
+	/// How many photos the system picker lets through at once.
 	let selectionLimit: Int
 	/// Gets the picked photo whole, with the region framed for the slot and the picture rendered from it.
 	let onComplete: (FramedPhoto) -> Void
@@ -55,9 +55,7 @@ struct ImageCaptureFlowView: View {
 			isPresented: $coordinator.isSystemPickerPresented,
 			onDismiss: { if let photos = coordinator.pickerDismissed() { onImport(photos) } },
 			content: {
-				SystemPhotoPicker(
-					selectionLimit: selectionLimit, onPicked: { coordinator.pickerFinished(with: $0) },
-					onPickedSeveral: { coordinator.pickerFinished(importing: $0) }, onCancel: { coordinator.pickerFinished(with: nil) })
+				SystemPhotoPicker(selectionLimit: selectionLimit, onFinish: coordinator.pickerFinished)
 			}
 		)
 		.fullScreenCover(

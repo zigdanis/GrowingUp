@@ -93,7 +93,8 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 		}
 
 		mode.importPhotos([library(takenDay: summer2020), held, library(takenDay: spring2023)])
-		while mode.photoImport?.done != 1 { await Task.yield() }
+		let deadline = Date().addingTimeInterval(10)
+		while mode.photoImport?.done != 1, Date() < deadline { await Task.yield() }
 		mode.stopImportingPhotos()
 		gate.continuation.yield()
 		await finished(mode)
@@ -101,6 +102,27 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 		XCTAssertEqual(mode.editor.photos.count, 2, "The first photo stays; the one loading when Stop came and the rest do not")
 		XCTAssertEqual(mode.editor.selectedPhoto?.takenDay, summer2020, "The one photo added shows")
 		XCTAssertEqual(mode.statusMessage, "1 of 3 photos added")
+	}
+
+	func testStopInterruptsAPhotoStillDownloadingAndCancelWaitsForTheImport() async throws {
+		let mode = await makeMode(photoCount: 1)
+		let downloading = LibraryPhoto {
+			try await Task.sleep(for: .seconds(60))
+			return PickedPhoto(image: UIImage())
+		}
+
+		mode.importPhotos([downloading, library(takenDay: nil)])
+		XCTAssertTrue(mode.isImportingPhotos)
+		XCTAssertFalse(mode.canCancel, "Cancel would drop the draft from under the import")
+		XCTAssertFalse(mode.canSave)
+		let stopped = Date()
+		mode.stopImportingPhotos()
+		await finished(mode)
+
+		XCTAssertLessThan(Date().timeIntervalSince(stopped), 5, "Stop doesn't wait for the download")
+		XCTAssertEqual(mode.editor.photos.count, 1)
+		XCTAssertEqual(mode.statusMessage, "0 of 2 photos added")
+		XCTAssertTrue(mode.canCancel)
 	}
 
 	func testNothingIsAddedWhenNoPhotoLoads() async throws {

@@ -4,12 +4,10 @@ import SwiftUI
 /// The system photo picker. Up to `selectionLimit` photos can be picked, in an order the picker numbers.
 struct SystemPhotoPicker: UIViewControllerRepresentable {
 	let selectionLimit: Int
-	let onPicked: (PickedPhoto) -> Void
-	let onPickedSeveral: ([LibraryPhoto]) -> Void
-	let onCancel: () -> Void
+	let onFinish: (SystemPickerResult) -> Void
 
 	func makeCoordinator() -> SystemPhotoPickerCoordinator {
-		SystemPhotoPickerCoordinator(onPicked: onPicked, onPickedSeveral: onPickedSeveral, onCancel: onCancel)
+		SystemPhotoPickerCoordinator(onFinish: onFinish)
 	}
 
 	func makeUIViewController(context: Context) -> PHPickerViewController {

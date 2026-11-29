@@ -16,7 +16,6 @@ extension PersonEditorPresenter {
 
 	var canAddPhoto: Bool { photoSlotsLeft > 0 }
 
-	/// How many more photos the person can have.
 	var photoSlotsLeft: Int { max(0, Constants.photosPerPersonLimit - photos.count) }
 
 	var photoToday: CalendarDay { CalendarDay(date: maximumBirthday, calendar: calendar) }
@@ -28,9 +27,8 @@ extension PersonEditorPresenter {
 	}
 
 	func addPhoto(_ framed: FramedPhoto, from source: ImageCaptureSource) {
-		guard canAddPhoto else { return }
-		let draft = newDraft(of: framed)
-		timeline.add(draft)
+		guard let draft = append(framed) else { return }
+		timeline.select(draft.id)
 		analytics.track(.photoPicked(source: source))
 		if let original = draft.originalImage {
 			Task { [weak self] in await self?.stage(original, pixels: framed.source) }
@@ -41,11 +39,16 @@ extension PersonEditorPresenter {
 	/// releases the original's pixels: a batch then holds one original in memory at a time. Nil when the person has no
 	/// room left.
 	func importPhoto(_ framed: FramedPhoto) async -> UUID? {
+		guard let draft = append(framed) else { return nil }
+		if let original = draft.originalImage { await stage(original, pixels: framed.source) }
+		return draft.id
+	}
+
+	private func append(_ framed: FramedPhoto) -> PersonPhotoDraft? {
 		guard canAddPhoto else { return nil }
 		let draft = newDraft(of: framed)
 		timeline.append(draft)
-		if let original = draft.originalImage { await stage(original, pixels: framed.source) }
-		return draft.id
+		return draft
 	}
 
 	private func stage(_ image: PersonImage, pixels: UIImage) async {

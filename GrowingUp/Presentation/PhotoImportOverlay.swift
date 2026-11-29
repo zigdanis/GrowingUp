@@ -1,11 +1,23 @@
 import SwiftUI
 
-/// The card over edit mode while several photos picked at once are added, with a way to stop after the current one.
+/// The card over edit mode while several photos picked at once are added, with a way to stop the import. The dimmed
+/// screen around it takes every touch, so the photo underneath can't be framed while the import changes it.
 struct PhotoImportOverlay: View {
 	let progress: PhotoImportProgress
 	let onStop: () -> Void
 
 	var body: some View {
+		ZStack {
+			Color.black.opacity(0.35)
+				.ignoresSafeArea()
+				.accessibilityHidden(true)
+			card
+		}
+		.accessibilityAddTraits(.isModal)
+		.accessibilityAction(.escape, onStop)
+	}
+
+	private var card: some View {
 		VStack(spacing: 12) {
 			Text("Adding photos")
 				.font(.headline)
@@ -30,6 +42,4 @@ struct PhotoImportOverlay: View {
 
 #Preview {
 	PhotoImportOverlay(progress: PhotoImportProgress(total: 12, done: 5), onStop: {})
-		.frame(maxWidth: .infinity, maxHeight: .infinity)
-		.background(.black)
 }

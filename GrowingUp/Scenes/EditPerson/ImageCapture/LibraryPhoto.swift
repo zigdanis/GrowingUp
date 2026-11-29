@@ -1,16 +1,16 @@
 import Core
 import Foundation
 import UniformTypeIdentifiers
+import os
 
-/// A photo the system picker returned, loaded only when it is needed: a batch of them is imported one at a time, so a
-/// picked photo's pixels are never all held at once.
-struct LibraryPhoto: Identifiable, Sendable {
-	let id = UUID()
+/// A photo the system picker returned, decoded only when `load` runs, so a batch can be imported one photo at a time.
+struct LibraryPhoto: Sendable {
 	let load: @Sendable () async throws -> PickedPhoto
 
 	/// The photo behind a picker result: its data decoded as the app's working image, dated by its EXIF capture date.
 	init(provider: NSItemProvider) {
-		// The picker's item provider loads its data on its own queue and is safe to use from any thread.
+		// `NSItemProvider` is not marked Sendable. The closure only asks it once for its data, which it delivers on its
+		// own queue.
 		nonisolated(unsafe) let provider = provider
 		load = {
 			let data = try await Self.data(of: provider)
@@ -23,15 +23,31 @@ struct LibraryPhoto: Identifiable, Sendable {
 		self.load = load
 	}
 
+	/// The photo's data, downloaded from iCloud when need be. Cancelling the task cancels the download, so Stop doesn't
+	/// wait for a slow one to finish.
 	private static func data(of provider: NSItemProvider) async throws -> Data {
-		try await withCheckedThrowingContinuation { continuation in
-			_ = provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, error in
-				if let data {
-					continuation.resume(returning: data)
-				} else {
-					continuation.resume(throwing: error ?? CocoaError(.fileReadUnknown))
+		let loading = OSAllocatedUnfairLock<(progress: Progress?, isCancelled: Bool)>(initialState: (nil, false))
+		return try await withTaskCancellationHandler {
+			try await withCheckedThrowingContinuation { continuation in
+				let progress = provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, error in
+					if let data {
+						continuation.resume(returning: data)
+					} else {
+						continuation.resume(throwing: error ?? CocoaError(.fileReadUnknown))
+					}
 				}
+				let isCancelled = loading.withLock { state in
+					state.progress = progress
+					return state.isCancelled
+				}
+				if isCancelled { progress.cancel() }
 			}
+		} onCancel: {
+			let progress = loading.withLock { state in
+				state.isCancelled = true
+				return state.progress
+			}
+			progress?.cancel()
 		}
 	}
 }

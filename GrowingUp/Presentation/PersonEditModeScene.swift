@@ -27,7 +27,7 @@ struct PersonEditModeScene: View {
 			controls
 				.frame(maxWidth: columnWidth)
 				.frame(maxWidth: .infinity)
-				.disabled(editor.isBusy || editor.isLoading || mode.isFinishing || mode.photoImport != nil)
+				.disabled(editor.isBusy || editor.isLoading || mode.isFinishing || mode.isImportingPhotos)
 				// VoiceOver's escape gesture cancels, like the Cancel in the corner.
 				.accessibilityElement(children: .contain)
 				.accessibilityAction(.escape, cancel)
@@ -47,7 +47,8 @@ struct PersonEditModeScene: View {
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
 		.background {
-			// While the name field has no keyboard, Escape closes a picker or else cancels, and Command-Return saves; the
+			// While the name field has no keyboard, Escape stops an import, closes a picker or else cancels, and Command-Return
+			// saves; the
 			// field answers Command-Return itself while it has the keyboard. A sheet, cover or confirmation shown over
 			// edit mode keeps its own keys, so the anchor leaves until it closes.
 			if !isNameFocused, photoRequest == nil, widgetCropRequest == nil, !mode.isConfirmingRemoval {
@@ -55,8 +56,10 @@ struct PersonEditModeScene: View {
 			}
 		}
 		.ignoresSafeArea(.container)
+		// A widget link or a new session can close the mode mid-import; the photos left are not worth loading.
+		.onDisappear(perform: mode.stopImportingPhotos)
 		.animation(.easeOut(duration: 0.2), value: mode.popover)
-		.animation(.easeOut(duration: 0.2), value: mode.photoImport == nil)
+		.animation(.easeOut(duration: 0.2), value: mode.isImportingPhotos)
 		.task { await editor.load() }
 		// A new person is named first, as soon as the loaded fields take input; the photo can follow.
 		.onChange(of: editor.isLoading) { _, isLoading in
@@ -112,7 +115,8 @@ struct PersonEditModeScene: View {
 				.padding(.bottom, 16)
 			EditModeFields(mode: mode, isNameFocused: $isNameFocused, popsOver: popsOverCapsules, onSave: saveFromKeyboard)
 			Spacer(minLength: 24)
-			if !mode.editor.photos.isEmpty {
+			// The status line also tells a person without photos that an import added none.
+			if !mode.editor.photos.isEmpty || mode.statusMessage != nil {
 				EditModePhotoTimeline(mode: mode)
 					.padding(.bottom, 14)
 			}
@@ -174,7 +178,9 @@ struct PersonEditModeScene: View {
 	private var keyboardCommands: [KeyboardCommand] {
 		KeyboardCommand.editMode(
 			escape: {
-				if mode.popover != nil {
+				if mode.isImportingPhotos {
+					mode.stopImportingPhotos()
+				} else if mode.popover != nil {
 					mode.dismissPopover()
 				} else {
 					cancel()

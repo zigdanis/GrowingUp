@@ -29,12 +29,7 @@ struct PhotoTimelineDraft: Equatable {
 		releaseStagedPixels()
 	}
 
-	mutating func add(_ draft: PersonPhotoDraft) {
-		append(draft)
-		select(draft.id)
-	}
-
-	/// Adds a photo without showing it, as a batch import does until its last photo is in.
+	/// Adds a photo without selecting it.
 	mutating func append(_ draft: PersonPhotoDraft) {
 		photos.append(draft)
 	}
