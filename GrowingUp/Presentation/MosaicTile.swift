@@ -19,8 +19,8 @@ struct MosaicTile: View {
 	private var calendar
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
-	@AppStorage(LaterPhotoStyle.storageKey)
-	private var laterPhotoStyle = LaterPhotoStyle.seal
+	@AppStorage(LaterPhotoFilter.storageKey)
+	private var laterPhotoFilter = LaterPhotoFilter.riso
 
 	var body: some View {
 		Color.clear
@@ -37,14 +37,13 @@ struct MosaicTile: View {
 				}
 			}
 			.animation(pictureAnimation, value: picture?.image)
+			.clipped()
+			.modifier(LaterPhotoFiltered(filter: laterPhotoFilter, amount: isLater ? 1 : 0))
+			.animation(pictureAnimation, value: isLater)
 			.overlay {
 				LinearGradient(
 					stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.42)], startPoint: .top,
 					endPoint: .bottom)
-			}
-			.overlay {
-				LaterPhotoOverlay(style: laterPhotoStyle, amount: isLater ? 1 : 0, label: laterPhotoLabel, cornerRadius: Self.cornerRadius)
-					.animation(pictureAnimation, value: isLater)
 			}
 			.overlay(alignment: .topLeading) { age }
 			.clipShape(.rect(cornerRadius: Self.cornerRadius))
@@ -63,7 +62,7 @@ struct MosaicTile: View {
 		person.isPicture(picture?.pictureID, takenAfter: referenceDay, calendar: calendar)
 	}
 
-	/// The age the shown photo was taken at, kept while its mark fades out.
+	/// When the shown photo was taken, for VoiceOver.
 	private var laterPhotoLabel: String {
 		guard let photo = person.photo(withPicture: picture?.pictureID) else { return "" }
 		return TimeTravelFormat.photoAge(photo, of: person, locale: locale, calendar: calendar) ?? ""

@@ -1,23 +1,23 @@
 import SwiftUI
 
-/// The Settings picker for how a photo taken after the shown day is marked, while the three styles are tried on devices.
+/// The Settings picker for the filter on a photo taken after the shown day, while the filters are tried on devices.
 struct SettingsLaterPhotoSection: View {
-	@AppStorage(LaterPhotoStyle.storageKey)
-	private var style = LaterPhotoStyle.seal
+	@AppStorage(LaterPhotoFilter.storageKey)
+	private var filter = LaterPhotoFilter.riso
 
 	var body: some View {
 		Section {
-			Picker("Photo from later", selection: $style) {
-				ForEach(LaterPhotoStyle.allCases) { style in
-					Text(style.title).tag(style)
+			Picker("Photo from later", selection: $filter) {
+				ForEach(LaterPhotoFilter.allCases) { filter in
+					Text(filter.title).tag(filter)
 				}
 			}
 			.pickerStyle(.inline)
-			.accessibilityIdentifier("settings.laterPhotoStyle")
+			.accessibilityIdentifier("settings.laterPhotoFilter")
 		} header: {
 			Text("Photo from later")
 		} footer: {
-			Text("How a photo is marked when you travel to a day before it was taken. A trial setting while one style is chosen.")
+			Text("How a photo looks when you travel to a day before it was taken. A trial setting while one filter is chosen.")
 		}
 	}
 }

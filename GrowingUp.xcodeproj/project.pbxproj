@@ -398,21 +398,12 @@
 		6F853191F855C03BDCA74619 /* TimeTravelDockState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF8764380B0965B0F118364A /* TimeTravelDockState.swift */; };
 		CD2698FA228C3283C22CD42C /* TimeTravelDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */; };
 		75867362E75D008E59342AA7 /* GlassCircleButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1195166962D60A7EE54381FD /* GlassCircleButton.swift */; };
-		5E887E03199712DFCA6369B4 /* LaterPhotoStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35B6C2B8CCAFDB34641DE9D2 /* LaterPhotoStyle.swift */; };
-		50318F1A7C877F346D88C94F /* LaterPhotoOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = E005877CBBEF858F4A2A53F2 /* LaterPhotoOverlay.swift */; };
-		C5C5B2BFC1A89BCEC529E5DA /* LaterPhotoPageMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3883C4B6C3ECC585E264A677 /* LaterPhotoPageMark.swift */; };
-		3AFE0B024A02ADA56AD60EF3 /* LaterPhotoPaper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80797D01B9A4E47730A219C8 /* LaterPhotoPaper.swift */; };
-		647110EE169A272EB23E3944 /* LaterPhotoPaperLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3F4E3AB951A4F5A2FEA99CF /* LaterPhotoPaperLabel.swift */; };
-		D5273A8BB89A108403658F62 /* LaterPhotoPeel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED05B122302D8010D08682E /* LaterPhotoPeel.swift */; };
-		EF47952C57EF603185C8B6AB /* LaterPhotoPeelLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 718984264FE0E09EE22E8518 /* LaterPhotoPeelLayout.swift */; };
-		78BD912B9B2B3061C096F426 /* LaterPhotoPopIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A00CAF15FE6A10B83C1367 /* LaterPhotoPopIn.swift */; };
-		6C04255427BF4311D54D70A8 /* LaterPhotoSeal.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEC86D0A8B057CC4CBD78F1E /* LaterPhotoSeal.swift */; };
-		0EB1A412856075D0BB2556CF /* LaterPhotoSealMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0D7AA3DDC9B9D578E9837F7 /* LaterPhotoSealMetrics.swift */; };
-		AE237AD786199E72BEBCBCB8 /* LaterPhotoSealShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2918D3B4E605F7C3D53CF376 /* LaterPhotoSealShape.swift */; };
-		FEF8E8D7E54E845103D14534 /* LaterPhotoSealedSheetMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E3B82081C19AC32079FCD33 /* LaterPhotoSealedSheetMetrics.swift */; };
-		BA9B64830A57AEEE8AEA29B4 /* LaterPhotoSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CBA63E1BD3606FC8C10A62A /* LaterPhotoSheet.swift */; };
-		D13FB98D99265DCF2BDE88B3 /* LaterPhotoSprout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 364F15971EA6D78C3A36FF93 /* LaterPhotoSprout.swift */; };
-		6C1C27306C6EEF42D3031149 /* LaterPhotoStickerMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = C634E7CB5C637255E0134899 /* LaterPhotoStickerMetrics.swift */; };
+		D7568D2F856C05F70A01AABB /* LaterPhotoFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 572C90E41555D77A77CC4B1F /* LaterPhotoFilter.swift */; };
+		80777B46C4B5388EAF7B09B9 /* LaterPhotoFiltered.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B73F3ED9EF87D79D747B891 /* LaterPhotoFiltered.swift */; };
+		D8916D7E2DA8E607AB57A97F /* LaterPhotoRiso.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AF759A6BD1F4986478FD3EE /* LaterPhotoRiso.swift */; };
+		6176B85C803DE0C8BE78ED33 /* LaterPhotoInkSplit.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9E3E4FBAA33872F9B339904 /* LaterPhotoInkSplit.swift */; };
+		3A1919A13377858CBE8E6DD6 /* LaterPhotoAerochrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1304485FFD0511222186EB1 /* LaterPhotoAerochrome.swift */; };
+		DF4B948DD0F911F7A97BFD17 /* LaterPhoto.metal in Sources */ = {isa = PBXBuildFile; fileRef = 5A9660662290FC01E0281DDB /* LaterPhoto.metal */; };
 		ACC2E1F6E28B552CB995C717 /* TimeTravelCapsule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B3EAA72D5FABB5C0D8AF836 /* TimeTravelCapsule.swift */; };
 		609D62EE5C8D07B5A5DD5D6E /* TimeTravelAccent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */; };
 		52E0E06B4D7F823F5ED2006A /* TimeRulerTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */; };
@@ -1000,21 +991,12 @@
 		AF8764380B0965B0F118364A /* TimeTravelDockState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelDockState.swift; sourceTree = "<group>"; };
 		9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelDock.swift; sourceTree = "<group>"; };
 		1195166962D60A7EE54381FD /* GlassCircleButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassCircleButton.swift; sourceTree = "<group>"; };
-		35B6C2B8CCAFDB34641DE9D2 /* LaterPhotoStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoStyle.swift; sourceTree = "<group>"; };
-		E005877CBBEF858F4A2A53F2 /* LaterPhotoOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoOverlay.swift; sourceTree = "<group>"; };
-		3883C4B6C3ECC585E264A677 /* LaterPhotoPageMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoPageMark.swift; sourceTree = "<group>"; };
-		80797D01B9A4E47730A219C8 /* LaterPhotoPaper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoPaper.swift; sourceTree = "<group>"; };
-		E3F4E3AB951A4F5A2FEA99CF /* LaterPhotoPaperLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoPaperLabel.swift; sourceTree = "<group>"; };
-		1ED05B122302D8010D08682E /* LaterPhotoPeel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoPeel.swift; sourceTree = "<group>"; };
-		718984264FE0E09EE22E8518 /* LaterPhotoPeelLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoPeelLayout.swift; sourceTree = "<group>"; };
-		58A00CAF15FE6A10B83C1367 /* LaterPhotoPopIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoPopIn.swift; sourceTree = "<group>"; };
-		AEC86D0A8B057CC4CBD78F1E /* LaterPhotoSeal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoSeal.swift; sourceTree = "<group>"; };
-		A0D7AA3DDC9B9D578E9837F7 /* LaterPhotoSealMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoSealMetrics.swift; sourceTree = "<group>"; };
-		2918D3B4E605F7C3D53CF376 /* LaterPhotoSealShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoSealShape.swift; sourceTree = "<group>"; };
-		0E3B82081C19AC32079FCD33 /* LaterPhotoSealedSheetMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoSealedSheetMetrics.swift; sourceTree = "<group>"; };
-		0CBA63E1BD3606FC8C10A62A /* LaterPhotoSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoSheet.swift; sourceTree = "<group>"; };
-		364F15971EA6D78C3A36FF93 /* LaterPhotoSprout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoSprout.swift; sourceTree = "<group>"; };
-		C634E7CB5C637255E0134899 /* LaterPhotoStickerMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoStickerMetrics.swift; sourceTree = "<group>"; };
+		572C90E41555D77A77CC4B1F /* LaterPhotoFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoFilter.swift; sourceTree = "<group>"; };
+		4B73F3ED9EF87D79D747B891 /* LaterPhotoFiltered.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoFiltered.swift; sourceTree = "<group>"; };
+		8AF759A6BD1F4986478FD3EE /* LaterPhotoRiso.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoRiso.swift; sourceTree = "<group>"; };
+		F9E3E4FBAA33872F9B339904 /* LaterPhotoInkSplit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoInkSplit.swift; sourceTree = "<group>"; };
+		D1304485FFD0511222186EB1 /* LaterPhotoAerochrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoAerochrome.swift; sourceTree = "<group>"; };
+		5A9660662290FC01E0281DDB /* LaterPhoto.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = LaterPhoto.metal; sourceTree = "<group>"; };
 		2B3EAA72D5FABB5C0D8AF836 /* TimeTravelCapsule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelCapsule.swift; sourceTree = "<group>"; };
 		7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelAccent.swift; sourceTree = "<group>"; };
 		B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerTrack.swift; sourceTree = "<group>"; };
@@ -1954,21 +1936,12 @@
 				AF8764380B0965B0F118364A /* TimeTravelDockState.swift */,
 				9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */,
 				1195166962D60A7EE54381FD /* GlassCircleButton.swift */,
-				35B6C2B8CCAFDB34641DE9D2 /* LaterPhotoStyle.swift */,
-				E005877CBBEF858F4A2A53F2 /* LaterPhotoOverlay.swift */,
-				3883C4B6C3ECC585E264A677 /* LaterPhotoPageMark.swift */,
-				80797D01B9A4E47730A219C8 /* LaterPhotoPaper.swift */,
-				E3F4E3AB951A4F5A2FEA99CF /* LaterPhotoPaperLabel.swift */,
-				1ED05B122302D8010D08682E /* LaterPhotoPeel.swift */,
-				718984264FE0E09EE22E8518 /* LaterPhotoPeelLayout.swift */,
-				58A00CAF15FE6A10B83C1367 /* LaterPhotoPopIn.swift */,
-				AEC86D0A8B057CC4CBD78F1E /* LaterPhotoSeal.swift */,
-				A0D7AA3DDC9B9D578E9837F7 /* LaterPhotoSealMetrics.swift */,
-				2918D3B4E605F7C3D53CF376 /* LaterPhotoSealShape.swift */,
-				0E3B82081C19AC32079FCD33 /* LaterPhotoSealedSheetMetrics.swift */,
-				0CBA63E1BD3606FC8C10A62A /* LaterPhotoSheet.swift */,
-				364F15971EA6D78C3A36FF93 /* LaterPhotoSprout.swift */,
-				C634E7CB5C637255E0134899 /* LaterPhotoStickerMetrics.swift */,
+				572C90E41555D77A77CC4B1F /* LaterPhotoFilter.swift */,
+				4B73F3ED9EF87D79D747B891 /* LaterPhotoFiltered.swift */,
+				8AF759A6BD1F4986478FD3EE /* LaterPhotoRiso.swift */,
+				F9E3E4FBAA33872F9B339904 /* LaterPhotoInkSplit.swift */,
+				D1304485FFD0511222186EB1 /* LaterPhotoAerochrome.swift */,
+				5A9660662290FC01E0281DDB /* LaterPhoto.metal */,
 				2B3EAA72D5FABB5C0D8AF836 /* TimeTravelCapsule.swift */,
 				7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */,
 				B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */,
@@ -2849,21 +2822,12 @@
 				6F853191F855C03BDCA74619 /* TimeTravelDockState.swift in Sources */,
 				CD2698FA228C3283C22CD42C /* TimeTravelDock.swift in Sources */,
 				75867362E75D008E59342AA7 /* GlassCircleButton.swift in Sources */,
-				5E887E03199712DFCA6369B4 /* LaterPhotoStyle.swift in Sources */,
-				50318F1A7C877F346D88C94F /* LaterPhotoOverlay.swift in Sources */,
-				C5C5B2BFC1A89BCEC529E5DA /* LaterPhotoPageMark.swift in Sources */,
-				3AFE0B024A02ADA56AD60EF3 /* LaterPhotoPaper.swift in Sources */,
-				647110EE169A272EB23E3944 /* LaterPhotoPaperLabel.swift in Sources */,
-				D5273A8BB89A108403658F62 /* LaterPhotoPeel.swift in Sources */,
-				EF47952C57EF603185C8B6AB /* LaterPhotoPeelLayout.swift in Sources */,
-				78BD912B9B2B3061C096F426 /* LaterPhotoPopIn.swift in Sources */,
-				6C04255427BF4311D54D70A8 /* LaterPhotoSeal.swift in Sources */,
-				0EB1A412856075D0BB2556CF /* LaterPhotoSealMetrics.swift in Sources */,
-				AE237AD786199E72BEBCBCB8 /* LaterPhotoSealShape.swift in Sources */,
-				FEF8E8D7E54E845103D14534 /* LaterPhotoSealedSheetMetrics.swift in Sources */,
-				BA9B64830A57AEEE8AEA29B4 /* LaterPhotoSheet.swift in Sources */,
-				D13FB98D99265DCF2BDE88B3 /* LaterPhotoSprout.swift in Sources */,
-				6C1C27306C6EEF42D3031149 /* LaterPhotoStickerMetrics.swift in Sources */,
+				D7568D2F856C05F70A01AABB /* LaterPhotoFilter.swift in Sources */,
+				80777B46C4B5388EAF7B09B9 /* LaterPhotoFiltered.swift in Sources */,
+				D8916D7E2DA8E607AB57A97F /* LaterPhotoRiso.swift in Sources */,
+				6176B85C803DE0C8BE78ED33 /* LaterPhotoInkSplit.swift in Sources */,
+				3A1919A13377858CBE8E6DD6 /* LaterPhotoAerochrome.swift in Sources */,
+				DF4B948DD0F911F7A97BFD17 /* LaterPhoto.metal in Sources */,
 				ACC2E1F6E28B552CB995C717 /* TimeTravelCapsule.swift in Sources */,
 				609D62EE5C8D07B5A5DD5D6E /* TimeTravelAccent.swift in Sources */,
 				52E0E06B4D7F823F5ED2006A /* TimeRulerTrack.swift in Sources */,

@@ -9,6 +9,8 @@ struct PersonPagePhoto: View {
 	let pageSize: CGSize
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
+	@AppStorage(LaterPhotoFilter.storageKey)
+	private var laterPhotoFilter = LaterPhotoFilter.riso
 
 	var body: some View {
 		Group {
@@ -45,7 +47,10 @@ struct PersonPagePhoto: View {
 	private func photoOrMonogram(blur radius: CGFloat = 0) -> some View {
 		ZStack {
 			if let image = presenter.image {
-				filling(image).blur(radius: radius, opaque: true)
+				filling(image)
+					.modifier(LaterPhotoFiltered(filter: laterPhotoFilter, amount: presenter.showsLaterPhoto ? 1 : 0))
+					.animation(pictureAnimation, value: presenter.showsLaterPhoto)
+					.blur(radius: radius, opaque: true)
 					.id(presenter.activePhotoID)
 					.transition(.opacity)
 			} else if presenter.showsMonogram {
