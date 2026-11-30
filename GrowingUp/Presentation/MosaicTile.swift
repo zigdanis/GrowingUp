@@ -26,9 +26,16 @@ struct MosaicTile: View {
 		Color.clear
 			.overlay {
 				if let picture {
-					Image(uiImage: picture.image)
-						.resizable()
-						.scaledToFill()
+					// Each picture carries its own filter, framed to the tile, so a monogram fading out never takes it.
+					Color.clear
+						.overlay {
+							Image(uiImage: picture.image)
+								.resizable()
+								.scaledToFill()
+						}
+						.clipped()
+						.modifier(LaterPhotoFiltered(filter: laterPhotoFilter, amount: isLater ? 1 : 0))
+						.animation(pictureAnimation, value: isLater)
 						.id(ObjectIdentifier(picture.image))
 						.transition(.opacity)
 						.accessibilityHidden(true)
@@ -37,9 +44,6 @@ struct MosaicTile: View {
 				}
 			}
 			.animation(pictureAnimation, value: picture?.image)
-			.clipped()
-			.modifier(LaterPhotoFiltered(filter: laterPhotoFilter, amount: isLater ? 1 : 0))
-			.animation(pictureAnimation, value: isLater)
 			.overlay {
 				LinearGradient(
 					stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.42)], startPoint: .top,
