@@ -14,7 +14,9 @@ extension PersonEditorPresenter {
 
 	var selectedPhoto: PersonPhotoDraft? { timeline.selected }
 
-	var canAddPhoto: Bool { photos.count < Constants.photosPerPersonLimit }
+	var canAddPhoto: Bool { photoSlotsLeft > 0 }
+
+	var photoSlotsLeft: Int { max(0, Constants.photosPerPersonLimit - photos.count) }
 
 	var photoToday: CalendarDay { CalendarDay(date: maximumBirthday, calendar: calendar) }
 
@@ -27,21 +29,42 @@ extension PersonEditorPresenter {
 	func addPhoto(_ framed: FramedPhoto, from source: ImageCaptureSource) {
 		guard canAddPhoto else { return }
 		let draft = newDraft(of: framed)
-		timeline.add(draft)
+		timeline.append(draft)
+		timeline.select(draft.id)
 		analytics.track(.photoPicked(source: source))
-		if let original = draft.originalImage { stage(original, pixels: framed.source) }
-	}
-
-	private func stage(_ image: PersonImage, pixels: UIImage) {
+		guard let original = draft.originalImage else { return }
 		let store = stagedOriginals
 		Task { [weak self] in
 			do {
-				let url = try await store.stage(pixels, id: image.id)
-				self?.timeline.stageOriginal(image.id, at: url)
+				let url = try await store.stage(framed.source, id: original.id)
+				self?.timeline.stageOriginal(original.id, at: url)
 			} catch {
 				Logging.logError(CoreError(error: error))
 			}
 		}
+	}
+
+	/// Adds one photo of a batch import without showing it, its original already written to disk rather than kept in
+	/// memory, so a batch holds one decoded original at a time. Nil when the person has no room left, the original
+	/// can't be written, or the import was stopped meanwhile.
+	func importPhoto(_ framed: FramedPhoto) async -> UUID? {
+		guard canAddPhoto, !Task.isCancelled else { return nil }
+		var draft = newDraft(of: framed)
+		guard let original = draft.originalImage else { return nil }
+		let url: URL
+		do {
+			url = try await stagedOriginals.stage(framed.source, id: original.id)
+		} catch {
+			Logging.logError(CoreError(error: error))
+			return nil
+		}
+		guard !Task.isCancelled else {
+			try? FileManager.default.removeItem(at: url)
+			return nil
+		}
+		draft.originalImage = PersonImage(id: original.id, stagedOriginalURL: url)
+		timeline.append(draft)
+		return draft.id
 	}
 
 	func selectPhoto(_ id: UUID) {

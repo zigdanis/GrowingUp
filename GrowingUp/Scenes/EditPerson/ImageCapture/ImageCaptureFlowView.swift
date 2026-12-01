@@ -4,8 +4,12 @@ import SwiftUI
 struct ImageCaptureFlowView: View {
 	let cropShape: CropShape
 	let previewImages: [UIImage]?
+	/// How many photos the system picker lets through at once.
+	let selectionLimit: Int
 	/// Gets the picked photo whole, with the region framed for the slot and the picture rendered from it.
 	let onComplete: (FramedPhoto) -> Void
+	/// Gets several photos picked at once, still to be loaded, once the picker has closed.
+	let onImport: ([LibraryPhoto]) -> Void
 	let onCancel: () -> Void
 	@Environment(\.scenePhase)
 	private var scenePhase
@@ -13,12 +17,15 @@ struct ImageCaptureFlowView: View {
 	@State private var cameraModel = CameraSourceModel()
 
 	init(
-		source: ImageCaptureSource, previewImages: [UIImage]? = nil, cropShape: CropShape,
-		onComplete: @escaping (FramedPhoto) -> Void, onCancel: @escaping () -> Void
+		source: ImageCaptureSource, previewImages: [UIImage]? = nil, selectionLimit: Int, cropShape: CropShape,
+		onComplete: @escaping (FramedPhoto) -> Void, onImport: @escaping ([LibraryPhoto]) -> Void,
+		onCancel: @escaping () -> Void
 	) {
 		self.cropShape = cropShape
 		self.previewImages = previewImages
+		self.selectionLimit = selectionLimit
 		self.onComplete = onComplete
+		self.onImport = onImport
 		self.onCancel = onCancel
 		let initialStage: ImageCaptureStage = source == .camera ? .camera : .photoPreview
 		_coordinator = State(initialValue: ImageCaptureCoordinator(stage: initialStage))
@@ -44,11 +51,16 @@ struct ImageCaptureFlowView: View {
 			guard newPhase == .active else { return }
 			cameraModel.refresh()
 		}
-		.fullScreenCover(isPresented: $coordinator.isSystemPickerPresented, onDismiss: coordinator.pickerDismissed) {
-			SystemPhotoPicker(
-				onPicked: { coordinator.pickerFinished(with: $0) },
-				onCancel: { coordinator.pickerFinished(with: nil) })
-		}
+		.fullScreenCover(
+			isPresented: $coordinator.isSystemPickerPresented,
+			onDismiss: { if let photos = coordinator.pickerDismissed() { onImport(photos) } },
+			content: {
+				SystemPhotoPicker(selectionLimit: selectionLimit, onFinish: coordinator.pickerFinished)
+					// The system picker lays out its own bars and insets; squeezed into the safe area it slides its albums
+					// under its toolbar and cuts them off above the home indicator.
+					.ignoresSafeArea()
+			}
+		)
 		.fullScreenCover(
 			item: $coordinator.imageToCrop,
 			onDismiss: { if let framed = coordinator.cropDismissed() { onComplete(framed) } },
@@ -84,5 +96,6 @@ struct ImageCaptureFlowView: View {
 }
 
 #Preview("Camera") {
-	ImageCaptureFlowView(source: .camera, cropShape: .rectangle, onComplete: { _ in }, onCancel: {})
+	ImageCaptureFlowView(
+		source: .camera, selectionLimit: 1, cropShape: .rectangle, onComplete: { _ in }, onImport: { _ in }, onCancel: {})
 }

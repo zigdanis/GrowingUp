@@ -1,0 +1,39 @@
+import UIKit
+import UniformTypeIdentifiers
+import XCTest
+
+@testable import GrowingUp
+
+/// A photo picked in the system picker loads its data only when asked, and a stopped import never waits on it.
+final class LibraryPhotoTests: XCTestCase {
+	func testAPickedPhotoLoadsAsAWorkingImage() async throws {
+		let png = UIGraphicsImageRenderer(size: CGSize(width: 30, height: 20)).pngData { context in
+			UIColor.systemTeal.setFill()
+			context.fill(CGRect(x: 0, y: 0, width: 30, height: 20))
+		}
+		let provider = NSItemProvider(item: png as NSData, typeIdentifier: UTType.png.identifier)
+
+		let picked = try await LibraryPhoto(provider: provider).load()
+
+		XCTAssertEqual(picked.image.size.width / picked.image.size.height, 1.5, accuracy: 0.01)
+		XCTAssertNil(picked.takenDay, "A file without EXIF has no capture date")
+	}
+
+	func testCancellingEndsTheWaitEvenWhenTheProviderNeverAnswers() async throws {
+		let provider = NSItemProvider()
+		provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { _ in nil }
+		let loading = Task { try await LibraryPhoto.data(of: provider) }
+		try await Task.sleep(for: .milliseconds(200))
+		let cancelled = Date()
+
+		loading.cancel()
+
+		do {
+			_ = try await loading.value
+			XCTFail("A load that never answers can't succeed")
+		} catch {
+			XCTAssertTrue(error is CancellationError)
+		}
+		XCTAssertLessThan(Date().timeIntervalSince(cancelled), 1)
+	}
+}

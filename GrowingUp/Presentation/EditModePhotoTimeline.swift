@@ -3,6 +3,7 @@ import SwiftUI
 
 struct EditModePhotoTimeline: View {
 	static let thumbnailSize = CGSize(width: 44, height: 56)
+	private static let badgeOverhang: CGFloat = 5
 
 	let mode: PersonEditModePresenter
 	@Environment(\.haptics)
@@ -74,10 +75,14 @@ struct EditModePhotoTimeline: View {
 							.id(draft.id)
 					}
 				}
-				.padding(.vertical, 2)
+				// Room for the primary badge above the first row and the selection stroke.
+				.padding(.top, Self.badgeOverhang + 1)
+				.padding(.bottom, 2)
 				.padding(.horizontal, 2)
 			}
 			.scrollIndicators(.hidden)
+			// Thumbnails scroll out to the screen edges instead of being cut at the chrome margin.
+			.scrollClipDisabled()
 			.onAppear { proxy.scrollTo(mode.editor.selectedPhotoID, anchor: .center) }
 			.onChange(of: mode.editor.selectedPhotoID) { _, id in
 				withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
@@ -136,7 +141,7 @@ struct EditModePhotoTimeline: View {
 			.foregroundStyle(.black)
 			.frame(width: 16, height: 16)
 			.background(Circle().fill(.white))
-			.offset(x: 5, y: -5)
+			.offset(x: Self.badgeOverhang, y: -Self.badgeOverhang)
 			.accessibilityHidden(true)
 	}
 }

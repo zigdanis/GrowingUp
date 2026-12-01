@@ -65,11 +65,17 @@ extension UIImage {
 	/// aspect ratio. Never upscales. Renders at scale 1 so the result's pixel
 	/// dimensions equal its point dimensions — a deterministic on-disk size.
 	func downsized(maxPixelSide: CGFloat) -> UIImage {
+		guard max(size.width, size.height) * scale > maxPixelSide else { return self }
+		return redrawn(maxPixelSide: maxPixelSide)
+	}
+
+	/// Drawn into opaque pixels of its own, scaled down like `downsized(maxPixelSide:)` when larger: every stored picture
+	/// is opaque (see `CropShape.cropCircular`). A cropped image only references the photo it was cut from, so redrawing
+	/// it lets that photo's pixels go.
+	func redrawn(maxPixelSide: CGFloat) -> UIImage {
 		let pixelWidth = size.width * scale
 		let pixelHeight = size.height * scale
-		let longest = max(pixelWidth, pixelHeight)
-		guard longest > maxPixelSide else { return self }
-		let ratio = maxPixelSide / longest
+		let ratio = min(1, maxPixelSide / max(pixelWidth, pixelHeight))
 		let target = CGSize(width: (pixelWidth * ratio).rounded(), height: (pixelHeight * ratio).rounded())
 		let format = UIGraphicsImageRendererFormat.default()
 		format.scale = 1
@@ -100,7 +106,7 @@ extension UIImage {
 	/// runs off the main actor.
 	func rendered(_ crop: PhotoCrop, maxPixelSide: CGFloat) async -> UIImage {
 		let cropped = cropped(to: crop)
-		return await Task.detached(priority: .userInitiated) { cropped.downsized(maxPixelSide: maxPixelSide) }.value
+		return await Task.detached(priority: .userInitiated) { cropped.redrawn(maxPixelSide: maxPixelSide) }.value
 	}
 
 	/// The photo drawn with its orientation applied, at its own pixel size.

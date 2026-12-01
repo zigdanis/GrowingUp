@@ -24,7 +24,7 @@ concurrency:
 
 env:
   # Swift Format and SwiftLint run on Linux with the Swift version of Xcode 27.1 (.swift-version), so a pull
-  # request takes only one macOS runner: Build & Test. Release Tools adds a second only when release inputs change.
+  # request takes only one macOS runner: Build & Test.
   SWIFT_IMAGE: swift:6.4.0-noble@sha256:31d14d727f4451f25e29bac9c42563a098c39ac66415e8bad970f48038e38aca
 
 jobs:
@@ -34,7 +34,8 @@ jobs:
     # master pushes and manual runs always do. A skipped job still satisfies the required check.
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.release_required != 'false' }}
-    runs-on: macos-26
+    # The release tests and lane checks are plain Ruby, so they don't take one of the shared macOS runners.
+    runs-on: ubuntu-latest
     env:
       MATCH_GIT_URL: git@github.com:zigdanis/zigdanis-certificates.git
       FASTLANE_SKIP_UPDATE_CHECK: 'true'
@@ -48,7 +49,7 @@ jobs:
           sparse-checkout: |
             /*
             !/marketing/
-      - uses: ruby/setup-ruby@de492cf36cbab201753d720ce4f4e336cd688c94 # v1
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         with:
           ruby-version: '3.3'
           bundler-cache: true
@@ -211,6 +212,27 @@ jobs:
           UDID=$(jq -r '.udid' <<< "$DEVICE")
           echo "Using $(jq -r '.name' <<< "$DEVICE") ($UDID)"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "data=$(jq -r '.dataPath' <<< "$DEVICE")" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      # A never-booted simulator spends minutes on first-boot setup that starves the 3-core runner, so master saves
+      # the simulator's data after its first boot and later runs on the same runner image restore it before booting.
+      # The cache is extracted next to the device and swapped in only when complete, so a failed extraction
+      # leaves the fresh simulator untouched.
+      - name: Restore booted-once simulator
+        id: sim-data
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/simulator-data
+          key: simulator-data-${{ steps.sim.outputs.image }}-${{ steps.sim.outputs.udid }}
+
+      - name: Use booted-once simulator
+        if: ${{ steps.sim-data.outputs.cache-hit == 'true' }}
+        env:
+          SIM_DATA: ${{ steps.sim.outputs.data }}
+        run: |
+          rm -rf "$SIM_DATA"
+          mv "$RUNNER_TEMP/simulator-data" "$SIM_DATA"
 
       - uses: ./.github/actions/swift-packages
 
@@ -262,6 +284,7 @@ jobs:
             -derivedDataPath ~/DerivedData \
             -clonedSourcePackagesDirPath ~/SourcePackages \
             -disablePackageRepositoryCache \
+            -disableAutomaticPackageResolution \
             -enableCodeCoverage NO \
             -collect-test-diagnostics never
 
@@ -271,6 +294,34 @@ jobs:
         with:
           path: ~/DerivedData/CompilationCache.noindex
           key: xcode-cas-27.1-debug-${{ github.sha }}
+
+      # Only the system's first-boot state is kept: the app, its data and its App Group container are removed.
+      - name: Prepare booted-once simulator for the cache
+        if: ${{ success() && github.event_name != 'pull_request' && steps.sim-data.outputs.cache-hit != 'true' }}
+        env:
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+          SIM_DATA: ${{ steps.sim.outputs.data }}
+        shell: bash
+        run: |
+          xcrun simctl uninstall "$SIM_UDID" pro.ziganshin.GrowingUp
+          xcrun simctl shutdown "$SIM_UDID"
+          # Every container's metadata must be readable: an unreadable one fails the step instead of being cached.
+          find "$SIM_DATA/Containers" -name .com.apple.mobile_container_manager.metadata.plist -print0 \
+            > "$RUNNER_TEMP/containers"
+          while IFS= read -r -d '' METADATA; do
+            ID=$(plutil -extract MCMMetadataIdentifier raw -o - "$METADATA")
+            case "$ID" in *pro.ziganshin*) rm -rf "$(dirname "$METADATA")" ;; esac
+          done < "$RUNNER_TEMP/containers"
+          rm -rf "$RUNNER_TEMP/simulator-data"
+          mv "$SIM_DATA" "$RUNNER_TEMP/simulator-data"
+          du -sh "$RUNNER_TEMP/simulator-data"
+
+      - name: Save booted-once simulator
+        if: ${{ success() && github.event_name != 'pull_request' && steps.sim-data.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/simulator-data
+          key: simulator-data-${{ steps.sim.outputs.image }}-${{ steps.sim.outputs.udid }}
 
   ui-tests:
     name: UI Tests — ${{ matrix.name }}

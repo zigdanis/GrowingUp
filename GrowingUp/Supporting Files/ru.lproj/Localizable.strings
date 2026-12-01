@@ -540,3 +540,10 @@
 "Remove photo" = "Удалить фото";
 "Remove this photo" = "Удалить это фото";
 "Up to %lld photos per person" = "Не больше %lld фото на человека";
+"Adding photos" = "Добавляем фото";
+"%lld of %lld" = "%lld из %lld";
+"Stop" = "Остановить";
+"%lld of %lld photos added" = "Добавлено фото: %lld из %lld";
+"%lld of %lld photos added, %lld without a date" = "Добавлено фото: %lld из %lld, без даты: %lld";
+"%lld photos added, %lld without a date" = "Добавлено фото: %lld, без даты: %lld";
+"%lld photos added" = "Добавлено фото: %lld";

@@ -9,4 +9,12 @@ struct FramedPhoto {
 	let picture: UIImage
 	var takenDay: CalendarDay?
 	var dateSource: PhotoDateSource = .unspecified
+
+	/// The same framing, dated as the photo it was framed from.
+	func dated(like picked: PickedPhoto) -> FramedPhoto {
+		var framed = self
+		framed.takenDay = picked.takenDay
+		framed.dateSource = picked.dateSource
+		return framed
+	}
 }

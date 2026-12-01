@@ -21,6 +21,7 @@ every name, key and text value a snake_case word.
 | `person_editor_closed` | `mode`, `outcome` saved/cancelled/removed/replaced | The edit mode ends through Done, Cancel or Remove, or a widget link or new session takes the cover over |
 | `birthday_picker_opened` | `field` date/time | The date or time card opens |
 | `photo_picked` | `source` photos/camera | A newly picked photo is framed and placed |
+| `photos_imported` | `count` | Several photos picked at once in the system picker were added, framed centred; `count` is how many landed |
 | `photo_removed` | – | Remove in the photo menu |
 | `photo_reframed` | – | Done applies a pinch or drag of the photo |
 | `widget_picture_framed` | – | The widget circle is framed separately |
