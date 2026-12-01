@@ -22,7 +22,7 @@ struct MosaicTimeTravelBar: View {
 		} compact: { capsule in
 			HStack(spacing: 10) {
 				capsule
-				if presenter.canAdd { roundAddButton }
+				roundAddButton
 			}
 			.minimumScaleFactor(0.75)
 			.padding(.horizontal, 16)
@@ -34,8 +34,7 @@ struct MosaicTimeTravelBar: View {
 
 	@ViewBuilder
 	private func closedControls(open: @escaping () -> Void) -> some View {
-		switch (presenter.canAdd, showsClock) {
-		case (true, true):
+		if showsClock {
 			ViewThatFits(in: .horizontal) {
 				addCapsule
 					.fixedSize()
@@ -52,14 +51,8 @@ struct MosaicTimeTravelBar: View {
 				}
 				.padding(.horizontal, 16)
 			}
-		case (true, false):
+		} else {
 			addCapsule
-		case (false, true):
-			GlassCircleButton.clock(action: open)
-				.padding(.trailing, 16)
-				.frame(maxWidth: .infinity, alignment: .trailing)
-		case (false, false):
-			EmptyView()
 		}
 	}
 

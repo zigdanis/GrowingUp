@@ -123,8 +123,11 @@ final class BackupArchiveTests: XCTestCase {
 		}
 	}
 
-	func testTheLimitHoldsAFullLibrary() {
-		XCTAssertEqual(BackupArchive.temporary.maximumSize, 8 << 30, "20 people with 24 photos each, every one with its original")
+	func testOnlyTheFreeSpaceBoundsALibrary() async throws {
+		XCTAssertNil(BackupArchive.temporary.maximumSize, "No fixed size caps how many people or photos back up")
+		let unbounded = BackupArchive(directory: archive.directory.appendingPathComponent("Unbounded"))
+		let url = try unbounded.export(try await snapshot())
+		XCTAssertNoThrow(try unbounded.open(url))
 	}
 
 	func testRemovingAllLeavesNothingBehind() async throws {

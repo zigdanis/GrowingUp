@@ -31,7 +31,7 @@ every name, key and text value a snake_case word.
 | `review_prompt_requested` | `active_days`, `days_since_first_active`, `viewer_visits`, `people_with_photo_count`, `request_number` | The app asked iOS for the App Store rating sheet; iOS decides whether it shows ([rating prompt](rating-prompt.md)) |
 | `preserved_data_exported` | – | The archive of a library that store recovery preserved is ready in the share sheet; the person decides where it goes |
 | `data_exported` | `people_count` | "Export all data" wrote the whole library to a zip that is ready in the share sheet; the person decides where it goes |
-| `data_restored` | `source` file/icloud, `people_added`, `people_already_present`, `people_over_limit`, `into_empty_library` | A confirmed restore finished, from a picked file or a backup in iCloud (Settings or the empty mosaic's offer); it only ever adds people the library lacks |
+| `data_restored` | `source` file/icloud, `people_added`, `people_already_present`, `into_empty_library` | A confirmed restore finished, from a picked file or a backup in iCloud (Settings or the empty mosaic's offer); it only ever adds people the library lacks |
 | `icloud_backup_toggled` | `is_on` | The iCloud backup switch in Settings was turned on or off |
 | `widget_hint_shown` | `shown_launches` | The mosaic shows the Home Screen widget hint on this launch, counted once per launch ([widget hint](widget-hint.md)) |
 | `widget_hint_opened` | `shown_launches` | The widget hint was tapped and the "GrowingUp widgets" sheet opened |

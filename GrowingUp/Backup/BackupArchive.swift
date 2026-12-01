@@ -9,7 +9,9 @@ struct BackupArchive: Sendable {
 	static let readmeName = "README.txt"
 
 	let directory: URL
-	var maximumSize: UInt64 = 8 << 30
+	/// The most an export writes or an import unpacks. Nil leaves the device's free space as the only bound: a library
+	/// of any size backs up, and a zip that lies about its contents still cannot fill the disk.
+	var maximumSize: UInt64?
 
 	static let temporary = BackupArchive(
 		directory: FileManager.default.temporaryDirectory.appendingPathComponent("BackupArchives", isDirectory: true))
@@ -23,6 +25,7 @@ struct BackupArchive: Sendable {
 		let url = exportsDirectory.appendingPathComponent(Self.fileName(for: snapshot.document.createdAt))
 		do {
 			let document = try BackupCodec.encode(snapshot.document)
+			let maximumSize = try budget(in: exportsDirectory)
 			var total = UInt64(document.count)
 			guard document.count <= BackupCodec.maximumDocumentSize, total <= maximumSize else { throw BackupError.tooLarge }
 			let archive = try Archive(url: url, accessMode: .create)
@@ -64,6 +67,7 @@ struct BackupArchive: Sendable {
 			return String(entry.path.dropFirst(prefix.count)) == relative
 		}
 		// The sizes a zip declares can lie: what is written is counted as it is unpacked.
+		let maximumSize = try budget(in: folder)
 		var total: UInt64 = 0
 		for entry in taken {
 			guard let relative = Self.relativePath(of: entry.path) else { continue }
@@ -73,6 +77,14 @@ struct BackupArchive: Sendable {
 			total += try extract(entry, from: archive, to: folder.appendingPathComponent(relative), limit: limit)
 		}
 		return try BackupFolder(url: folder).load()
+	}
+
+	/// `maximumSize`, or the free space on the volume of `folder`.
+	private func budget(in folder: URL) throws -> UInt64 {
+		if let maximumSize { return maximumSize }
+		let values = try folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+		guard let capacity = values.volumeAvailableCapacityForImportantUsage else { return .max }
+		return UInt64(max(0, capacity))
 	}
 
 	private static func size(of url: URL) throws -> UInt64 {

@@ -2,9 +2,6 @@ import Core
 import Foundation
 
 extension PeoplePresenter {
-	/// Whether the mosaic has room for one more person.
-	var canAdd: Bool { persons.count < Constants.peopleLimit }
-
 	/// The person `offset` places from the one with `id` in mosaic order, such as the viewer's next page; nil past either
 	/// end.
 	func neighbour(of id: UUID, by offset: Int) -> UUID? {

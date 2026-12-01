@@ -58,7 +58,7 @@ final class CoreDataPeopleBackupGatewayTests: XCTestCase {
 
 		let summary = try await target.gateway.restore(backup)
 
-		XCTAssertEqual(summary, RestoreSummary(peopleAdded: 2, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: true))
+		XCTAssertEqual(summary, RestoreSummary(peopleAdded: 2, peopleAlreadyPresent: 0, intoEmptyLibrary: true))
 		let people = try target.storedPeople()
 		XCTAssertEqual(people.map(\.id), [mia, leo], "Identifiers and order come back")
 		let restored = try XCTUnwrap(people.first)
@@ -85,7 +85,7 @@ final class CoreDataPeopleBackupGatewayTests: XCTestCase {
 
 		let summary = try await target.gateway.restore(backup)
 
-		XCTAssertEqual(summary, RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 2, peopleOverLimit: 0, intoEmptyLibrary: false))
+		XCTAssertEqual(summary, RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 2, intoEmptyLibrary: false))
 		XCTAssertEqual(try target.storedPeople().map(\.name), ["Mia Rose", "  leo ", "Ava"], "Nobody here changes; Ava joins the end")
 		let again = try await target.gateway.restore(backup)
 		XCTAssertEqual(again.peopleAdded, 0, "Restoring the same backup again adds nobody")
@@ -101,23 +101,22 @@ final class CoreDataPeopleBackupGatewayTests: XCTestCase {
 		}
 	}
 
-	func testRestoreStopsAtThePeopleAndWidgetLimits() async throws {
+	func testRestoreAddsEveryoneToALargeLibraryAndStopsOnlyAtTheWidgetLimit() async throws {
 		for index in 0..<8 {
 			try source.addPerson(name: "Person \(index)", order: Int64(index), onWidget: index < Constants.widgetPeopleLimit)
 		}
 		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "1", deviceModel: "iPhone"))
-		for index in 0..<(Constants.peopleLimit - 5) {
+		for index in 0..<30 {
 			try target.addPerson(name: "Here \(index)", order: Int64(index), onWidget: index < 2)
 		}
 
 		let summary = try await target.gateway.restore(backup)
 
-		XCTAssertEqual(summary.peopleAdded, 5)
-		XCTAssertEqual(summary.peopleOverLimit, 3)
+		XCTAssertEqual(summary.peopleAdded, 8)
 		let people = try target.storedPeople()
-		XCTAssertEqual(people.count, Constants.peopleLimit)
+		XCTAssertEqual(people.count, 38)
 		XCTAssertEqual(people.filter(\.isOnWidget).count, Constants.widgetPeopleLimit, "Only as many pins as the widget holds")
-		XCTAssertEqual(people.suffix(5).map(\.name), (0..<5).map { "Person \($0)" }, "The first of the backup fit, in its order")
+		XCTAssertEqual(people.suffix(8).map(\.name), (0..<8).map { "Person \($0)" }, "The backup joins the end, in its order")
 	}
 
 	func testTwoPeopleOfOneBackupWithTheSameNameAndBirthdayAreBothRestored() async throws {
@@ -128,8 +127,8 @@ final class CoreDataPeopleBackupGatewayTests: XCTestCase {
 		XCTAssertEqual(summary.peopleAdded, 2)
 	}
 
-	func testAnOrdinaryAddAfterARestoreFilledTheLastPlaceIsRefused() async throws {
-		for index in 0..<(Constants.peopleLimit - 1) {
+	func testAnOrdinaryAddAfterALargeRestoreIsStored() async throws {
+		for index in 0..<30 {
 			try target.addPerson(name: "Here \(index)", order: Int64(index))
 		}
 		try source.addPerson(name: "Mia")
@@ -137,13 +136,8 @@ final class CoreDataPeopleBackupGatewayTests: XCTestCase {
 		_ = try await target.gateway.restore(backup)
 
 		let persons = CoreDataPersonsGateway(coreDataStack: target.stack)
-		do {
-			_ = try await persons.add(parameters: AddPersonParameters.createParameters())
-			XCTFail("The library is full")
-		} catch {
-			XCTAssertEqual(error as? CoreError, .peopleLimitReached)
-		}
-		XCTAssertEqual(try target.storedPeople().count, Constants.peopleLimit)
+		_ = try await persons.add(parameters: AddPersonParameters.createParameters())
+		XCTAssertEqual(try target.storedPeople().count, 32)
 	}
 
 	func testARestoreThatFailsAddsNobodyAndLeavesNoFileBehind() async throws {

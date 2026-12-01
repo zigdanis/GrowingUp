@@ -4,9 +4,8 @@ import Foundation
 /// The library as the Core Data store and the photo files hold it: read whole for a backup, and added to from one.
 ///
 /// A restore only ever adds: a person of the backup whose identifier, or whose name and day of birth, the library already
-/// has stays out, and so does anyone beyond `Constants.peopleLimit`. Their photos are written under new names first, so
-/// no file of the library is ever replaced, and the people are saved together; a failure saves nobody and removes the
-/// photo files it wrote, and only those.
+/// has stays out. Their photos are written under new names first, so no file of the library is ever replaced, and the
+/// people are saved together; a failure saves nobody and removes the photo files it wrote, and only those.
 public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked Sendable {
 	private static let photoExtensions = ["png", "heic", "jpg"]
 
@@ -82,10 +81,9 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 		var ids = Set(stored.map(\.id))
 		// Name and day of birth only match people who were here before: two people of the backup are two people.
 		let keys = Set(stored.map { Self.matchKey(name: $0.name, birthday: $0.birthday) })
-		var count = stored.count
 		var pinned = stored.filter(\.isOnWidget).count
 		var order = try CoreDataPersonsGateway.lastDisplayOrder(in: context)
-		var summary = RestoreSummary(peopleAdded: 0, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: stored.isEmpty)
+		var summary = RestoreSummary(peopleAdded: 0, peopleAlreadyPresent: 0, intoEmptyLibrary: stored.isEmpty)
 		let photosByPicture = Dictionary(grouping: backup.document.photos) { PhotoFileName.id(of: $0.name) }
 		let people = backup.document.people.sorted { ($0.displayOrder, $0.createdDate) < ($1.displayOrder, $1.createdDate) }
 		for backupPerson in people {
@@ -93,10 +91,6 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 			let key = Self.matchKey(name: person.name, birthday: person.birthday)
 			guard !ids.contains(person.id), !keys.contains(key) else {
 				summary.peopleAlreadyPresent += 1
-				continue
-			}
-			guard count < Constants.peopleLimit else {
-				summary.peopleOverLimit += 1
 				continue
 			}
 			let pictures = try writePictures(of: person, from: backup, photos: photosByPicture, written: &written)
@@ -108,7 +102,6 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 				pinned += 1
 			}
 			ids.insert(person.id)
-			count += 1
 			summary.peopleAdded += 1
 		}
 		if context.hasChanges { try context.save() }

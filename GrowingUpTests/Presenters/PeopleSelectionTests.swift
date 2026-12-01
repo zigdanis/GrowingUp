@@ -83,7 +83,6 @@ final class PeopleSelectionTests: XCTestCase {
 		XCTAssertTrue(presenter.persons.isEmpty)
 		XCTAssertFalse(presenter.isViewing)
 		XCTAssertNil(presenter.selectedID)
-		XCTAssertTrue(presenter.canAdd, "The empty mosaic still offers Add")
 	}
 
 	func testARemovedTileThatIsStillLeavingNeitherMovesNorIsStored() async {
