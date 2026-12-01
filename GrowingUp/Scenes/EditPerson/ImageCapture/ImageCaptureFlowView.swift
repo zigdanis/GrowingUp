@@ -47,7 +47,11 @@ struct ImageCaptureFlowView: View {
 		.fullScreenCover(isPresented: $coordinator.isSystemPickerPresented, onDismiss: coordinator.pickerDismissed) {
 			SystemPhotoPicker(
 				onPicked: { coordinator.pickerFinished(with: $0) },
-				onCancel: { coordinator.pickerFinished(with: nil) })
+				onCancel: { coordinator.pickerFinished(with: nil) }
+			)
+			// The system picker lays out its own bars and insets; squeezed into the safe area it slides its albums under
+			// its toolbar and cuts them off above the home indicator.
+			.ignoresSafeArea()
 		}
 		.fullScreenCover(
 			item: $coordinator.imageToCrop,
