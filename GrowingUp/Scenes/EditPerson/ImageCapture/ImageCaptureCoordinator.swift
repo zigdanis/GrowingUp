@@ -7,7 +7,7 @@ final class ImageCaptureCoordinator {
 	private(set) var stage: ImageCaptureStage
 	private var cropImage: PickedPhoto?
 	@ObservationIgnored private var selectionOrigin: ImageCaptureSelectionOrigin?
-	@ObservationIgnored private var pendingSystemPickerPhoto: PickedPhoto?
+	@ObservationIgnored private var pendingPickerResult: SystemPickerResult?
 	@ObservationIgnored private var pendingFramedPhoto: FramedPhoto?
 
 	var imageToCrop: PickedPhoto? {
@@ -17,7 +17,7 @@ final class ImageCaptureCoordinator {
 
 	var isSystemPickerPresented: Bool {
 		get { stage == .systemPhotoPicker }
-		set { if !newValue, stage == .systemPhotoPicker { pickerFinished(with: nil) } }
+		set { if !newValue, stage == .systemPhotoPicker { pickerFinished(.cancelled) } }
 	}
 
 	init(stage: ImageCaptureStage) { self.stage = stage }
@@ -33,16 +33,26 @@ final class ImageCaptureCoordinator {
 		}
 	}
 
-	func pickerFinished(with photo: PickedPhoto?) {
+	/// Keeps the picker's result until the picker has closed; only its first result counts.
+	func pickerFinished(_ result: SystemPickerResult) {
 		guard stage == .systemPhotoPicker else { return }
-		pendingSystemPickerPhoto = photo
+		pendingPickerResult = result
 		stage = .photoPreview
 	}
 
-	func pickerDismissed() {
-		guard let photo = pendingSystemPickerPhoto else { return }
-		pendingSystemPickerPhoto = nil
-		selectedPhoto(photo, from: .photoPreview)
+	/// Acts on the result once the picker has closed, at most once: one photo opens for framing, while several skip
+	/// framing and are returned for the parent to import.
+	func pickerDismissed() -> [LibraryPhoto]? {
+		defer { pendingPickerResult = nil }
+		switch pendingPickerResult {
+		case .photo(let photo):
+			selectedPhoto(photo, from: .photoPreview)
+			return nil
+		case .photos(let photos):
+			return photos
+		case .cancelled, nil:
+			return nil
+		}
 	}
 
 	func selectedPhoto(_ photo: PickedPhoto, from origin: ImageCaptureSelectionOrigin) {
@@ -60,10 +70,7 @@ final class ImageCaptureCoordinator {
 
 	func completedCrop(with framed: FramedPhoto) {
 		guard let picked = cropImage else { return }
-		var framed = framed
-		framed.takenDay = picked.takenDay
-		framed.dateSource = picked.dateSource
-		pendingFramedPhoto = framed
+		pendingFramedPhoto = framed.dated(like: picked)
 		cropImage = nil
 		selectionOrigin = nil
 	}

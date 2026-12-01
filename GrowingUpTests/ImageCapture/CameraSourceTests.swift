@@ -22,16 +22,30 @@ final class CameraSourceTests: XCTestCase {
 		let coordinator = ImageCaptureCoordinator(stage: .photoPreview)
 		let image = UIImage()
 		coordinator.choseAllPhotos()
-		coordinator.pickerFinished(with: PickedPhoto(image: image))
-		coordinator.pickerFinished(with: PickedPhoto(image: UIImage()))
+		coordinator.pickerFinished(.photo(PickedPhoto(image: image)))
+		coordinator.pickerFinished(.photo(PickedPhoto(image: UIImage())))
 		XCTAssertFalse(coordinator.isSystemPickerPresented)
 		XCTAssertNil(coordinator.imageToCrop)
 
 		coordinator.isSystemPickerPresented = false
-		coordinator.pickerDismissed()
+		_ = coordinator.pickerDismissed()
 		XCTAssertTrue(coordinator.imageToCrop?.image === image)
-		coordinator.pickerDismissed()
+		_ = coordinator.pickerDismissed()
 		XCTAssertTrue(coordinator.imageToCrop?.image === image)
+	}
+
+	func testSeveralPickedPhotosSkipCroppingAndAreHandedOffOnceAfterDismissal() {
+		let coordinator = ImageCaptureCoordinator(stage: .photoPreview)
+		let photos = [LibraryPhoto { PickedPhoto(image: UIImage()) }, LibraryPhoto { PickedPhoto(image: UIImage()) }]
+		coordinator.choseAllPhotos()
+		coordinator.pickerFinished(.photos(photos))
+		XCTAssertFalse(coordinator.isSystemPickerPresented)
+		XCTAssertNil(coordinator.imageToCrop)
+
+		XCTAssertEqual(coordinator.pickerDismissed()?.count, 2)
+		XCTAssertNil(coordinator.imageToCrop, "Nothing opens for framing")
+		XCTAssertEqual(coordinator.stage, .photoPreview)
+		XCTAssertNil(coordinator.pickerDismissed())
 	}
 
 	func testCropResultIsHandedOffOnceAfterDismissal() {
@@ -40,8 +54,8 @@ final class CameraSourceTests: XCTestCase {
 		let croppedImage = UIImage()
 		coordinator.choseAllPhotos()
 		let takenDay = CalendarDay(year: 2023, month: 11, day: 14)
-		coordinator.pickerFinished(with: PickedPhoto(image: picked, takenDay: takenDay, dateSource: .exif))
-		coordinator.pickerDismissed()
+		coordinator.pickerFinished(.photo(PickedPhoto(image: picked, takenDay: takenDay, dateSource: .exif)))
+		_ = coordinator.pickerDismissed()
 		coordinator.completedCrop(with: FramedPhoto(source: picked, crop: .whole, picture: croppedImage))
 		XCTAssertNil(coordinator.imageToCrop)
 
@@ -97,8 +111,8 @@ final class CameraSourceTests: XCTestCase {
 		let coordinator = ImageCaptureCoordinator(stage: .photoPreview)
 		coordinator.choseAllPhotos()
 		coordinator.isSystemPickerPresented = false
-		coordinator.pickerFinished(with: nil)
-		coordinator.pickerDismissed()
+		coordinator.pickerFinished(.cancelled)
+		_ = coordinator.pickerDismissed()
 		XCTAssertEqual(coordinator.stage, .photoPreview)
 		XCTAssertNil(coordinator.imageToCrop)
 		XCTAssertNil(coordinator.cropDismissed())

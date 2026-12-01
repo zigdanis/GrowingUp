@@ -1,5 +1,7 @@
 import Core
+import SwiftUI
 import XCTest
+import os
 
 @testable import GrowingUp
 
@@ -109,6 +111,40 @@ final class PeopleNewPersonTests: XCTestCase {
 		XCTAssertFalse(presenter.isAddingPerson)
 		XCTAssertNil(presenter.editMode)
 		XCTAssertEqual(presenter.selectedID, people[1].id)
+	}
+
+	func testAWidgetLinkStopsAnImportAtOnceAndItIsNotCounted() async throws {
+		let people = makePeople(count: 2)
+		let analytics = AnalyticsGatewaySpy()
+		let gateway = PersonsGatewaySpy()
+		gateway.fetchPersonsResultToBeReturned = .success(people)
+		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway, analytics: analytics), reloadWidgets: {})
+		await presenter.load()
+		presenter.add()
+		let mode = try XCTUnwrap(presenter.editMode)
+		await mode.editor.load()
+		mode.updateCanvas(CGSize(width: 300, height: 600), safeAreaInsets: EdgeInsets())
+		let download = OSAllocatedUnfairLock(initialState: (started: false, cancelled: false))
+		let downloading = LibraryPhoto {
+			download.withLock { $0.started = true }
+			do {
+				try await Task.sleep(for: .seconds(30))
+			} catch {
+				download.withLock { $0.cancelled = true }
+				throw error
+			}
+			return PickedPhoto(image: UIImage())
+		}
+		mode.importPhotos([downloading, downloading])
+		let deadline = Date().addingTimeInterval(10)
+		while !download.withLock({ $0.started }), Date() < deadline { await Task.yield() }
+
+		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(people[1].id.uuidString)")!)
+
+		while mode.isImportingPhotos, Date() < deadline { await Task.yield() }
+		XCTAssertFalse(mode.isImportingPhotos, "The replaced session's import ends without waiting for the download")
+		XCTAssertTrue(download.withLock { $0.cancelled })
+		XCTAssertFalse(analytics.events.contains { if case .photosImported = $0 { true } else { false } })
 	}
 
 	func testANewCoverOpenedBeforeTheOldOneClosedKeepsItsDraft() async throws {

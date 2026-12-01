@@ -7,6 +7,8 @@ enum AnalyticsEvent: Equatable {
 	case personEditorClosed(isNewPerson: Bool, outcome: PersonEditorOutcome)
 	case birthdayPickerOpened(PersonEditPopover)
 	case photoPicked(source: ImageCaptureSource)
+	/// Several photos picked at once were added, framed centred; `count` of them landed.
+	case photosImported(count: Int)
 	case photoRemoved
 	case photoReframed
 	case widgetPictureFramed
@@ -43,6 +45,7 @@ enum AnalyticsEvent: Equatable {
 		case .personEditorClosed: "person_editor_closed"
 		case .birthdayPickerOpened: "birthday_picker_opened"
 		case .photoPicked: "photo_picked"
+		case .photosImported: "photos_imported"
 		case .photoRemoved: "photo_removed"
 		case .photoReframed: "photo_reframed"
 		case .widgetPictureFramed: "widget_picture_framed"
@@ -90,6 +93,8 @@ enum AnalyticsEvent: Equatable {
 			]
 		case .personRemoved(let peopleCount), .peopleReordered(let peopleCount), .dataExported(let peopleCount):
 			["people_count": .int(peopleCount)]
+		case .photosImported(let count):
+			["count": .int(count)]
 		case .dataRestored(let source, let peopleAdded, let peopleAlreadyPresent, let peopleOverLimit, let intoEmptyLibrary):
 			[
 				"source": .string(source.rawValue),

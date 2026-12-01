@@ -29,9 +29,9 @@ struct PhotoTimelineDraft: Equatable {
 		releaseStagedPixels()
 	}
 
-	mutating func add(_ draft: PersonPhotoDraft) {
+	/// Adds a photo without selecting it.
+	mutating func append(_ draft: PersonPhotoDraft) {
 		photos.append(draft)
-		select(draft.id)
 	}
 
 	mutating func remove(_ id: UUID, birthday: CalendarDay, calendar: Calendar = .current) {

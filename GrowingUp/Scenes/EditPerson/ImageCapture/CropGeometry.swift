@@ -170,6 +170,13 @@ struct CropGeometry {
 		return value
 	}
 
+	/// Where the picture opens before anyone frames it: aspect-filling the canvas, centred, as far as the covered frame
+	/// allows.
+	var centredFraming: PhotoFraming {
+		let scale = clampScale(1)
+		return PhotoFraming(scale: scale, offset: clampOffset(.zero, scale: scale))
+	}
+
 	/// The source pixels inside the crop frame at `scale` and `offset`, kept within the picture.
 	func cropRect(scale: CGFloat, offset: CGSize) -> CGRect? {
 		let pointsPerPixel = baseScale * scale
