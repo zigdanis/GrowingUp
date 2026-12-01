@@ -2,7 +2,7 @@
 
 ## What CI runs
 
-- **Every PR:** Secret Patterns, Release Tools, Swift Format, SwiftLint and Build & Test (unit tests) are the required checks. Only Build & Test needs a macOS runner; Swift Format and SwiftLint run on Linux with the same Swift 6.4 and SwiftLint versions as `scripts/check-formatting.sh` and `scripts/install-swiftlint.sh`. Release Tools runs on macOS only when release inputs change (fastlane, Gemfile, project, plists, entitlements, workflows) and is skipped otherwise, which still satisfies the check. Docs, skills, tooling and store-media changes skip the iOS checks and finish in about a minute.
+- **Every PR:** Secret Patterns, Release Tools, Swift Format, SwiftLint and Build & Test (unit tests) are the required checks. Only Build & Test needs a macOS runner; Swift Format and SwiftLint run on Linux with the same Swift 6.4 and SwiftLint versions as `scripts/check-formatting.sh` and `scripts/install-swiftlint.sh`. Release Tools also runs on Linux, only when release inputs change (fastlane, Gemfile, project, plists, entitlements, workflows) and is skipped otherwise, which still satisfies the check. Docs, skills, tooling and store-media changes skip the iOS checks and finish in about a minute.
 - **Master pushes** run all five, including Release Tools, because TestFlight requires a green master CI.
 - **Duo UI journeys:** manual opt-in only, with `run_duo_ui_tests=true` on `workflow_dispatch`. Automatic PR and master runs never start them, including when app or UI-test files change. A manual run without the opt-in also skips them.
 - **Simulator App:** built only on request. `scripts/simulator-app.sh [PR_NUMBER]` reuses a build of that exact commit or dispatches one and waits.
