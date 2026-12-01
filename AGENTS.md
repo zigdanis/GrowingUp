@@ -12,7 +12,7 @@
 
 ## CI and pushing
 
-GitHub's macOS runners are shared by all of Danis's repositories (about five at a time), so every push waits behind other work. A PR push runs one macOS job (Build & Test) plus Linux checks; Release Tools adds a second only when fastlane, Gemfile, project, plist, entitlement or workflow files change. Docs, skills and store-media changes skip the iOS checks.
+GitHub's macOS runners are shared by all of Danis's repositories (about five at a time), so every push waits behind other work. A PR push runs one macOS job (Build & Test) plus Linux checks; Release Tools runs on Linux, only when fastlane, Gemfile, project, plist, entitlement or workflow files change. Docs, skills and store-media changes skip the iOS checks.
 
 - **Push batches, not commits.** Commit locally as often as useful; push when a batch is ready for CI or review: the first push opens the PR, and review fixes go out together in one push. A draft PR runs the same CI, so don't push work in progress just to save it.
 - **Check locally first; CI should confirm, not discover.** Before a push that touches Swift, run `scripts/check-formatting.sh` and `scripts/lint-swift.sh`; on Linux, Swift 6.4 comes from `swiftly` and SwiftLint from `scripts/install-swiftlint.sh`, the same versions CI uses. Before any push, run `python3 -m unittest discover -s scripts/tests` and `scripts/check-secrets.sh`.
