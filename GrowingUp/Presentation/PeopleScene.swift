@@ -5,9 +5,8 @@ import SwiftUI
 /// The home screen: the mosaic of people over their ambient glow, with the floating "Add" button; a tile zooms its person
 /// open in the full-screen viewer, which swipes down back into the tile. "Add" zooms open a new person's empty edit mode
 /// the same way; while a long press reorders the mosaic, "Done" takes the button's place. After the last tile, the mosaic
-/// may offer the Home Screen widget hint, which opens the widget guide. An empty widget's link opens the "On widget" sheet
-/// over the mosaic while the library has people. An empty mosaic may offer to restore a backup from iCloud, as after a
-/// reinstall.
+/// may offer the Home Screen widget hint, which opens the widget guide. An empty mosaic may offer to restore a backup
+/// from iCloud, as after a reinstall.
 struct PeopleScene: View {
 	@Bindable var presenter: PeoplePresenter
 	let preferredColorScheme: ColorScheme?
@@ -133,9 +132,8 @@ struct PeopleScene: View {
 		.sheet(isPresented: $showsSettings, onDismiss: closeSettings) {
 			SettingsSheet(
 				backup: backup, preserved: preserved, widgetPreview: widgetPreview, isShowingWidgetGuide: $isShowingSettingsWidgetGuide,
-				people: presenter, pictures: pictures, now: presenter.configurator.now, preservedStore: settingsPreservedStore)
+				peoplePresenter: presenter, pictures: pictures, now: presenter.configurator.now, preservedStore: settingsPreservedStore)
 		}
-		// Settings shows the sheet over itself while it is open.
 		.modifier(WidgetPeoplePresentation(presenter: presenter, pictures: pictures, isEnabled: !showsSettings))
 		// A widget link that opens a person takes the screen over.
 		.onChange(of: presenter.isViewing) { _, isViewing in
@@ -146,7 +144,6 @@ struct PeopleScene: View {
 		.sheet(isPresented: $isShowingWidgetGuide) {
 			WidgetGuideSheet(entry: widgetPreview, now: presenter.configurator.now)
 		}
-		// An empty widget's link opens the "On widget" sheet in place of the guides and the calendar.
 		.onChange(of: presenter.widgetPeople == nil) { _, isClosed in
 			guard !isClosed else { return }
 			isShowingWidgetGuide = false

@@ -277,7 +277,6 @@ extension SwiftUIPresenterTests {
 		XCTAssertNil(presenter.editor?.person)
 		XCTAssertTrue(presenter.editMode?.isNewPerson == true, "The link opens the new person's edit mode")
 		XCTAssertNil(presenter.widgetPeople)
-		// A full library has people to choose, so the link no longer ends at a refused new person.
 		let full = PersonsGatewaySpy()
 		full.fetchPersonsResultToBeReturned = .success((0..<Constants.peopleLimit).map { _ in Person.createPerson() })
 		let fullPresenter = PeoplePresenter(configurator: SceneConfigurator(gateway: full), reloadWidgets: {})

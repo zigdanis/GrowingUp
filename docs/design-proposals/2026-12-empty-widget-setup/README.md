@@ -18,4 +18,4 @@ Issue #127. When the library has people but nobody has "Widget" on, the empty wi
 
 ## Status
 
-Waiting for Danis to pick a variant.
+Danis approved variant A on 2 December 2026; it is implemented in the same PR (#176).

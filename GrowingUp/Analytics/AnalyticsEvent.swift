@@ -35,8 +35,7 @@ enum AnalyticsEvent: Equatable {
 	case widgetHintDismissed(shownLaunches: Int)
 	/// The "On widget" sheet opened with `pinnedCount` of `peopleCount` people on the widgets.
 	case widgetPeopleOpened(source: WidgetPeopleSource, peopleCount: Int, pinnedCount: Int)
-	/// The "On widget" sheet closed; how many people were on the widgets when it opened and are now. Pinning someone says
-	/// nothing about whether a widget is installed.
+	/// The "On widget" sheet closed; how many people were on the widgets when it opened and are now.
 	case widgetPeopleClosed(source: WidgetPeopleSource, pinnedBefore: Int, pinnedAfter: Int)
 	/// The launch's first load of the mosaic's tile pictures completed: how many came ready from the thumbnail cache,
 	/// were decoded from the full-size picture or show a monogram, and how long the tiles waited.

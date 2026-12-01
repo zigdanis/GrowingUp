@@ -1,9 +1,6 @@
 import SwiftUI
 import WidgetKit
 
-// Leo on an ordinary day, three days before his birthday, on the birthday, nobody pinned from a library with people and
-// from an empty one, and an unreadable store.
-
 #Preview(as: .accessoryRectangular) {
 	GrowingUpLockScreenWidget()
 } timeline: {

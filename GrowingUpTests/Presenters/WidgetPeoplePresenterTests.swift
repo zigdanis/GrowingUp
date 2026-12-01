@@ -3,8 +3,6 @@ import XCTest
 
 @testable import GrowingUp
 
-/// An empty widget's link opens a new person only in an empty library and otherwise the "On widget" sheet, whose
-/// switches save at once, stop at six people and report what changed.
 @MainActor
 final class WidgetPeoplePresenterTests: XCTestCase {
 	private let addLink = URL(string: "growingup-app://\(Constants.widgetAddPersonHost)")!
@@ -118,7 +116,6 @@ final class WidgetPeoplePresenterTests: XCTestCase {
 		XCTAssertTrue(sheet.isOnWidget(presenter.persons[Constants.widgetPeopleLimit]))
 	}
 
-	/// Another session may fill the last place meanwhile; the store's refusal is a rule the alert explains.
 	func testTheStoresLimitIsExplainedButNotReported() async throws {
 		let people = makePeople(count: 2)
 		let analytics = AnalyticsGatewaySpy()
@@ -162,7 +159,6 @@ final class WidgetPeoplePresenterTests: XCTestCase {
 		return (presenter, gateway)
 	}
 
-	/// People in mosaic order; the first `pinned` of them are on the widgets.
 	private func makePeople(count: Int, pinned: Int = 0) -> [Person] {
 		(0..<count).map { index in
 			var person = Person.createPerson()

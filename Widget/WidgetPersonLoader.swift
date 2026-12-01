@@ -11,9 +11,7 @@ struct WidgetPersonLoader {
 	/// Names only the error's domain and code: never a person's name, birthday or photo.
 	private static let logger = Logger(subsystem: "pro.ziganshin.GrowingUp", category: "Widget")
 
-	/// The pinned people.
-	let fetch: () async throws -> [Person]
-	/// Everyone in the library, read only when nobody is pinned.
+	let fetchPinned: () async throws -> [Person]
 	let fetchLibrary: () async throws -> [Person]
 	let loadImage: (PersonImage) async throws -> UIImage
 
@@ -22,7 +20,7 @@ struct WidgetPersonLoader {
 		let gateway = CoreDataPersonsGateway(coreDataStack: CoreDataStackImplementation.sharedInstance)
 		let useCase = FetchPersonsUseCaseImplementation(personsGateway: gateway)
 		return WidgetPersonLoader(
-			fetch: { try await useCase.fetchWidgetPersons() },
+			fetchPinned: { try await useCase.fetchWidgetPersons() },
 			fetchLibrary: { try await useCase.fetchPersons() },
 			loadImage: { try await ImagesCache.loadWidgetImage(image: $0) })
 	}
@@ -31,7 +29,7 @@ struct WidgetPersonLoader {
 	func load(limit: Int) async -> WidgetLoadResult<[WidgetPerson]> {
 		let people: [Person]
 		do {
-			people = try await fetch().sorted()
+			people = try await fetchPinned().sorted()
 			if people.isEmpty {
 				return .nobodyPinned(libraryHasPeople: try await !fetchLibrary().isEmpty)
 			}

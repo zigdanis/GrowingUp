@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// Shown when nobody is pinned to the widget: asks to choose who to show when the library has people, and to add someone
-/// when it is empty. The small widget drops the caption. Either way the tap opens the same link, and the app decides
-/// whether it shows the people to choose from or a new person.
+/// Shown when nobody is pinned to the widget.
 struct EmptyWidgetView: View {
 	let isCompact: Bool
 	let libraryHasPeople: Bool

@@ -1,8 +1,7 @@
 /// What a widget read from the shared store.
 ///
-/// Only `nobodyPinned` is a confirmed absence, which invites choosing people when the library has some and adding
-/// someone when it is empty. `unavailable` means the store could not be read, for example before the first unlock after
-/// a restart, so whether anyone is pinned is unknown.
+/// Only `nobodyPinned` is a confirmed absence. `unavailable` means the store could not be read, for example before the
+/// first unlock after a restart, so whether anyone is pinned is unknown.
 enum WidgetLoadResult<Value> {
 	case loaded(Value)
 	case nobodyPinned(libraryHasPeople: Bool)

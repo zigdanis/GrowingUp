@@ -33,9 +33,7 @@ class PersonsGatewaySpy: PersonsGateway {
 	var onAdd: (() -> Void)?
 	var onEdit: (() -> Void)?
 	var onRemove: (() -> Void)?
-	/// Each `setOnWidget(_:personID:)` call, in order.
 	var widgetMembershipChanges: [(personID: UUID, isOnWidget: Bool)] = []
-	/// Thrown by `setOnWidget(_:personID:)` instead of saving.
 	var setOnWidgetError: CoreError?
 
 	func add(parameters: AddPersonParameters) async throws -> Person {
@@ -69,7 +67,6 @@ class PersonsGatewaySpy: PersonsGateway {
 		return edited
 	}
 
-	/// Returns the person from the fetched people or the library with the new membership, and keeps it in the library.
 	func setOnWidget(_ isOnWidget: Bool, personID: UUID) async throws -> Person {
 		widgetMembershipChanges.append((personID, isOnWidget))
 		if let setOnWidgetError { throw setOnWidgetError }

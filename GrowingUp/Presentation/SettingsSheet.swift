@@ -11,8 +11,7 @@ struct SettingsSheet: View {
 	/// The pinned people as the widget guide shows them; nil while they load.
 	let widgetPreview: AgeEntry?
 	@Binding var isShowingWidgetGuide: Bool
-	/// Opens the "On widget" sheet, which Settings shows over itself.
-	let people: PeoplePresenter
+	let peoplePresenter: PeoplePresenter
 	let pictures: MosaicPicturesPresenter
 	let now: () -> Date
 	@State private var path: [PreservedStore]
@@ -23,13 +22,13 @@ struct SettingsSheet: View {
 	/// - Parameter preservedStore: The earlier data to open at once, as the "Earlier data preserved" capsule does.
 	init(
 		backup: BackupPresenter, preserved: PreservedDataPresenter, widgetPreview: AgeEntry?, isShowingWidgetGuide: Binding<Bool>,
-		people: PeoplePresenter, pictures: MosaicPicturesPresenter, now: @escaping () -> Date, preservedStore: PreservedStore?
+		peoplePresenter: PeoplePresenter, pictures: MosaicPicturesPresenter, now: @escaping () -> Date, preservedStore: PreservedStore?
 	) {
 		self.backup = backup
 		self.preserved = preserved
 		self.widgetPreview = widgetPreview
 		_isShowingWidgetGuide = isShowingWidgetGuide
-		self.people = people
+		self.peoplePresenter = peoplePresenter
 		self.pictures = pictures
 		self.now = now
 		_path = State(initialValue: preservedStore.map { [$0] } ?? [])
@@ -43,7 +42,7 @@ struct SettingsSheet: View {
 				}
 				BackupFileSection(presenter: backup, onImport: { isPickingFile = true })
 				SettingsWidgetSection(
-					onOpenGuide: { isShowingWidgetGuide = true }, onOpenPeople: { people.openWidgetPeople(from: .settings) })
+					onOpenGuide: { isShowingWidgetGuide = true }, onOpenPeople: { peoplePresenter.openWidgetPeople(from: .settings) })
 				SettingsAboutSection(version: .current)
 			}
 			.navigationTitle("Settings")
@@ -82,7 +81,7 @@ struct SettingsSheet: View {
 		.sheet(isPresented: $isShowingWidgetGuide) {
 			WidgetGuideSheet(entry: widgetPreview, now: now)
 		}
-		.modifier(WidgetPeoplePresentation(presenter: people, pictures: pictures))
+		.modifier(WidgetPeoplePresentation(presenter: peoplePresenter, pictures: pictures))
 		// A deleted copy's page closes.
 		.onChange(of: preserved.stores.map(\.id)) { _, ids in
 			path.removeAll { !ids.contains($0.id) }

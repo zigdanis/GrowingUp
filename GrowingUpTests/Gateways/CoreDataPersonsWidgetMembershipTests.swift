@@ -3,8 +3,6 @@ import XCTest
 @testable import Core
 @testable import GrowingUp
 
-/// The "On widget" sheet's switches store one person's widget membership, held to six pinned people like every other way
-/// of pinning someone.
 final class CoreDataPersonsWidgetMembershipTests: XCTestCase {
 	private let gateway = CoreDataPersonsGateway(coreDataStack: InMemoryCoreDataStack())
 

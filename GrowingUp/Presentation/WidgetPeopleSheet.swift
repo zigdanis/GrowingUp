@@ -1,8 +1,6 @@
 import Core
 import SwiftUI
 
-/// "On widget": everyone in mosaic order with a switch that puts them on the widgets at once, opened from an empty
-/// widget or from Settings. With six on, the others' switches are disabled and the footer says why.
 struct WidgetPeopleSheet: View {
 	@Bindable var presenter: WidgetPeoplePresenter
 	/// A person's mosaic picture; nil while it loads.

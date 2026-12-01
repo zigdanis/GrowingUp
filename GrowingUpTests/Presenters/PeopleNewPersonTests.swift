@@ -109,7 +109,6 @@ final class PeopleNewPersonTests: XCTestCase {
 		XCTAssertNil(presenter.widgetPeople, "The sheet waits for the cover to close")
 		presenter.coverDidClose()
 		XCTAssertEqual(presenter.widgetPeople?.source, .widget)
-		// A person link closes the sheet and opens that person's page.
 		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(people[1].id.uuidString)")!)
 		XCTAssertNil(presenter.widgetPeople)
 		XCTAssertTrue(presenter.isViewing)

@@ -1,8 +1,7 @@
 import Core
 import SwiftUI
 
-/// Shown when nobody is pinned: asks to choose who to show when the library has people, and to add someone when it is
-/// empty; the tap opens the app, which shows the people to choose from or a new person.
+/// Shown when nobody is pinned.
 struct LockScreenEmptyView: View {
 	let libraryHasPeople: Bool
 

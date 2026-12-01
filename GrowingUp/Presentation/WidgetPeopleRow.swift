@@ -1,11 +1,10 @@
 import Core
 import SwiftUI
 
-/// One person on the "On widget" sheet: their picture, name and age beside the switch, which VoiceOver reads together
-/// with the switch's state.
+/// One person on the "On widget" sheet: their picture, name and age beside the switch.
 struct WidgetPeopleRow: View {
 	let person: Person
-	/// Their mosaic picture; nil while it loads, which shows their monogram.
+	/// Their mosaic picture; nil while it loads.
 	let picture: UIImage?
 	let now: () -> Date
 	@Binding var isOn: Bool

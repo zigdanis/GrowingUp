@@ -51,7 +51,7 @@ extension PeoplePresenter {
 	/// The pinned people as the widget shows them, with their widget pictures, for the hint and its guide.
 	func widgetPreviewEntry() async -> AgeEntry {
 		let people = persons
-		let loader = WidgetPersonLoader(fetch: { people.filter(\.isOnWidget) }, fetchLibrary: { people }, loadImage: configurator.loadImage)
+		let loader = WidgetPersonLoader(fetchPinned: { people.filter(\.isOnWidget) }, fetchLibrary: { people }, loadImage: configurator.loadImage)
 		return AgeEntry(date: configurator.now(), content: await loader.load(limit: Constants.widgetPeopleLimit))
 	}
 }
