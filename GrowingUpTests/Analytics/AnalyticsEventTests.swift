@@ -144,6 +144,51 @@ final class AnalyticsEventTests: XCTestCase {
 		XCTAssertEqual(AnalyticsFailure(operation: "save_person", error: CoreError(message: "Ada")).causes, [])
 	}
 
+	/// Core Data says why a migration failed in the model names and the exception underneath it, as the first releases'
+	/// stores did (Sentry APPLE-IOS-5): those names travel, its reasons do not.
+	func testAFailedMigrationNamesItsModelPlaceAndExceptionTypeWithoutText() {
+		let missing = NSError(
+			domain: NSCocoaErrorDomain, code: NSMigrationError,
+			userInfo: ["entity": "CoreDataPerson", "attribute": "createdDate", "reason": "Ada Lovelace has no value"])
+		let exception = NSException(
+			name: .internalInconsistencyException, reason: "Ada Lovelace",
+			userInfo: [NSSQLiteErrorDomain: 19, NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: 28)])
+		let migration = NSError(
+			domain: NSCocoaErrorDomain, code: NSMigrationError,
+			userInfo: [NSUnderlyingErrorKey: missing, "NSUnderlyingException": exception, "reason": "Cannot migrate Ada Lovelace"])
+		let failure = AnalyticsFailure(operation: "load_people", error: migration)
+		XCTAssertEqual(
+			failure.causes,
+			[
+				"\(NSCocoaErrorDomain) \(NSMigrationError) NSInternalInconsistencyException",
+				"\(NSCocoaErrorDomain) \(NSMigrationError) CoreDataPerson.createdDate",
+				"\(NSPOSIXErrorDomain) 28",
+				"\(NSSQLiteErrorDomain) 19"
+			])
+		XCTAssertFalse(failure.causes.joined().contains("Ada"))
+	}
+
+	func testOnlyTheAppsModelNamesAndKnownExceptionNamesTravel() {
+		let validation = NSError(
+			domain: NSCocoaErrorDomain, code: NSValidationMissingMandatoryPropertyError,
+			userInfo: [NSValidationKeyErrorKey: "Ada Lovelace", "entity": "Ada", "relationship": "widgetPersons"])
+		let exception = NSException(name: NSExceptionName("Ada_Lovelace"), reason: nil)
+		let failure = AnalyticsFailure(
+			operation: "save_person",
+			error: NSError(
+				domain: NSCocoaErrorDomain, code: NSValidationMultipleErrorsError,
+				userInfo: [
+					NSDetailedErrorsKey: [validation], "NSUnderlyingException": exception, "entity": "Ada"
+				]))
+		XCTAssertEqual(
+			failure.causes,
+			[
+				"\(NSCocoaErrorDomain) \(NSValidationMultipleErrorsError) OtherException",
+				"\(NSCocoaErrorDomain) \(NSValidationMissingMandatoryPropertyError) widgetPersons"
+			], "An exception name the code raising it chose could be anything")
+		XCTAssertTrue(StoreSchemaNames.all.isSuperset(of: ["CoreDataPerson", "createdDate", "CoreDataPersonPhoto", "takenDay"]))
+	}
+
 	func testContextCarriesCountsOnly() {
 		XCTAssertEqual(
 			AnalyticsContext(peopleCount: 4, widgetPeopleCount: 2).properties,

@@ -505,7 +505,12 @@
 		FC4F593530263D9207BAA75A /* PreservedStoreExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE161B01A2ED0CB28F52FC20 /* PreservedStoreExportTests.swift */; };
 		DE5F4A8D8A51D0A63578F84F /* PhotoFileNameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D127AB1510356C97FA13682C /* PhotoFileNameTests.swift */; };
 		7D9981F821714D0292565094 /* CoreDataStackImplementationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8083CFA763A4B0698B72F8D /* CoreDataStackImplementationTests.swift */; };
+		F1A57E1E0000000000000B05 /* FirstReleaseStoreUpgradeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A57E1E0000000000000A05 /* FirstReleaseStoreUpgradeTests.swift */; };
 		CF6F04B22E594F399E944388 /* SQLiteStoreAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F5E154F23824F82B105C458 /* SQLiteStoreAccess.swift */; };
+		F1A57E1E0000000000000B04 /* StoreSchemaNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A57E1E0000000000000A04 /* StoreSchemaNames.swift */; };
+		F1A57E1E0000000000000B03 /* FirstReleasePersonMigrationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A57E1E0000000000000A03 /* FirstReleasePersonMigrationPolicy.swift */; };
+		F1A57E1E0000000000000B02 /* FirstReleaseStoreUpgrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A57E1E0000000000000A02 /* FirstReleaseStoreUpgrade.swift */; };
+		F1A57E1E0000000000000B01 /* GrowingUpFirstRelease.xcdatamodel in Sources */ = {isa = PBXBuildFile; fileRef = F1A57E1E0000000000000A01 /* GrowingUpFirstRelease.xcdatamodel */; };
 		A7A100000000000000000003 /* AnalyticsContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000002 /* AnalyticsContext.swift */; };
 		A7A100000000000000000005 /* AnalyticsEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000004 /* AnalyticsEvent.swift */; };
 		A7A100000000000000000007 /* AnalyticsFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000006 /* AnalyticsFailure.swift */; };
@@ -1102,7 +1107,12 @@
 		AE161B01A2ED0CB28F52FC20 /* PreservedStoreExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreservedStoreExportTests.swift; sourceTree = "<group>"; };
 		D127AB1510356C97FA13682C /* PhotoFileNameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFileNameTests.swift; sourceTree = "<group>"; };
 		D8083CFA763A4B0698B72F8D /* CoreDataStackImplementationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataStackImplementationTests.swift; sourceTree = "<group>"; };
+		F1A57E1E0000000000000A05 /* FirstReleaseStoreUpgradeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstReleaseStoreUpgradeTests.swift; sourceTree = "<group>"; };
 		4F5E154F23824F82B105C458 /* SQLiteStoreAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteStoreAccess.swift; sourceTree = "<group>"; };
+		F1A57E1E0000000000000A04 /* StoreSchemaNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreSchemaNames.swift; sourceTree = "<group>"; };
+		F1A57E1E0000000000000A03 /* FirstReleasePersonMigrationPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstReleasePersonMigrationPolicy.swift; sourceTree = "<group>"; };
+		F1A57E1E0000000000000A02 /* FirstReleaseStoreUpgrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstReleaseStoreUpgrade.swift; sourceTree = "<group>"; };
+		F1A57E1E0000000000000A01 /* GrowingUpFirstRelease.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = GrowingUpFirstRelease.xcdatamodel; sourceTree = "<group>"; };
 		A7A100000000000000000002 /* AnalyticsContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsContext.swift; sourceTree = "<group>"; };
 		A7A100000000000000000004 /* AnalyticsEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsEvent.swift; sourceTree = "<group>"; };
 		A7A100000000000000000006 /* AnalyticsFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsFailure.swift; sourceTree = "<group>"; };
@@ -1643,6 +1653,7 @@
 			isa = PBXGroup;
 			children = (
 				D8083CFA763A4B0698B72F8D /* CoreDataStackImplementationTests.swift */,
+				F1A57E1E0000000000000A05 /* FirstReleaseStoreUpgradeTests.swift */,
 				AA76651AB65041C181CCAB61 /* SQLiteStoreBackupTests.swift */,
 				0FEF50696366AEE9ED10D9BF /* PreservedStoreLibraryTests.swift */,
 				AE161B01A2ED0CB28F52FC20 /* PreservedStoreExportTests.swift */,
@@ -1731,6 +1742,10 @@
 				09165345223ECBC40081FB10 /* CoreDataPersonsGateway.swift */,
 				3981A595ABEABAB3379B9407 /* CoreDataStackImplementation.swift */,
 				4F5E154F23824F82B105C458 /* SQLiteStoreAccess.swift */,
+				F1A57E1E0000000000000A04 /* StoreSchemaNames.swift */,
+				F1A57E1E0000000000000A03 /* FirstReleasePersonMigrationPolicy.swift */,
+				F1A57E1E0000000000000A02 /* FirstReleaseStoreUpgrade.swift */,
+				F1A57E1E0000000000000A01 /* GrowingUpFirstRelease.xcdatamodel */,
 				ECE1A217F4E4A4E643C3D8A4 /* CoreDataPersonPhoto.swift */,
 			);
 			path = LocalPersistance;
@@ -2498,6 +2513,10 @@
 				59292205208AA413665CE54F /* ValueWrapper.swift in Sources */,
 				AED00FF147F3E528FB039EE6 /* CoreDataStackImplementation.swift in Sources */,
 				CF6F04B22E594F399E944388 /* SQLiteStoreAccess.swift in Sources */,
+				F1A57E1E0000000000000B04 /* StoreSchemaNames.swift in Sources */,
+				F1A57E1E0000000000000B03 /* FirstReleasePersonMigrationPolicy.swift in Sources */,
+				F1A57E1E0000000000000B02 /* FirstReleaseStoreUpgrade.swift in Sources */,
+				F1A57E1E0000000000000B01 /* GrowingUpFirstRelease.xcdatamodel in Sources */,
 				A3A7D5EF49F14A50A9AEF3C6 /* SQLiteStoreBackup.swift in Sources */,
 				28E96237F54690F74DB52865 /* PreservedStoreManifest.swift in Sources */,
 				B76DE2AF7D931D1078CC9995 /* PreservedStoreLibrary.swift in Sources */,
@@ -2551,6 +2570,7 @@
 				094DF9CC223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift in Sources */,
 				ED18A3E55B05EF2041B11DA2 /* CoreDataPersonsOrderTests.swift in Sources */,
 				7D9981F821714D0292565094 /* CoreDataStackImplementationTests.swift in Sources */,
+				F1A57E1E0000000000000B05 /* FirstReleaseStoreUpgradeTests.swift in Sources */,
 				05BD967EC0DA4F56A725D6BC /* SQLiteStoreBackupTests.swift in Sources */,
 				C610195F536767E86B2824DA /* PreservedStoreLibraryTests.swift in Sources */,
 				72831D34A6114C6CE29C05E5 /* BackupPresenterTests.swift in Sources */,
