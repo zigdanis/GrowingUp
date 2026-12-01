@@ -11,8 +11,8 @@ struct AgeWidgetContentView: View {
 
 	var body: some View {
 		switch entry.content {
-		case .nobodyPinned:
-			EmptyWidgetView(isCompact: family == .systemSmall)
+		case .nobodyPinned(let libraryHasPeople):
+			EmptyWidgetView(isCompact: family == .systemSmall, libraryHasPeople: libraryHasPeople)
 		case .unavailable:
 			UnavailableWidgetView(isCompact: family == .systemSmall)
 		case .loaded(let persons):

@@ -33,6 +33,10 @@ class PersonsGatewaySpy: PersonsGateway {
 	var onAdd: (() -> Void)?
 	var onEdit: (() -> Void)?
 	var onRemove: (() -> Void)?
+	/// Each `setOnWidget(_:personID:)` call, in order.
+	var widgetMembershipChanges: [(personID: UUID, isOnWidget: Bool)] = []
+	/// Thrown by `setOnWidget(_:personID:)` instead of saving.
+	var setOnWidgetError: CoreError?
 
 	func add(parameters: AddPersonParameters) async throws -> Person {
 		addPersonCalled = true
@@ -63,6 +67,17 @@ class PersonsGatewaySpy: PersonsGateway {
 		let edited = try editPersonResultToBeReturned.get()
 		if let index = library.firstIndex(where: { $0.id == person.id }) { library[index] = edited }
 		return edited
+	}
+
+	/// Returns the person from the fetched people or the library with the new membership, and keeps it in the library.
+	func setOnWidget(_ isOnWidget: Bool, personID: UUID) async throws -> Person {
+		widgetMembershipChanges.append((personID, isOnWidget))
+		if let setOnWidgetError { throw setOnWidgetError }
+		let fetched = (try? fetchPersonsResultToBeReturned?.get()) ?? []
+		guard var person = (library + fetched).first(where: { $0.id == personID }) else { throw CoreError.coreDataFetchFailed }
+		person.isOnWidget = isOnWidget
+		if let index = library.firstIndex(where: { $0.id == personID }) { library[index] = person }
+		return person
 	}
 
 	func reorder(_ ids: [UUID]) async throws {

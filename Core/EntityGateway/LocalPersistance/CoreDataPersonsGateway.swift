@@ -18,7 +18,8 @@ public class CoreDataPersonsGateway: PersonsGateway {
 	]
 
 	/// Keeps a new person's place at the end and a reordering from interleaving: each reads the stored order and then
-	/// saves, so one must finish before the other starts. A restore from a backup takes it too.
+	/// saves, so one must finish before the other starts. A restore from a backup takes it too, and so does pinning, which
+	/// counts the pinned people a new person may join.
 	static let orderLock = NSLock()
 
 	let coreDataStack: CoreDataStack
@@ -162,6 +163,35 @@ public class CoreDataPersonsGateway: PersonsGateway {
 					}
 					try context.save()
 					continuation.resume(returning: ())
+				} catch let error as CoreError {
+					continuation.resume(throwing: error)
+				} catch {
+					continuation.resume(throwing: CoreError(error: error))
+				}
+			}
+		}
+	}
+
+	public func setOnWidget(_ isOnWidget: Bool, personID: UUID) async throws -> Person {
+		try Task.checkCancellation()
+		let container = try coreDataStack.persistentContainer
+		return try await withCheckedThrowingContinuation { continuation in
+			container.performBackgroundTask { context in
+				Self.orderLock.lock()
+				defer { Self.orderLock.unlock() }
+				do {
+					let request: NSFetchRequest<CoreDataPerson> = CoreDataPerson.fetchRequest()
+					request.predicate = NSPredicate(format: "%K == %@", #keyPath(CoreDataPerson.id), personID.uuidString)
+					guard let storedPerson = try context.fetch(request).first else {
+						throw CoreError.coreDataFetchFailed
+					}
+					let widget = try AccessToWidget.sharedInstance(in: context)
+					if isOnWidget, storedPerson.accessToWidget == nil, (widget.widgetPersons?.count ?? 0) >= Constants.widgetPeopleLimit {
+						throw CoreError.widgetPeopleLimitReached
+					}
+					storedPerson.accessToWidget = isOnWidget ? widget : nil
+					try context.save()
+					continuation.resume(returning: storedPerson.person)
 				} catch let error as CoreError {
 					continuation.resume(throwing: error)
 				} catch {

@@ -4,13 +4,16 @@ import UniformTypeIdentifiers
 
 /// Settings, which the home screen's corner button opens: the earlier data store recovery set aside, while there is any;
 /// the library's backup, to iCloud and restored from there, export to a file and import from one; the Home Screen widget
-/// guide; and the privacy policy, the developer's address and the app's version.
+/// guide and the "On widget" sheet; and the privacy policy, the developer's address and the app's version.
 struct SettingsSheet: View {
 	@Bindable var backup: BackupPresenter
 	@Bindable var preserved: PreservedDataPresenter
 	/// The pinned people as the widget guide shows them; nil while they load.
 	let widgetPreview: AgeEntry?
 	@Binding var isShowingWidgetGuide: Bool
+	/// Opens the "On widget" sheet, which Settings shows over itself.
+	let people: PeoplePresenter
+	let pictures: MosaicPicturesPresenter
 	let now: () -> Date
 	@State private var path: [PreservedStore]
 	@State private var isPickingFile = false
@@ -20,12 +23,14 @@ struct SettingsSheet: View {
 	/// - Parameter preservedStore: The earlier data to open at once, as the "Earlier data preserved" capsule does.
 	init(
 		backup: BackupPresenter, preserved: PreservedDataPresenter, widgetPreview: AgeEntry?, isShowingWidgetGuide: Binding<Bool>,
-		now: @escaping () -> Date, preservedStore: PreservedStore?
+		people: PeoplePresenter, pictures: MosaicPicturesPresenter, now: @escaping () -> Date, preservedStore: PreservedStore?
 	) {
 		self.backup = backup
 		self.preserved = preserved
 		self.widgetPreview = widgetPreview
 		_isShowingWidgetGuide = isShowingWidgetGuide
+		self.people = people
+		self.pictures = pictures
 		self.now = now
 		_path = State(initialValue: preservedStore.map { [$0] } ?? [])
 	}
@@ -37,7 +42,8 @@ struct SettingsSheet: View {
 					BackupRecoverySection(stores: preserved.stores)
 				}
 				BackupFileSection(presenter: backup, onImport: { isPickingFile = true })
-				SettingsWidgetSection { isShowingWidgetGuide = true }
+				SettingsWidgetSection(
+					onOpenGuide: { isShowingWidgetGuide = true }, onOpenPeople: { people.openWidgetPeople(from: .settings) })
 				SettingsAboutSection(version: .current)
 			}
 			.navigationTitle("Settings")
@@ -76,6 +82,7 @@ struct SettingsSheet: View {
 		.sheet(isPresented: $isShowingWidgetGuide) {
 			WidgetGuideSheet(entry: widgetPreview, now: now)
 		}
+		.modifier(WidgetPeoplePresentation(presenter: people, pictures: pictures))
 		// A deleted copy's page closes.
 		.onChange(of: preserved.stores.map(\.id)) { _, ids in
 			path.removeAll { !ids.contains($0.id) }

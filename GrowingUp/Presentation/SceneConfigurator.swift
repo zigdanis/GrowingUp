@@ -8,6 +8,7 @@ struct SceneConfigurator {
 	let editUseCase: EditPersonUseCase
 	let removeUseCase: RemovePersonUseCase
 	let reorderUseCase: ReorderPersonsUseCase
+	let pinUseCase: PinPersonUseCase
 	let loadImage: (PersonImage) async throws -> UIImage
 	/// Decodes a person's stored original at its full size, for framing their pictures.
 	let loadOriginal: (PersonImage) async throws -> UIImage
@@ -57,6 +58,7 @@ struct SceneConfigurator {
 		editUseCase = EditPersonUseCaseImplementation(personsGateway: gateway)
 		removeUseCase = RemovePersonUseCaseImplementation(personsGateway: gateway)
 		reorderUseCase = ReorderPersonsUseCaseImplementation(personsGateway: gateway)
+		pinUseCase = PinPersonUseCaseImplementation(personsGateway: gateway)
 	}
 
 	func editor(

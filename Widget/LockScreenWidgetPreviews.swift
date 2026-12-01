@@ -1,7 +1,8 @@
 import SwiftUI
 import WidgetKit
 
-// Leo on an ordinary day, three days before his birthday, on the birthday, nobody pinned, and an unreadable store.
+// Leo on an ordinary day, three days before his birthday, on the birthday, nobody pinned from a library with people and
+// from an empty one, and an unreadable store.
 
 #Preview(as: .accessoryRectangular) {
 	GrowingUpLockScreenWidget()
@@ -9,7 +10,8 @@ import WidgetKit
 	LockScreenEntry(date: .now, content: .loaded(LockScreenWidgetProvider.samplePerson()))
 	LockScreenEntry(date: .now, content: .loaded(LockScreenWidgetProvider.samplePerson(birthdayInDays: 3)))
 	LockScreenEntry(date: .now, content: .loaded(LockScreenWidgetProvider.samplePerson(birthdayInDays: 0)))
-	LockScreenEntry(date: .now, content: .nobodyPinned)
+	LockScreenEntry(date: .now, content: .nobodyPinned(libraryHasPeople: true))
+	LockScreenEntry(date: .now, content: .nobodyPinned(libraryHasPeople: false))
 	LockScreenEntry(date: .now, content: .unavailable)
 }
 

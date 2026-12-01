@@ -135,6 +135,7 @@ final class PeopleLibraryTests: XCTestCase {
 		gateway.fetchPersonsResultToBeReturned = .success(people)
 		await presenter.load()
 		XCTAssertNil(presenter.editor, "A link from before the failure opens nothing after a later read")
+		XCTAssertNil(presenter.widgetPeople)
 		XCTAssertFalse(presenter.isViewing)
 
 		let failing = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})

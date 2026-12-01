@@ -5,13 +5,16 @@ import UIKit
 /// Loads the pinned people for the widgets with their widget photos.
 ///
 /// People follow the mosaic order, so each person's `index` matches the app's deep link. A fetch that finds nobody is a
-/// confirmed absence; a failed fetch is unavailable, never an empty list. A photo that fails to load leaves that person
-/// without one.
+/// confirmed absence, which also tells whether the library has anyone to choose; a failed fetch of either is unavailable,
+/// never an empty list. A photo that fails to load leaves that person without one.
 struct WidgetPersonLoader {
 	/// Names only the error's domain and code: never a person's name, birthday or photo.
 	private static let logger = Logger(subsystem: "pro.ziganshin.GrowingUp", category: "Widget")
 
+	/// The pinned people.
 	let fetch: () async throws -> [Person]
+	/// Everyone in the library, read only when nobody is pinned.
+	let fetchLibrary: () async throws -> [Person]
 	let loadImage: (PersonImage) async throws -> UIImage
 
 	/// Reads the shared App Group store and image cache, as the widget extension does.
@@ -20,6 +23,7 @@ struct WidgetPersonLoader {
 		let useCase = FetchPersonsUseCaseImplementation(personsGateway: gateway)
 		return WidgetPersonLoader(
 			fetch: { try await useCase.fetchWidgetPersons() },
+			fetchLibrary: { try await useCase.fetchPersons() },
 			loadImage: { try await ImagesCache.loadWidgetImage(image: $0) })
 	}
 
@@ -28,12 +32,14 @@ struct WidgetPersonLoader {
 		let people: [Person]
 		do {
 			people = try await fetch().sorted()
+			if people.isEmpty {
+				return .nobodyPinned(libraryHasPeople: try await !fetchLibrary().isEmpty)
+			}
 		} catch {
 			let cause = Self.cause(of: error)
 			Self.logger.error("Pinned people unavailable: \(cause.domain, privacy: .public) \(cause.code, privacy: .public)")
 			return .unavailable
 		}
-		guard !people.isEmpty else { return .nobodyPinned }
 		var persons = [WidgetPerson]()
 		for (index, person) in people.prefix(limit).enumerated() {
 			var image: UIImage?

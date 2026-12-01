@@ -184,7 +184,8 @@
 /* Floating button of that mosaic, which reads the people again. */
 "Try Again" = "Повторить";
 
-/* Edit mode: the photo menu and the switches. */
+/* Edit mode: the photo menu and the switches. "On widget" also names the Settings row and the sheet that choose who
+   the widgets show. */
 "Add photo" = "Добавить фото";
 "Add a photo" = "Добавить фото";
 "On widget" = "В виджете";
@@ -279,6 +280,15 @@
 
 /* Footer of the widget guide row */
 "How to add the widget with your people's photos and ages to your Home Screen or Today View." = "Как добавить виджет с фото и возрастом ваших близких на экран «Домой» или «Сегодня».";
+
+/* Header of the "On widget" sheet: how many people the widgets show of the most they fit, e.g. "Chosen 2 of 6" */
+"Chosen %lld of %lld" = "Выбрано %lld из %lld";
+
+/* Footer of the "On widget" sheet */
+"Order follows the mosaic. Smaller widgets show the first one." = "Порядок как в мозаике. Маленький виджет показывает первого.";
+
+/* Footer of the "On widget" sheet once the widgets are full */
+"The widget fits 6 people. Turn someone off to add another." = "В виджете помещается 6 человек. Чтобы добавить другого, выключите кого-нибудь.";
 
 /* Settings section about the app */
 "About" = "О приложении";

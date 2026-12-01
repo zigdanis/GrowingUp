@@ -63,6 +63,10 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 		try await coreDataGateway.reorder(ids)
 	}
 
+	public func setOnWidget(_ isOnWidget: Bool, personID: UUID) async throws -> Person {
+		try await coreDataGateway.setOnWidget(isOnWidget, personID: personID)
+	}
+
 	public func remove(person: Person) async throws {
 		try await mutations.run { [self] in
 			try Task.checkCancellation()

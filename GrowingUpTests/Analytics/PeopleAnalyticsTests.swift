@@ -103,15 +103,14 @@ final class PeopleAnalyticsTests: XCTestCase {
 		presenter.add()
 		presenter.open(try XCTUnwrap(URL(string: "growingup-app://add-person")))
 		XCTAssertEqual(
-			analytics.events.suffix(3),
-			[
-				.widgetLinkOpened(target: .addPerson), .personEditorClosed(isNewPerson: true, outcome: .replaced),
-				.personEditorOpened(isNewPerson: true, source: .widget)
-			])
+			analytics.events.suffix(2),
+			[.widgetLinkOpened(target: .choosePeople), .personEditorClosed(isNewPerson: true, outcome: .replaced)])
+		presenter.coverDidClose()
+		XCTAssertEqual(analytics.events.last, .widgetPeopleOpened(source: .widget, peopleCount: 2, pinnedCount: 0))
 	}
 
-	func testTheWidgetsAddLinkOpensTheEditorFromTheWidget() async throws {
-		let (presenter, analytics) = await loadedPresenter(makePeople(count: 1))
+	func testTheWidgetsAddLinkOpensTheEditorFromTheWidgetInAnEmptyLibrary() async throws {
+		let (presenter, analytics) = await loadedPresenter([])
 		presenter.open(try XCTUnwrap(URL(string: "growingup-app://add-person")))
 		XCTAssertEqual(
 			analytics.events,

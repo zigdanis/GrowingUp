@@ -40,7 +40,12 @@ final class PeoplePresenter {
 	@ObservationIgnored private var storedOrders: [UUID: Int] = [:]
 	private var pendingWidgetID: UUID?
 	private var pendingWidgetIndex: Int?
+	/// An empty widget's link waits for the people, which decide whether it opens a new person or the "On widget" sheet.
 	private var pendingAdd = false
+	/// The "On widget" sheet, which chooses who the widgets show, while it is open.
+	private(set) var widgetPeople: WidgetPeoplePresenter?
+	/// An empty widget's link closed the cover; the "On widget" sheet opens once the cover has closed.
+	private var opensWidgetPeopleAfterCover = false
 	/// The in-place edit mode `add()` or `edit(_:)` opened; it lasts only while its session is still `editor`.
 	private var inPlaceEditMode: PersonEditModePresenter?
 	/// A removed person whose tile stays until the viewer has zoomed back into it; `coverDidClose()` then lets it leave.
@@ -113,6 +118,10 @@ final class PeoplePresenter {
 		finishLeaving()
 		// A viewer that showed someone may start a rating request; see `takeReviewRequest(_:)`.
 		configurator.reviewPrompter?.viewerClosed(people: persons)
+		if opensWidgetPeopleAfterCover {
+			opensWidgetPeopleAfterCover = false
+			openWidgetPeople(from: .widget)
+		}
 	}
 
 	/// Lets the mosaic's tiles be dragged to new places, as a long press on one does; a removed person's tile that is
@@ -191,10 +200,8 @@ final class PeoplePresenter {
 
 	func open(_ url: URL) {
 		if URLComponents(url: url, resolvingAgainstBaseURL: false)?.host == Constants.widgetAddPersonHost {
-			configurator.analytics.track(.widgetLinkOpened(target: .addPerson))
-			// Waits for the people, like a person link, so the editor only opens while there is room for one more.
 			pendingAdd = true
-			if library.state == .loaded { addFromWidget() }
+			if library.state == .loaded { followAddPersonLink() }
 			return
 		}
 		guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
@@ -213,11 +220,6 @@ final class PeoplePresenter {
 		if library.state == .loaded { selectWidgetPerson() }
 	}
 
-	private func addFromWidget() {
-		pendingAdd = false
-		add(from: .widget)
-	}
-
 	private func selectWidgetPerson() {
 		let id = pendingWidgetID
 		let index = pendingWidgetIndex
@@ -234,6 +236,8 @@ final class PeoplePresenter {
 		}
 		guard let target else { return }
 		// The person opens over the mosaic, so closing the viewer lands on the mosaic like a tile tap would.
+		closeWidgetPeople()
+		opensWidgetPeopleAfterCover = false
 		endEditing(.replaced)
 		isReordering = false
 		view(target, from: .widget)
@@ -343,7 +347,7 @@ extension PeoplePresenter {
 			storedOrders = Dictionary(persons.map { ($0.id, $0.displayOrder) }, uniquingKeysWith: { first, _ in first })
 			configurator.analytics.update(AnalyticsContext(people: persons))
 			selectWidgetPerson()
-			if pendingAdd { addFromWidget() }
+			if pendingAdd { followAddPersonLink() }
 		case .failure:
 			// The mosaic shows the people as unavailable, with Retry, instead of an alert over an empty library.
 			configurator.noteSetback()
@@ -365,5 +369,50 @@ extension PeoplePresenter {
 		persons = (persons + added).sorted()
 		for person in added { storedOrders[person.id] = person.displayOrder }
 		configurator.analytics.update(AnalyticsContext(people: storedPersons))
+	}
+}
+
+extension PeoplePresenter {
+	/// Opens what an empty widget's link asks for: a new person in an empty library, else the "On widget" sheet, as the
+	/// widget is empty because nobody was chosen and a new person would duplicate someone.
+	fileprivate func followAddPersonLink() {
+		pendingAdd = false
+		guard !storedPersons.isEmpty else {
+			configurator.analytics.track(.widgetLinkOpened(target: .addPerson))
+			add(from: .widget)
+			return
+		}
+		configurator.analytics.track(.widgetLinkOpened(target: .choosePeople))
+		// The sheet opens over the mosaic, so the cover closes first, with any draft in it.
+		endEditing(.replaced)
+		isReordering = false
+		if isViewing {
+			isViewing = false
+			opensWidgetPeopleAfterCover = true
+		} else {
+			openWidgetPeople(from: .widget)
+		}
+	}
+
+	/// Opens the "On widget" sheet over the mosaic; one already open stays as it is.
+	func openWidgetPeople(from source: WidgetPeopleSource) {
+		guard widgetPeople == nil, library.state == .loaded else { return }
+		widgetPeople = WidgetPeoplePresenter(
+			source: source, configurator: configurator, people: { [weak self] in self?.storedPersons ?? [] },
+			onSaved: { [weak self] in self?.applyWidgetMembership(of: $0) })
+	}
+
+	func closeWidgetPeople() {
+		widgetPeople?.close()
+		widgetPeople = nil
+	}
+
+	/// Takes the widget membership the store saved for `person` from the "On widget" sheet; the rest of them stays as
+	/// shown, such as a place a reordering is still saving.
+	fileprivate func applyWidgetMembership(of person: Person) {
+		guard let index = persons.firstIndex(where: { $0.id == person.id }) else { return }
+		persons[index].isOnWidget = person.isOnWidget
+		configurator.analytics.update(AnalyticsContext(people: storedPersons))
+		reloadWidgets()
 	}
 }

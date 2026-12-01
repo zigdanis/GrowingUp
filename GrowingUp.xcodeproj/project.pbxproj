@@ -41,6 +41,10 @@
 		8BED3827D0F30A83E7265417 /* AppVersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3289FAE5E10C34927E629899 /* AppVersion.swift */; };
 		F027ADC2F56197D731ADB15D /* SettingsAboutSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D0320DDB1F094A11950473 /* SettingsAboutSection.swift */; };
 		42EF3598A3288D5C9938B75F /* SettingsWidgetSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CACFDE191F75CFB98A30B5B /* SettingsWidgetSection.swift */; };
+		153EAB7CC2A275A72AD48348 /* WidgetPeoplePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C2A0AED5B268AF31AE545A0 /* WidgetPeoplePresentation.swift */; };
+		2E36FBC676F5A62DE2569369 /* WidgetPeopleRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C48A85981ADAE7941F40C61 /* WidgetPeopleRow.swift */; };
+		054209B4285817ECC293C11B /* WidgetPeopleSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F224C66E88B9DD8DD9015227 /* WidgetPeopleSheet.swift */; };
+		E17C03D5439DC5A37DCA2E99 /* WidgetPeoplePresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2861BFA06B166C496D627550 /* WidgetPeoplePresenter.swift */; };
 		D56705F2C8AB087086357A5B /* PeoplePresenter+Viewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCBCC9A9ADFA41A69AD9D47B /* PeoplePresenter+Viewer.swift */; };
 		72831D34A6114C6CE29C05E5 /* BackupPresenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 305A893317A5612B99D5FE4D /* BackupPresenterTests.swift */; };
 		BD7329BAF14DC98DAA8B4F69 /* BackupArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12D41029B054A1D865874664 /* BackupArchiveTests.swift */; };
@@ -234,6 +238,7 @@
 		092F4190226F9A370049E29E /* Logging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 092C32CC226129310067B2DB /* Logging.swift */; };
 		094145FF2222CD2F0035D0E6 /* Core.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 09051B5621C55EB6008A99C6 /* Core.framework */; };
 		094DF9CC223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094DF9CB223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift */; };
+		4D897853CF7A935D6937F224 /* CoreDataPersonsWidgetMembershipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA666155F9E9BC1D748959E /* CoreDataPersonsWidgetMembershipTests.swift */; };
 		ED18A3E55B05EF2041B11DA2 /* CoreDataPersonsOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED18EF40553A6D416F5697C0 /* CoreDataPersonsOrderTests.swift */; };
 		094DF9D0223ADCF800C331EC /* InMemoryCoreDataStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094DF9CF223ADCF800C331EC /* InMemoryCoreDataStack.swift */; };
 		094DF9D2223ADD6300C331EC /* NSManagedObjectContextSpy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094DF9D1223ADD6300C331EC /* NSManagedObjectContextSpy.swift */; };
@@ -267,6 +272,7 @@
 		09AE1B282263A5F800D6A78B /* AgeCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09AE1B272263A5F800D6A78B /* AgeCalculatorTests.swift */; };
 		09CFE6B02270290D007AB456 /* RemovePersonUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09CFE6AF2270290D007AB456 /* RemovePersonUseCase.swift */; };
 		ED1810E8D370B22803BFC58D /* ReorderPersonsUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED18EB4032A5EA1922E9AECD /* ReorderPersonsUseCase.swift */; };
+		7CFE8FA91DB2D44873BA7F8A /* PinPersonUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B74286A60F9E456B8833CAA4 /* PinPersonUseCase.swift */; };
 		09CFE6B4227035E9007AB456 /* EditPersonUseCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09CFE6B3227035E9007AB456 /* EditPersonUseCaseTests.swift */; };
 		09CFE6B622703C26007AB456 /* RemovePersonUseCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09CFE6B522703C26007AB456 /* RemovePersonUseCaseTests.swift */; };
 		ED182AD7D5ACBDB5B547CADA /* ReorderPersonsUseCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED185C7762B401E117C92A77 /* ReorderPersonsUseCaseTests.swift */; };
@@ -279,6 +285,7 @@
 		0A0DB22A0E8EF87D2EF77F6C /* OverviewPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E848E5E4B3C416E656E4810F /* OverviewPresenter.swift */; };
 		0E535C717B638D104C76D4A1 /* RemovePersonUseCaseImplementation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A36202A4CB2F219F5B570019 /* RemovePersonUseCaseImplementation.swift */; };
 		ED180B85A231FF04FE7E93E3 /* ReorderPersonsUseCaseImplementation.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED180DAED22F8B57E7443769 /* ReorderPersonsUseCaseImplementation.swift */; };
+		3DF90028D8618C2DD119221A /* PinPersonUseCaseImplementation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ACAE6411FF106F68343CE86 /* PinPersonUseCaseImplementation.swift */; };
 		0ED0BC41BC32F0A632AD0DE9 /* CameraSessionState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5081903312CD073F9BEAE09 /* CameraSessionState.swift */; };
 		15D4457235609D2DFCAD162F /* CropShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1E304222C36896704B86B7 /* CropShape.swift */; };
 		1B5048C3683D6380022AC294 /* AVAuthorizationStatus+ImageCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12E7C3C28D10E4DA16EF2EFC /* AVAuthorizationStatus+ImageCapture.swift */; };
@@ -452,6 +459,7 @@
 		849221E116FFFE34DDE990EC /* PersonPictureCandidatesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BDCEC4C18D1BDE046EA7C3C /* PersonPictureCandidatesTests.swift */; };
 		C48CDDE11C64FBC11596A1FF /* PeopleNewPersonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B68A56772BBE4114E38BF2A /* PeopleNewPersonTests.swift */; };
 		ED1844113AB9605B329116D0 /* PeopleReorderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED181AF0FF489C49F6BD2E3E /* PeopleReorderingTests.swift */; };
+		956346B8A61F7E3E21A65559 /* WidgetPeoplePresenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C44780334BF7A2ECAFE6CE0D /* WidgetPeoplePresenterTests.swift */; };
 		0C4CF8D641DA6DD20936D7EC /* AgeTicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0015B5F413251C88922327A /* AgeTicker.swift */; };
 		143A6954D1AF60E981AF5572 /* BirthdayCountdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C792696F087ADD48137C6CD /* BirthdayCountdown.swift */; };
 		3E1771FDB28AE0D662A0F557 /* PersonAgeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1FD0A72FBD2F3D3790EE477 /* PersonAgeCard.swift */; };
@@ -524,6 +532,7 @@
 		A7A100000000000000000021 /* PostHogAnalyticsGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000020 /* PostHogAnalyticsGateway.swift */; };
 		A7A100000000000000000023 /* SentryCrashReportingGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000022 /* SentryCrashReportingGateway.swift */; };
 		A7A100000000000000000025 /* WidgetLinkTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000024 /* WidgetLinkTarget.swift */; };
+		843CEC0AF32E71C6A3C93BD5 /* WidgetPeopleSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5893B1FC1892E3B23228953 /* WidgetPeopleSource.swift */; };
 		A7A100000000000000000027 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000026 /* PrivacyInfo.xcprivacy */; };
 		A7A10000000000000000002A /* AnalyticsEventTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000029 /* AnalyticsEventTests.swift */; };
 		A7A10000000000000000002C /* MonitoringConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A10000000000000000002B /* MonitoringConfigurationTests.swift */; };
@@ -648,6 +657,10 @@
 		3289FAE5E10C34927E629899 /* AppVersion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppVersion.swift; sourceTree = "<group>"; };
 		C0D0320DDB1F094A11950473 /* SettingsAboutSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsAboutSection.swift; sourceTree = "<group>"; };
 		7CACFDE191F75CFB98A30B5B /* SettingsWidgetSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWidgetSection.swift; sourceTree = "<group>"; };
+		4C2A0AED5B268AF31AE545A0 /* WidgetPeoplePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPeoplePresentation.swift; sourceTree = "<group>"; };
+		3C48A85981ADAE7941F40C61 /* WidgetPeopleRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPeopleRow.swift; sourceTree = "<group>"; };
+		F224C66E88B9DD8DD9015227 /* WidgetPeopleSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPeopleSheet.swift; sourceTree = "<group>"; };
+		2861BFA06B166C496D627550 /* WidgetPeoplePresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPeoplePresenter.swift; sourceTree = "<group>"; };
 		BCBCC9A9ADFA41A69AD9D47B /* PeoplePresenter+Viewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PeoplePresenter+Viewer.swift"; sourceTree = "<group>"; };
 		305A893317A5612B99D5FE4D /* BackupPresenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupPresenterTests.swift; sourceTree = "<group>"; };
 		12D41029B054A1D865874664 /* BackupArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupArchiveTests.swift; sourceTree = "<group>"; };
@@ -829,6 +842,7 @@
 		094DF9C0223AB35D00C331EC /* GrowingUpTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GrowingUpTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		094DF9C4223AB35D00C331EC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		094DF9CB223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataPersonsGatewayTests.swift; sourceTree = "<group>"; };
+		ADA666155F9E9BC1D748959E /* CoreDataPersonsWidgetMembershipTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataPersonsWidgetMembershipTests.swift; sourceTree = "<group>"; };
 		ED18EF40553A6D416F5697C0 /* CoreDataPersonsOrderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataPersonsOrderTests.swift; sourceTree = "<group>"; };
 		094DF9CF223ADCF800C331EC /* InMemoryCoreDataStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryCoreDataStack.swift; sourceTree = "<group>"; };
 		094DF9D1223ADD6300C331EC /* NSManagedObjectContextSpy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSManagedObjectContextSpy.swift; sourceTree = "<group>"; };
@@ -851,6 +865,7 @@
 		09AE1B272263A5F800D6A78B /* AgeCalculatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgeCalculatorTests.swift; sourceTree = "<group>"; };
 		09CFE6AF2270290D007AB456 /* RemovePersonUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemovePersonUseCase.swift; sourceTree = "<group>"; };
 		ED18EB4032A5EA1922E9AECD /* ReorderPersonsUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReorderPersonsUseCase.swift; sourceTree = "<group>"; };
+		B74286A60F9E456B8833CAA4 /* PinPersonUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinPersonUseCase.swift; sourceTree = "<group>"; };
 		09CFE6B3227035E9007AB456 /* EditPersonUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditPersonUseCaseTests.swift; sourceTree = "<group>"; };
 		09CFE6B522703C26007AB456 /* RemovePersonUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemovePersonUseCaseTests.swift; sourceTree = "<group>"; };
 		ED185C7762B401E117C92A77 /* ReorderPersonsUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReorderPersonsUseCaseTests.swift; sourceTree = "<group>"; };
@@ -947,6 +962,7 @@
 		A20000000000000000000009 /* UITestSeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestSeed.swift; sourceTree = "<group>"; };
 		A36202A4CB2F219F5B570019 /* RemovePersonUseCaseImplementation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemovePersonUseCaseImplementation.swift; sourceTree = "<group>"; };
 		ED180DAED22F8B57E7443769 /* ReorderPersonsUseCaseImplementation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReorderPersonsUseCaseImplementation.swift; sourceTree = "<group>"; };
+		1ACAE6411FF106F68343CE86 /* PinPersonUseCaseImplementation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinPersonUseCaseImplementation.swift; sourceTree = "<group>"; };
 		A862DE70FE4EC4105270E87B /* SystemPhotoPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemPhotoPicker.swift; sourceTree = "<group>"; };
 		AF145287DF805CE31F2E5744 /* ImageCaptureStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCaptureStage.swift; sourceTree = "<group>"; };
 		B50D219DBE5023AC85A59C26 /* AddPersonUseCaseImplementation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddPersonUseCaseImplementation.swift; sourceTree = "<group>"; };
@@ -1052,6 +1068,7 @@
 		5BDCEC4C18D1BDE046EA7C3C /* PersonPictureCandidatesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonPictureCandidatesTests.swift; sourceTree = "<group>"; };
 		2B68A56772BBE4114E38BF2A /* PeopleNewPersonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleNewPersonTests.swift; sourceTree = "<group>"; };
 		ED181AF0FF489C49F6BD2E3E /* PeopleReorderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleReorderingTests.swift; sourceTree = "<group>"; };
+		C44780334BF7A2ECAFE6CE0D /* WidgetPeoplePresenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPeoplePresenterTests.swift; sourceTree = "<group>"; };
 		A0015B5F413251C88922327A /* AgeTicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgeTicker.swift; sourceTree = "<group>"; };
 		6C792696F087ADD48137C6CD /* BirthdayCountdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BirthdayCountdown.swift; sourceTree = "<group>"; };
 		D1FD0A72FBD2F3D3790EE477 /* PersonAgeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonAgeCard.swift; sourceTree = "<group>"; };
@@ -1121,6 +1138,7 @@
 		A7A100000000000000000020 /* PostHogAnalyticsGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostHogAnalyticsGateway.swift; sourceTree = "<group>"; };
 		A7A100000000000000000022 /* SentryCrashReportingGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentryCrashReportingGateway.swift; sourceTree = "<group>"; };
 		A7A100000000000000000024 /* WidgetLinkTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLinkTarget.swift; sourceTree = "<group>"; };
+		C5893B1FC1892E3B23228953 /* WidgetPeopleSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPeopleSource.swift; sourceTree = "<group>"; };
 		A7A100000000000000000026 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A7A100000000000000000029 /* AnalyticsEventTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsEventTests.swift; sourceTree = "<group>"; };
 		A7A10000000000000000002B /* MonitoringConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitoringConfigurationTests.swift; sourceTree = "<group>"; };
@@ -1475,11 +1493,13 @@
 				099C9157225E9871005C963C /* FetchPersonsUseCase.swift */,
 				09CFE6AF2270290D007AB456 /* RemovePersonUseCase.swift */,
 				ED18EB4032A5EA1922E9AECD /* ReorderPersonsUseCase.swift */,
+				B74286A60F9E456B8833CAA4 /* PinPersonUseCase.swift */,
 				B50D219DBE5023AC85A59C26 /* AddPersonUseCaseImplementation.swift */,
 				39CFF7E7133C5E71BD9198A6 /* EditPersonUseCaseImplementation.swift */,
 				0B59021019FEA8B7F3983226 /* FetchPersonsUseCaseImplementation.swift */,
 				A36202A4CB2F219F5B570019 /* RemovePersonUseCaseImplementation.swift */,
 				ED180DAED22F8B57E7443769 /* ReorderPersonsUseCaseImplementation.swift */,
+				1ACAE6411FF106F68343CE86 /* PinPersonUseCaseImplementation.swift */,
 			);
 			path = UseCases;
 			sourceTree = "<group>";
@@ -1649,6 +1669,7 @@
 				D127AB1510356C97FA13682C /* PhotoFileNameTests.swift */,
 				DF60644426F44E7E8AA2F7D5 /* PersistentStoreRecoveryTests.swift */,
 				094DF9CB223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift */,
+				ADA666155F9E9BC1D748959E /* CoreDataPersonsWidgetMembershipTests.swift */,
 				ED18EF40553A6D416F5697C0 /* CoreDataPersonsOrderTests.swift */,
 				0929F1EA2259120300212F29 /* CachePersonsGatewayTests.swift */,
 				F8E7D9F0A52151168A9BA682 /* CachePersonsGatewayLibraryTests.swift */,
@@ -1762,6 +1783,7 @@
 				5BDCEC4C18D1BDE046EA7C3C /* PersonPictureCandidatesTests.swift */,
 				2B68A56772BBE4114E38BF2A /* PeopleNewPersonTests.swift */,
 				ED181AF0FF489C49F6BD2E3E /* PeopleReorderingTests.swift */,
+				C44780334BF7A2ECAFE6CE0D /* WidgetPeoplePresenterTests.swift */,
 				D9E9E7278C11D3886028F995 /* AmbientPaletteTests.swift */,
 				EA5A27707E689AF159A2DDBE /* MosaicGridLayoutTests.swift */,
 				D3C000000000000000000050 /* MosaicWidgetHintLayoutTests.swift */,
@@ -1892,6 +1914,10 @@
 				3289FAE5E10C34927E629899 /* AppVersion.swift */,
 				C0D0320DDB1F094A11950473 /* SettingsAboutSection.swift */,
 				7CACFDE191F75CFB98A30B5B /* SettingsWidgetSection.swift */,
+				4C2A0AED5B268AF31AE545A0 /* WidgetPeoplePresentation.swift */,
+				3C48A85981ADAE7941F40C61 /* WidgetPeopleRow.swift */,
+				F224C66E88B9DD8DD9015227 /* WidgetPeopleSheet.swift */,
+				2861BFA06B166C496D627550 /* WidgetPeoplePresenter.swift */,
 				AAC75A927BF688385320AAB4 /* ActivityShareSheet.swift */,
 				A8F1367EAE0F5E6461BD41B8 /* PreservedDataFailure.swift */,
 				D49519304E33331E7D07F0F4 /* TrailingPaneOnLandscape.swift */,
@@ -2121,6 +2147,7 @@
 				A7A100000000000000000020 /* PostHogAnalyticsGateway.swift */,
 				A7A100000000000000000022 /* SentryCrashReportingGateway.swift */,
 				A7A100000000000000000024 /* WidgetLinkTarget.swift */,
+				C5893B1FC1892E3B23228953 /* WidgetPeopleSource.swift */,
 			);
 			path = Analytics;
 			sourceTree = "<group>";
@@ -2467,6 +2494,7 @@
 				0983E766226D9652007EC8D2 /* FetchPersonsUseCase.swift in Sources */,
 				09CFE6B02270290D007AB456 /* RemovePersonUseCase.swift in Sources */,
 				ED1810E8D370B22803BFC58D /* ReorderPersonsUseCase.swift in Sources */,
+				7CFE8FA91DB2D44873BA7F8A /* PinPersonUseCase.swift in Sources */,
 				095000D8226DD9D800789BED /* CoreDataPersonsGateway.swift in Sources */,
 				0983E763226D964A007EC8D2 /* PersonsGateway.swift in Sources */,
 				CBD3CD6D6EF3739F03962414 /* PreservedStoreGateway.swift in Sources */,
@@ -2518,6 +2546,7 @@
 				73216BAB019414662978A519 /* FetchPersonsUseCaseImplementation.swift in Sources */,
 				0E535C717B638D104C76D4A1 /* RemovePersonUseCaseImplementation.swift in Sources */,
 				ED180B85A231FF04FE7E93E3 /* ReorderPersonsUseCaseImplementation.swift in Sources */,
+				3DF90028D8618C2DD119221A /* PinPersonUseCaseImplementation.swift in Sources */,
 				FBDB3C12E9A67460D55322DC /* CalendarDay.swift in Sources */,
 				012C92750C586ED9BA72CE2E /* PhotoDatePrecision.swift in Sources */,
 				1B8ED87BDD21222B07FA5B9E /* PhotoDateSource.swift in Sources */,
@@ -2549,6 +2578,7 @@
 				092C32D322612AC70067B2DB /* DisplayPersonsUseCaseSpy.swift in Sources */,
 				09CFE6B822709FAB007AB456 /* RemovePersonUseCaseSpy.swift in Sources */,
 				094DF9CC223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift in Sources */,
+				4D897853CF7A935D6937F224 /* CoreDataPersonsWidgetMembershipTests.swift in Sources */,
 				ED18A3E55B05EF2041B11DA2 /* CoreDataPersonsOrderTests.swift in Sources */,
 				7D9981F821714D0292565094 /* CoreDataStackImplementationTests.swift in Sources */,
 				05BD967EC0DA4F56A725D6BC /* SQLiteStoreBackupTests.swift in Sources */,
@@ -2622,6 +2652,7 @@
 				849221E116FFFE34DDE990EC /* PersonPictureCandidatesTests.swift in Sources */,
 				C48CDDE11C64FBC11596A1FF /* PeopleNewPersonTests.swift in Sources */,
 				ED1844113AB9605B329116D0 /* PeopleReorderingTests.swift in Sources */,
+				956346B8A61F7E3E21A65559 /* WidgetPeoplePresenterTests.swift in Sources */,
 				8030B1ABAA016F36DEB899FE /* AmbientPaletteTests.swift in Sources */,
 				20CC3A6582FFD5AA6C0D0C14 /* MosaicGridLayoutTests.swift in Sources */,
 				A7F1C2D3E4B5968778695A4D /* MosaicAutoscrollTests.swift in Sources */,
@@ -2778,6 +2809,10 @@
 				8BED3827D0F30A83E7265417 /* AppVersion.swift in Sources */,
 				F027ADC2F56197D731ADB15D /* SettingsAboutSection.swift in Sources */,
 				42EF3598A3288D5C9938B75F /* SettingsWidgetSection.swift in Sources */,
+				153EAB7CC2A275A72AD48348 /* WidgetPeoplePresentation.swift in Sources */,
+				2E36FBC676F5A62DE2569369 /* WidgetPeopleRow.swift in Sources */,
+				054209B4285817ECC293C11B /* WidgetPeopleSheet.swift in Sources */,
+				E17C03D5439DC5A37DCA2E99 /* WidgetPeoplePresenter.swift in Sources */,
 				78294ACD0B4F9E84E33AA43C /* ActivityShareSheet.swift in Sources */,
 				DCCA79114CB3602981FF0777 /* PreservedDataFailure.swift in Sources */,
 				761476D71001BE90879AC852 /* TrailingPaneOnLandscape.swift in Sources */,
@@ -2933,6 +2968,7 @@
 				A7A100000000000000000021 /* PostHogAnalyticsGateway.swift in Sources */,
 				A7A100000000000000000023 /* SentryCrashReportingGateway.swift in Sources */,
 				A7A100000000000000000025 /* WidgetLinkTarget.swift in Sources */,
+				843CEC0AF32E71C6A3C93BD5 /* WidgetPeopleSource.swift in Sources */,
 				D223840FF0C636C463B17555 /* PhotoCaptureDate.swift in Sources */,
 				514F5480DEC7C8945AB72043 /* PickedPhoto.swift in Sources */,
 				24F5A18E85716684994D7714 /* LibraryPhotoLoad.swift in Sources */,
