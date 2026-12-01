@@ -235,7 +235,7 @@ final class PeopleReorderingTests: XCTestCase {
 		presenter.startReordering()
 		presenter.open(URL(string: "growingup-app://\(Constants.widgetAddPersonHost)")!)
 		XCTAssertFalse(presenter.isReordering)
-		XCTAssertNotNil(presenter.editor)
+		XCTAssertNotNil(presenter.widgetPeople, "With people, an empty widget's link opens the sheet to choose them")
 	}
 
 	private func loadedPresenter(

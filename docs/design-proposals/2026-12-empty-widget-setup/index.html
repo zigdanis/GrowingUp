@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Empty widget setup</title>
+<style>
+:root {
+	--bg: #f4f2ee;
+	--card: #ffffff;
+	--text: #1d1b19;
+	--muted: #57524c;
+	--line: #d8d3cc;
+	--accent: #b4451f;
+	--link: #0b57b0;
+	--ok: #1f7a3a;
+	--bad: #a3261b;
+	--phone: #121212;
+	--screen: #f2f2f7;
+	--screen-text: #111111;
+	--screen-muted: #5e5e63;
+	--sheet: #ffffff;
+	--toggle-on: #34c759;
+	--toggle-off: #d1d1d6;
+	--wall-a: #7aa7d9;
+	--wall-b: #c79bd8;
+	--glass: rgba(255, 255, 255, 0.72);
+	--mark: #ff3b30;
+	--ios-blue: #0a66d6;
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--bg: #161513;
+		--card: #22201d;
+		--text: #f2efea;
+		--muted: #bdb6ad;
+		--line: #3b3833;
+		--accent: #ff9a6b;
+		--link: #8cc4ff;
+		--ok: #6fd68d;
+		--bad: #ff8a80;
+		--phone: #000000;
+		--screen: #1c1c1e;
+		--screen-text: #f5f5f7;
+		--screen-muted: #a1a1a6;
+		--sheet: #2c2c2e;
+		--toggle-off: #48484a;
+		--wall-a: #2d4c73;
+		--wall-b: #5a3b6b;
+		--glass: rgba(40, 40, 44, 0.78);
+		--ios-blue: #4aa3ff;
+	}
+}
+:root[data-theme="dark"] {
+	--bg: #161513; --card: #22201d; --text: #f2efea; --muted: #bdb6ad; --line: #3b3833; --accent: #ff9a6b;
+	--link: #8cc4ff; --ok: #6fd68d; --bad: #ff8a80; --phone: #000000; --screen: #1c1c1e; --screen-text: #f5f5f7;
+	--screen-muted: #a1a1a6; --sheet: #2c2c2e; --toggle-off: #48484a; --wall-a: #2d4c73; --wall-b: #5a3b6b;
+	--glass: rgba(40, 40, 44, 0.78); --ios-blue: #4aa3ff;
+}
+* { box-sizing: border-box; }
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 24px; margin: 48px 0 8px; }
+h3 { font-size: 19px; margin: 24px 0 8px; }
+p, li { max-width: 72ch; }
+a { color: var(--link); text-decoration: underline; }
+.lede { color: var(--muted); font-size: 18px; }
+.tag { display: inline-block; font-size: 16px; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; }
+.tag.ok { color: var(--ok); }
+.tag.bad { color: var(--bad); }
+.tag.mid { color: var(--accent); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin: 16px 0; }
+
+/* A row of phones with arrows between them; it wraps into a column on a narrow screen. */
+.flow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; margin: 16px 0; }
+.step { width: 280px; max-width: 100%; }
+.arrow { align-self: center; font-size: 28px; color: var(--muted); }
+@media (max-width: 640px) { .arrow { display: none; } }
+.phone.tall { height: 640px; }
+.caption { font-size: 16px; color: var(--text); margin-top: 8px; }
+.caption b { display: block; }
+
+.phone {
+	width: 280px; max-width: 100%; height: 540px; border-radius: 40px; padding: 10px;
+	background: var(--phone); position: relative;
+}
+.screen {
+	width: 100%; height: 100%; border-radius: 31px; overflow: hidden; position: relative;
+	background: var(--screen); color: var(--screen-text); font-size: 16px;
+}
+.wall { background: linear-gradient(160deg, var(--wall-a), var(--wall-b)); }
+.status { height: 34px; display: flex; justify-content: space-between; padding: 10px 22px 0; font-size: 16px; font-weight: 600; }
+
+/* Home Screen */
+.widget {
+	margin: 10px 14px; height: 150px; border-radius: 22px; background: var(--glass);
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+	position: relative; padding: 8px;
+}
+.widget .plus { width: 44px; height: 44px; border-radius: 50%; background: rgba(127, 127, 127, 0.2); display: grid; place-items: center; font-size: 24px; font-weight: 600; }
+.widget .t { font-weight: 600; font-size: 17px; }
+.widget .s { color: var(--screen-muted); font-size: 16px; }
+.widget.people { flex-direction: row; gap: 8px; padding: 10px; }
+.wtile { flex: 1; height: 100%; border-radius: 14px; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px; color: #fff; font-size: 16px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 6px 22px; }
+.app { aspect-ratio: 1; border-radius: 13px; background: rgba(255, 255, 255, 0.45); }
+.tap {
+	position: absolute; width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--mark);
+	background: rgba(255, 59, 48, 0.18); right: 6px; top: 6px;
+}
+
+/* App screens */
+.nav { display: flex; justify-content: space-between; align-items: center; padding: 6px 16px; font-size: 16px; }
+.nav .title { font-weight: 700; font-size: 17px; }
+.nav .btn { color: var(--ios-blue); font-weight: 600; }
+.mosaic { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 10px; }
+.mtile { aspect-ratio: 1; border-radius: 8px; }
+.note { margin: 10px 14px; padding: 10px 12px; border-radius: 14px; background: var(--sheet); font-size: 16px; }
+.note.warn { border: 2px dashed var(--mark); }
+
+.editor-photo { margin: 16px auto 10px; width: 150px; height: 190px; border-radius: 20px; background: rgba(127,127,127,.2); display: grid; place-items: center; color: var(--screen-muted); font-size: 16px; text-align: center; }
+.field { margin: 8px 16px; padding: 10px 12px; border-radius: 12px; background: var(--sheet); color: var(--screen-muted); }
+.controls { display: flex; justify-content: space-around; padding: 14px 8px; }
+.ctl { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 16px; }
+.ctl .r { width: 50px; height: 50px; border-radius: 50%; background: var(--sheet); display: grid; place-items: center; font-size: 22px; }
+.ctl.on .r { background: #0a66d6; color: #fff; }
+.ctl.hl .r { outline: 3px solid var(--mark); outline-offset: 3px; }
+
+/* Sheet */
+.dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.35); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 46px; background: var(--screen); border-radius: 22px 22px 0 0; display: flex; flex-direction: column; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--toggle-off); margin: 8px auto 0; }
+.count { padding: 0 16px; color: var(--screen-muted); font-size: 16px; }
+.list { margin: 8px 12px; border-radius: 14px; background: var(--sheet); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid rgba(127,127,127,.2); }
+.row:first-child { border-top: 0; }
+.av { width: 34px; height: 34px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 16px; flex: none; }
+.who { flex: 1; min-width: 0; line-height: 1.25; }
+.who small { display: block; color: var(--screen-muted); font-size: 16px; }
+.sw { width: 46px; height: 28px; border-radius: 14px; background: var(--toggle-off); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.sw.on { background: var(--toggle-on); }
+.sw.on::after { left: 20px; }
+.row.off .sw, .row.off .av { opacity: 0.4; }
+.foot { padding: 0 16px; color: var(--screen-muted); font-size: 16px; line-height: 1.35; }
+.add { color: var(--ios-blue); font-weight: 600; }
+
+table { border-collapse: collapse; width: 100%; font-size: 16px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; }
+code { font: 16px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; }
+
+.c1 { background: #d9822b; } .c2 { background: #3d8b6e; } .c3 { background: #5b6fd1; } .c4 { background: #b1477a; }
+.c5 { background: #7a6a3a; } .c6 { background: #2f7f9e; } .c7 { background: #8c5bd1; }
+</style>
+</head>
+<body>
+<main>
+<h1>Empty widget: choose existing people</h1>
+<p class="lede">Issue #127. Mockups only, no app code yet. Interface text is shown in Russian, as Danis sees the app.</p>
+
+<div class="card">
+	<b>Decided so far (1 December 2026):</b> metrics go into the same PR; the Lock Screen gets no instructions. The six-person limit is the widget's own; the 20-person limit on the library is a separate question (section 5).
+</div>
+
+<h2>1. Today <span class="tag bad">problem</span></h2>
+<p>New people get "Widget" on by themselves while fewer than six are on it. So the widget is empty while the library is not only after someone turned "Widget" off for everybody, or after a restore. The empty widget still says "Add someone" and opens a blank new-person editor.</p>
+<div class="flow">
+	<div class="step">
+		<div class="phone"><div class="screen wall">
+			<div class="status"><span>9:41</span><span>●●●</span></div>
+			<div class="widget">
+				<div class="plus">+</div>
+				<div class="t">Добавьте кого-нибудь</div>
+				<div class="s">Выберите людей в «Кому сколько»</div>
+				<span class="tap" aria-hidden="true"></span>
+			</div>
+			<div class="apps"><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i></div>
+		</div></div>
+		<p class="caption"><b>Home Screen widget, nobody on it.</b> The library already has four people.</p>
+	</div>
+	<div class="arrow" aria-hidden="true">→</div>
+	<div class="step">
+		<div class="phone"><div class="screen">
+			<div class="status"><span>9:41</span><span>●●●</span></div>
+			<div class="nav"><span class="btn">Отменить</span><span class="title">Новый человек</span><span class="btn">Готово</span></div>
+			<div class="editor-photo">Фото</div>
+			<div class="field">Имя</div>
+			<div class="field">День рождения</div>
+			<div class="controls">
+				<div class="ctl"><span class="r">📷</span>Фото</div>
+				<div class="ctl on"><span class="r">▦</span>Виджет</div>
+				<div class="ctl"><span class="r">🎂</span>Праздник</div>
+			</div>
+		</div></div>
+		<p class="caption"><b>Tap opens a blank new person.</b> Someone who wanted Masha on the widget creates a second Masha.</p>
+	</div>
+	<div class="arrow" aria-hidden="true">·</div>
+	<div class="step">
+		<div class="phone"><div class="screen">
+			<div class="status"><span>9:41</span><span>●●●</span></div>
+			<div class="mosaic">
+				<i class="mtile c1"></i><i class="mtile c2"></i><i class="mtile c3"></i><i class="mtile c4"></i>
+				<i class="mtile c5"></i><i class="mtile c6"></i><i class="mtile c7"></i><i class="mtile c1"></i>
+				<i class="mtile c2"></i><i class="mtile c3"></i><i class="mtile c4"></i><i class="mtile c5"></i>
+				<i class="mtile c6"></i><i class="mtile c7"></i><i class="mtile c1"></i><i class="mtile c2"></i>
+				<i class="mtile c3"></i><i class="mtile c4"></i><i class="mtile c5"></i><i class="mtile c6"></i>
+			</div>
+			<div class="note warn">Тап по виджету открыл приложение, и ничего не произошло.</div>
+		</div></div>
+		<p class="caption"><b>With 20 people the same tap does nothing.</b> The app may not add a 21st, so the link is a dead end.</p>
+	</div>
+</div>
+
+<h2>2. Variant A · choose people in a sheet <span class="tag ok">recommended</span></h2>
+<p>When the library has people, the empty widget asks to choose them, and the tap opens a sheet with everyone and a switch for each. Nothing new is created, so there are no duplicates, and the 20-person limit plays no part. An empty library keeps today's path: the tap opens a new person.</p>
+<div class="flow">
+	<div class="step">
+		<div class="phone"><div class="screen wall">
+			<div class="status"><span>9:41</span><span>●●●</span></div>
+			<div class="widget">
+				<div class="plus">☰</div>
+				<div class="t">Кого показывать?</div>
+				<div class="s">Выберите людей в «Кому сколько»</div>
+				<span class="tap" aria-hidden="true"></span>
+			</div>
+			<div class="apps"><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i></div>
+		</div></div>
+		<p class="caption"><b>1 · The widget knows the library has people.</b> New wording; the title changes, the caption stays.</p>
+	</div>
+	<div class="arrow" aria-hidden="true">→</div>
+	<div class="step">
+		<div class="phone"><div class="screen">
+			<div class="status"><span>9:41</span><span>●●●</span></div>
+			<div class="mosaic">
+				<i class="mtile c1"></i><i class="mtile c2"></i><i class="mtile c3"></i><i class="mtile c4"></i>
+			</div>
+			<div class="dim"></div>
+			<div class="sheet">
+				<div class="grab"></div>
+				<div class="nav"><span></span><span class="title">В виджете</span><span class="btn">Готово</span></div>
+				<div class="count">Выбрано 2 из 6</div>
+				<div class="list">
+					<div class="row"><span class="av c1">М</span><span class="who">Маша<small>5 лет 3 мес.</small></span><span class="sw on"></span></div>
+					<div class="row"><span class="av c2">Л</span><span class="who">Лёва<small>2 года 1 мес.</small></span><span class="sw on"></span></div>
+					<div class="row"><span class="av c3">П</span><span class="who">Папа<small>38 лет</small></span><span class="sw"></span></div>
+					<div class="row"><span class="av c4">Б</span><span class="who">Бабушка<small>71 год</small></span><span class="sw"></span></div>
+				</div>
+				<div class="foot">Порядок как в мозаике. Маленький виджет показывает первого.</div>
+			</div>
+		</div></div>
+		<p class="caption"><b>2 · The "On widget" sheet.</b> Every person in mosaic order, a switch each. Switches save at once; "Done" closes.</p>
+	</div>
+	<div class="arrow" aria-hidden="true">→</div>
+	<div class="step">
+		<div class="phone"><div class="screen wall">
+			<div class="status"><span>9:41</span><span>●●●</span></div>
+			<div class="widget people">
+				<div class="wtile c1">Маша<br>5 л. 3 мес.</div>
+				<div class="wtile c2">Лёва<br>2 г. 1 мес.</div>
+			</div>
+			<div class="apps"><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i><i class="app"></i></div>
+		</div></div>
+		<p class="caption"><b>3 · Back on the Home Screen.</b> The widget shows the chosen people.</p>
+	</div>
+</div>
+
+<h3>When six are already on</h3>
+<div class="flow">
+	<div class="step">
+		<div class="phone tall"><div class="screen">
+			<div class="status"><span>9:41</span><span>●●●</span></div>
+			<div class="dim"></div>
+			<div class="sheet">
+				<div class="grab"></div>
+				<div class="nav"><span></span><span class="title">В виджете</span><span class="btn">Готово</span></div>
+				<div class="count">Выбрано 6 из 6</div>
+				<div class="list">
+					<div class="row"><span class="av c1">М</span><span class="who">Маша</span><span class="sw on"></span></div>
+					<div class="row"><span class="av c2">Л</span><span class="who">Лёва</span><span class="sw on"></span></div>
+					<div class="row"><span class="av c3">П</span><span class="who">Папа</span><span class="sw on"></span></div>
+					<div class="row"><span class="av c4">Б</span><span class="who">Бабушка</span><span class="sw on"></span></div>
+					<div class="row"><span class="av c5">Д</span><span class="who">Дедушка</span><span class="sw on"></span></div>
+					<div class="row"><span class="av c6">А</span><span class="who">Аня</span><span class="sw on"></span></div>
+					<div class="row off"><span class="av c7">К</span><span class="who">Костя</span><span class="sw"></span></div>
+				</div>
+				<div class="foot">В виджете помещается 6 человек. Чтобы добавить Костю, выключите кого-нибудь.</div>
+			</div>
+		</div></div>
+		<p class="caption"><b>The seventh switch is dimmed</b> and the footnote says why. The limit is the widget's: the large widget fits six tiles.</p>
+	</div>
+	<div class="step">
+		<div class="card" style="margin:0">
+			<b>Also in variant A</b>
+			<ul>
+				<li>The same sheet is reachable from Settings: an "On widget" row next to the existing "Home Screen widget" guide row, so it is not only a rescue for an empty widget.</li>
+				<li>Each row reads in VoiceOver as "Masha, 5 years 3 months, on widget, switch".</li>
+				<li>The editor's own "Widget" switch stays; both use the same six-person check.</li>
+			</ul>
+			<b>Size:</b> one PR, M. One new sheet, a new widget title, a branch in the link handling, tests, English and Russian.
+		</div>
+	</div>
+</div>
+
+<h2>3. Variant B · explain where the switch is <span class="tag mid">cheaper</span></h2>
+<p>No new sheet. The tap opens the app with a short note that points to the "Widget" switch every person already has: open the person, tap "Edit", turn on "Widget". This is the switch from the editor above.</p>
+<div class="flow">
+	<div class="step">
+		<div class="phone"><div class="screen">
+			<div class="status"><span>9:41</span><span>●●●</span></div>
+			<div class="mosaic">
+				<i class="mtile c1"></i><i class="mtile c2"></i><i class="mtile c3"></i><i class="mtile c4"></i>
+			</div>
+			<div class="note">
+				<b>Как выбрать людей для виджета</b><br>
+				1. Откройте человека.<br>
+				2. Нажмите «Изменить».<br>
+				3. Включите «Виджет».
+			</div>
+		</div></div>
+		<p class="caption"><b>1 · A note over the mosaic.</b></p>
+	</div>
+	<div class="arrow" aria-hidden="true">→</div>
+	<div class="step">
+		<div class="phone"><div class="screen">
+			<div class="status"><span>9:41</span><span>●●●</span></div>
+			<div class="nav"><span class="btn">Отменить</span><span class="title">Маша</span><span class="btn">Готово</span></div>
+			<div class="editor-photo" style="background:#d9822b;color:#fff">Фото Маши</div>
+			<div class="field">Маша</div>
+			<div class="field">12 августа 2021</div>
+			<div class="controls">
+				<div class="ctl"><span class="r">📷</span>Фото</div>
+				<div class="ctl hl"><span class="r">▦</span>Виджет</div>
+				<div class="ctl"><span class="r">🎂</span>Праздник</div>
+			</div>
+		</div></div>
+		<p class="caption"><b>2 · The switch in edit mode</b>, the round "Widget" button along the bottom. Three steps per person.</p>
+	</div>
+</div>
+<p><b>Why not B:</b> three steps for each person, and the "Add" button stays one tap away, so duplicates become rarer but remain possible. It saves little code against A.</p>
+
+<h2>4. Metrics <span class="tag ok">in this PR</span></h2>
+<p>Choosing people and creating a person are counted apart. Turning "Widget" on never claims a system widget was added; whether one is installed already comes from WidgetKit (the widget hint uses it).</p>
+<div class="scroll"><table>
+	<tr><th>Event</th><th>When</th><th>Properties</th></tr>
+	<tr><td><code>widget_link_opened</code> (existing)</td><td>A widget tap opened the app</td><td><code>target</code>: <code>person</code>, <code>add_person</code>, new <code>choose_people</code></td></tr>
+	<tr><td><code>widget_people_opened</code> (new)</td><td>The "On widget" sheet opened</td><td><code>source</code>: <code>widget</code> or <code>settings</code>; <code>people_count</code>; <code>pinned_count</code></td></tr>
+	<tr><td><code>widget_people_closed</code> (new)</td><td>The sheet closed</td><td><code>source</code>; <code>pinned_before</code>; <code>pinned_after</code>; <code>changed</code> (yes/no)</td></tr>
+	<tr><td><code>person_editor_opened</code> (existing)</td><td>A new person was started</td><td><code>source: widget</code> stays only for the empty library</td></tr>
+</table></div>
+
+<h2>5. The 20-person limit <span class="tag mid">your call</span></h2>
+<p>What the code shows:</p>
+<ul>
+	<li>It arrived with the SwiftUI rewrite on 19 September 2026 as a bare <code>persons.count &lt; 20</code>, with no reason written down; the older app has no such number.</li>
+	<li>Today it hides "Add" in the mosaic, makes the store refuse a 21st person, and makes import and iCloud restore leave out anyone past 20. The backup's size bound is sized on it.</li>
+	<li>Variant A does not depend on it: choosing people for the widget creates nobody.</li>
+</ul>
+<p>Removing it touches the store, backup and import, and needs a check of the mosaic and its memory with, say, 60 people with photos. That is a change of its own; it fits a separate issue and PR better than this one.</p>
+</main>
+</body>
+</html>

@@ -16,7 +16,9 @@ every name, key and text value a snake_case word.
 | Event | Properties | Fires when |
 |-------|------------|------------|
 | `person_viewed` | `source` tile/widget/swipe | The viewer shows a person: a mosaic tile, a widget link, or a swipe (or VoiceOver next/previous) to a neighbour |
-| `widget_link_opened` | `target` person/add_person | A Home or Lock Screen widget opened the app |
+| `widget_link_opened` | `target` person/add_person/choose_people | A Home or Lock Screen widget opened the app: a person's tile, or an empty widget's link, which opens a new person in an empty library (`add_person`) and the "On widget" sheet otherwise (`choose_people`). The empty widget's link counts once the people load, so a failed load counts nothing |
+| `widget_people_opened` | `source` widget/settings, `people_count`, `pinned_count` | The "On widget" sheet opened from an empty widget's link or Settings, with `pinned_count` of `people_count` people on the widgets |
+| `widget_people_closed` | `source`, `pinned_before`, `pinned_after` | The "On widget" sheet closed; how many people were on the widgets when it opened and are stored there now. Turning someone on says nothing about whether a widget is installed |
 | `person_editor_opened` | `mode` create/edit, `source` add_button/widget/viewer | The in-place edit mode opens |
 | `person_editor_closed` | `mode`, `outcome` saved/cancelled/removed/replaced | The edit mode ends through Done, Cancel or Remove, or a widget link or new session takes the cover over |
 | `birthday_picker_opened` | `field` date/time | The date or time card opens |

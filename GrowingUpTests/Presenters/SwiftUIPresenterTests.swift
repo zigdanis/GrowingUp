@@ -265,10 +265,10 @@ final class SwiftUIPresenterTests: XCTestCase {
 }
 
 extension SwiftUIPresenterTests {
-	func testAddPersonWidgetLinkWaitsForLoadAndRespectsTheLimit() async {
+	func testAddPersonWidgetLinkWaitsForLoadAndOpensANewPersonOnlyInAnEmptyLibrary() async {
 		let link = URL(string: "growingup-app://\(Constants.widgetAddPersonHost)")!
 		let gateway = PersonsGatewaySpy()
-		gateway.fetchPersonsResultToBeReturned = .success(pinnedPeople(count: 2))
+		gateway.fetchPersonsResultToBeReturned = .success([])
 		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
 		presenter.open(link)
 		XCTAssertNil(presenter.editor)
@@ -276,18 +276,14 @@ extension SwiftUIPresenterTests {
 		XCTAssertNotNil(presenter.editor)
 		XCTAssertNil(presenter.editor?.person)
 		XCTAssertTrue(presenter.editMode?.isNewPerson == true, "The link opens the new person's edit mode")
-		presenter.cancelEditing(presenter.editor)
-		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIndexKey)=1")!)
-		XCTAssertEqual(presenter.selectedID, presenter.persons[1].id)
-		XCTAssertNil(presenter.editor)
-		presenter.open(link)
-		XCTAssertNotNil(presenter.editor)
+		XCTAssertNil(presenter.widgetPeople)
 		let full = PersonsGatewaySpy()
 		full.fetchPersonsResultToBeReturned = .success((0..<Constants.peopleLimit).map { _ in Person.createPerson() })
 		let fullPresenter = PeoplePresenter(configurator: SceneConfigurator(gateway: full), reloadWidgets: {})
 		fullPresenter.open(link)
 		await fullPresenter.load()
 		XCTAssertNil(fullPresenter.editor)
+		XCTAssertEqual(fullPresenter.widgetPeople?.source, .widget)
 	}
 
 	func testFailedLoadDropsThePendingAddPersonLink() async {
@@ -302,6 +298,7 @@ extension SwiftUIPresenterTests {
 		gateway.fetchPersonsResultToBeReturned = .success(pinnedPeople(count: 2))
 		await presenter.load()
 		XCTAssertNil(presenter.editor)
+		XCTAssertNil(presenter.widgetPeople)
 	}
 
 	func testExistingEditorTracksEveryFieldAndRevertedDraft() async {

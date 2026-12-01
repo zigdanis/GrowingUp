@@ -33,6 +33,10 @@ enum AnalyticsEvent: Equatable {
 	case widgetHintOpened(shownLaunches: Int)
 	/// × closed the hint.
 	case widgetHintDismissed(shownLaunches: Int)
+	/// The "On widget" sheet opened with `pinnedCount` of `peopleCount` people on the widgets.
+	case widgetPeopleOpened(source: WidgetPeopleSource, peopleCount: Int, pinnedCount: Int)
+	/// The "On widget" sheet closed; how many people were on the widgets when it opened and are now.
+	case widgetPeopleClosed(source: WidgetPeopleSource, pinnedBefore: Int, pinnedAfter: Int)
 	/// The launch's first load of the mosaic's tile pictures completed: how many came ready from the thumbnail cache,
 	/// were decoded from the full-size picture or show a monogram, and how long the tiles waited.
 	case mosaicPicturesLoaded(peopleCount: Int, cachedCount: Int, decodedCount: Int, monogramCount: Int, durationMs: Int)
@@ -60,6 +64,8 @@ enum AnalyticsEvent: Equatable {
 		case .widgetHintShown: "widget_hint_shown"
 		case .widgetHintOpened: "widget_hint_opened"
 		case .widgetHintDismissed: "widget_hint_dismissed"
+		case .widgetPeopleOpened: "widget_people_opened"
+		case .widgetPeopleClosed: "widget_people_closed"
 		case .mosaicPicturesLoaded: "mosaic_pictures_loaded"
 		}
 	}
@@ -115,6 +121,10 @@ enum AnalyticsEvent: Equatable {
 			]
 		case .widgetHintShown(let shownLaunches), .widgetHintOpened(let shownLaunches), .widgetHintDismissed(let shownLaunches):
 			["shown_launches": .int(shownLaunches)]
+		case .widgetPeopleOpened(let source, let peopleCount, let pinnedCount):
+			["source": .string(source.rawValue), "people_count": .int(peopleCount), "pinned_count": .int(pinnedCount)]
+		case .widgetPeopleClosed(let source, let pinnedBefore, let pinnedAfter):
+			["source": .string(source.rawValue), "pinned_before": .int(pinnedBefore), "pinned_after": .int(pinnedAfter)]
 		case .mosaicPicturesLoaded(let peopleCount, let cachedCount, let decodedCount, let monogramCount, let durationMs):
 			[
 				"people_count": .int(peopleCount),

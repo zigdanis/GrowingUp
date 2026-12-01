@@ -14,8 +14,8 @@ struct LockScreenWidgetContentView: View {
 			RectangularAgeView(text: LockScreenText(name: person.name, birthday: person.birthday, now: entry.date, locale: locale))
 				.privacySensitive()
 				.widgetURL(person.deepLinkURL)
-		case .nobodyPinned:
-			LockScreenEmptyView()
+		case .nobodyPinned(let libraryHasPeople):
+			LockScreenEmptyView(libraryHasPeople: libraryHasPeople)
 		case .unavailable:
 			LockScreenUnavailableView()
 		}

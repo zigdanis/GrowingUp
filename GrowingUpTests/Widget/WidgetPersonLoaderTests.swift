@@ -30,7 +30,7 @@ final class WidgetPersonLoaderTests: XCTestCase {
 		useCase.completionResult = .success(people.reversed())
 		var requestedImages: [UUID] = []
 		let loader = WidgetPersonLoader(
-			fetch: { try await useCase.fetchWidgetPersons() },
+			fetchPinned: { try await useCase.fetchWidgetPersons() }, fetchLibrary: { try await useCase.fetchPersons() },
 			loadImage: { image in
 				requestedImages.append(image.id)
 				return Self.photo
@@ -57,7 +57,7 @@ final class WidgetPersonLoaderTests: XCTestCase {
 		people[2].displayOrder = 1
 		people[0].displayOrder = 2
 		people[1].displayOrder = 3
-		let loader = WidgetPersonLoader(fetch: { people }, loadImage: { _ in Self.photo })
+		let loader = WidgetPersonLoader(fetchPinned: { people }, fetchLibrary: { people }, loadImage: { _ in Self.photo })
 		let loaded = await loader.load(limit: Constants.widgetPeopleLimit)
 		let persons = try XCTUnwrap(loaded.value)
 		XCTAssertEqual(persons.map(\.id), [people[2].id, people[0].id, people[1].id])
@@ -69,17 +69,53 @@ final class WidgetPersonLoaderTests: XCTestCase {
 	func testNobodyPinnedIsAConfirmedAbsence() async {
 		let useCase = FetchPersonsUseCaseSpy()
 		useCase.completionResult = .success([])
-		let loader = WidgetPersonLoader(fetch: { try await useCase.fetchWidgetPersons() }, loadImage: { _ in Self.photo })
+		let loader = WidgetPersonLoader(
+			fetchPinned: { try await useCase.fetchWidgetPersons() }, fetchLibrary: { try await useCase.fetchPersons() }, loadImage: { _ in Self.photo })
 		let people = await loader.load(limit: Constants.widgetPeopleLimit)
 		let first = await loader.loadFirst()
-		XCTAssertTrue(Self.isNobodyPinned(people))
-		XCTAssertTrue(Self.isNobodyPinned(first))
+		XCTAssertTrue(Self.isNobodyPinned(people, libraryHasPeople: false))
+		XCTAssertTrue(Self.isNobodyPinned(first, libraryHasPeople: false))
+	}
+
+	func testNobodyPinnedTellsWhetherTheLibraryHasPeople() async {
+		var unpinned = Person.createPerson()
+		unpinned.isOnWidget = false
+		let withPeople = WidgetPersonLoader(fetchPinned: { [] }, fetchLibrary: { [unpinned] }, loadImage: { _ in Self.photo })
+		let people = await withPeople.load(limit: Constants.widgetPeopleLimit)
+		let first = await withPeople.loadFirst()
+		XCTAssertTrue(Self.isNobodyPinned(people, libraryHasPeople: true))
+		XCTAssertTrue(Self.isNobodyPinned(first, libraryHasPeople: true))
+		let empty = WidgetPersonLoader(fetchPinned: { [] }, fetchLibrary: { [] }, loadImage: { _ in Self.photo })
+		let nobody = await empty.load(limit: Constants.widgetPeopleLimit)
+		XCTAssertTrue(Self.isNobodyPinned(nobody, libraryHasPeople: false))
+	}
+
+	func testSomeonePinnedBetweenTheTwoReadsIsShown() async {
+		var pinned = Person.createPerson()
+		pinned.isOnWidget = true
+		let loader = WidgetPersonLoader(fetchPinned: { [] }, fetchLibrary: { [pinned] }, loadImage: { _ in Self.photo })
+		let people = await loader.load(limit: Constants.widgetPeopleLimit)
+		XCTAssertEqual(people.value?.map(\.id), [pinned.id])
+	}
+
+	func testAFailedLibraryReadIsUnavailable() async {
+		let loader = WidgetPersonLoader(fetchPinned: { [] }, fetchLibrary: { throw CoreError.coreDataFetchFailed }, loadImage: { _ in Self.photo })
+		let people = await loader.load(limit: Constants.widgetPeopleLimit)
+		XCTAssertTrue(Self.isUnavailable(people))
+	}
+
+	func testPinnedPeopleSkipTheLibraryRead() async {
+		let pinned = pinnedPeople(count: 1)
+		let loader = WidgetPersonLoader(fetchPinned: { pinned }, fetchLibrary: { throw CoreError.coreDataFetchFailed }, loadImage: { _ in Self.photo })
+		let people = await loader.load(limit: Constants.widgetPeopleLimit)
+		XCTAssertEqual(people.value?.count, 1)
 	}
 
 	func testFailedFetchIsUnavailableRatherThanNobodyPinned() async {
 		let useCase = FetchPersonsUseCaseSpy()
 		useCase.completionResult = .failure(.coreDataFetchFailed)
-		let loader = WidgetPersonLoader(fetch: { try await useCase.fetchWidgetPersons() }, loadImage: { _ in Self.photo })
+		let loader = WidgetPersonLoader(
+			fetchPinned: { try await useCase.fetchWidgetPersons() }, fetchLibrary: { try await useCase.fetchPersons() }, loadImage: { _ in Self.photo })
 		let people = await loader.load(limit: Constants.widgetPeopleLimit)
 		let first = await loader.loadFirst()
 		XCTAssertTrue(Self.isUnavailable(people))
@@ -92,7 +128,7 @@ final class WidgetPersonLoaderTests: XCTestCase {
 		withoutPhoto.createdDate = Date(timeIntervalSince1970: 1)
 		withoutPhoto.isOnWidget = true
 		let people = pinnedPeople(count: 1) + [withoutPhoto]
-		let loader = WidgetPersonLoader(fetch: { people }, loadImage: { _ in throw CoreError.missingValue })
+		let loader = WidgetPersonLoader(fetchPinned: { people }, fetchLibrary: { people }, loadImage: { _ in throw CoreError.missingValue })
 		let loaded = await loader.load(limit: Constants.widgetPeopleLimit)
 		let persons = try XCTUnwrap(loaded.value)
 		XCTAssertEqual(persons.map(\.id), people.map(\.id))
@@ -111,7 +147,8 @@ final class WidgetPersonLoaderTests: XCTestCase {
 		for failure in failures {
 			let stack = CoreDataStackImplementation(makeContainer: { throw failure })
 			let gateway = CoreDataPersonsGateway(coreDataStack: stack)
-			let loader = WidgetPersonLoader(fetch: { try await gateway.fetchWidgetPersons() }, loadImage: { _ in Self.photo })
+			let loader = WidgetPersonLoader(
+				fetchPinned: { try await gateway.fetchWidgetPersons() }, fetchLibrary: { try await gateway.fetchPersons() }, loadImage: { _ in Self.photo })
 			let people = await loader.load(limit: Constants.widgetPeopleLimit)
 			let first = await loader.loadFirst()
 			XCTAssertTrue(Self.isUnavailable(people), "\(failure)")
@@ -123,9 +160,10 @@ final class WidgetPersonLoaderTests: XCTestCase {
 	func testColdStartWithFreshStoreIsNobodyPinned() async throws {
 		let stack = CoreDataStackImplementation(makeContainer: makeContainer)
 		let gateway = CoreDataPersonsGateway(coreDataStack: stack)
-		let loader = WidgetPersonLoader(fetch: { try await gateway.fetchWidgetPersons() }, loadImage: { _ in Self.photo })
+		let loader = WidgetPersonLoader(
+			fetchPinned: { try await gateway.fetchWidgetPersons() }, fetchLibrary: { try await gateway.fetchPersons() }, loadImage: { _ in Self.photo })
 		let people = await loader.load(limit: Constants.widgetPeopleLimit)
-		XCTAssertTrue(Self.isNobodyPinned(people))
+		XCTAssertTrue(Self.isNobodyPinned(people, libraryHasPeople: false))
 		close(try stack.persistentContainer)
 	}
 
@@ -137,7 +175,8 @@ final class WidgetPersonLoaderTests: XCTestCase {
 			try CoreDataStackImplementation.loadPersistentStores(container)
 		}
 		let gateway = CoreDataPersonsGateway(coreDataStack: stack)
-		let loader = WidgetPersonLoader(fetch: { try await gateway.fetchWidgetPersons() }, loadImage: { _ in Self.photo })
+		let loader = WidgetPersonLoader(
+			fetchPinned: { try await gateway.fetchWidgetPersons() }, fetchLibrary: { try await gateway.fetchPersons() }, loadImage: { _ in Self.photo })
 		let locked = await loader.loadFirst()
 		XCTAssertTrue(Self.isUnavailable(locked))
 		isLocked = false
@@ -172,8 +211,8 @@ final class WidgetPersonLoaderTests: XCTestCase {
 		}
 	}
 
-	private static func isNobodyPinned<Value>(_ result: WidgetLoadResult<Value>) -> Bool {
-		if case .nobodyPinned = result { true } else { false }
+	private static func isNobodyPinned<Value>(_ result: WidgetLoadResult<Value>, libraryHasPeople: Bool) -> Bool {
+		if case .nobodyPinned(let hasPeople) = result { hasPeople == libraryHasPeople } else { false }
 	}
 
 	private static func isUnavailable<Value>(_ result: WidgetLoadResult<Value>) -> Bool {

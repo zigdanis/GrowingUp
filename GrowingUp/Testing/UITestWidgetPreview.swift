@@ -56,7 +56,9 @@
 			}
 			.task {
 				let useCase = configurator.fetchUseCase
-				let loader = WidgetPersonLoader(fetch: { try await useCase.fetchWidgetPersons() }, loadImage: configurator.loadImage)
+				let loader = WidgetPersonLoader(
+					fetchPinned: { try await useCase.fetchWidgetPersons() }, fetchLibrary: { try await useCase.fetchPersons() },
+					loadImage: configurator.loadImage)
 				let content = await loader.load(limit: isLockScreen ? 1 : Constants.widgetPeopleLimit)
 				entry = AgeEntry(date: configurator.now(), content: content)
 			}

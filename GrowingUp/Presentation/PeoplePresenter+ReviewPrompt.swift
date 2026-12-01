@@ -6,7 +6,7 @@ extension PeoplePresenter {
 	/// widget hint. A request that may not go is dropped, and a later visit can try again; one that goes is recorded here.
 	func takeReviewRequest(_ request: UUID) -> Bool {
 		guard let prompter = configurator.reviewPrompter, prompter.takeRequest(request), library.state == .loaded, !isViewing,
-			editor == nil, !isReordering, error == nil, !reservesWidgetHint
+			editor == nil, widgetPeople == nil, !isReordering, error == nil, !reservesWidgetHint
 		else { return false }
 		configurator.analytics.track(prompter.recordRequest(people: persons))
 		return true
