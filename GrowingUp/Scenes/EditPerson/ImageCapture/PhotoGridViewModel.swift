@@ -26,7 +26,13 @@ final class PhotoGridViewModel: NSObject {
 	private(set) var selectionFailed = false
 
 	@ObservationIgnored private let imageManager = PHCachingImageManager()
-	@ObservationIgnored private var fetchResult: PHFetchResult<PHAsset>?
+	/// The latest thumbnail of each recently shown photo, so a cell that a library change moves to another photo shows
+	/// it at once instead of going blank while its request starts over.
+	@ObservationIgnored private let shownThumbnails: NSCache<NSString, UIImage> = {
+		let cache = NSCache<NSString, UIImage>()
+		cache.totalCostLimit = 64 * 1024 * 1024
+		return cache
+	}()
 	@ObservationIgnored private var registered = false
 	@ObservationIgnored private var selectionRequestID: PHImageRequestID?
 	@ObservationIgnored private var selectionTask: Task<Void, Never>?
@@ -60,7 +66,6 @@ final class PhotoGridViewModel: NSObject {
 	private func apply(_ status: PHAuthorizationStatus) {
 		authState = PhotoAuthState(status)
 		guard authState.showsGrid else {
-			fetchResult = nil
 			assets = PhotoAssetList()
 			return
 		}
@@ -71,32 +76,32 @@ final class PhotoGridViewModel: NSObject {
 	private func reloadFetch() {
 		let options = PHFetchOptions()
 		options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-		show(PHAsset.fetchAssets(with: .image, options: options))
+		assets = PhotoAssetList(PHAsset.fetchAssets(with: .image, options: options))
 	}
 
-	private func show(_ result: PHFetchResult<PHAsset>) {
-		fetchResult = result
-		assets = PhotoAssetList(result)
-	}
-
-	/// Applies a library change in the order PhotoKit reported it: only what changed in the shown photos, or a fresh
-	/// fetch when access itself changed (full <-> limited <-> denied).
+	/// Applies only what changed in the shown photos, or fetches again when access itself changed (full <-> limited
+	/// <-> denied).
 	private func libraryDidChange(_ change: PHChange) {
 		let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-		guard PhotoAuthState(status) == authState, let fetchResult else {
+		guard PhotoAuthState(status) == authState else {
 			apply(status)
 			return
 		}
-		guard let details = change.changeDetails(for: fetchResult) else { return }
-		show(details.fetchResultAfterChanges)
+		if let updated = assets.applying(change) { assets = updated }
 	}
 
 	// MARK: - Thumbnails
 
-	/// A grid thumbnail: a quick low-resolution image first, then a sharp one. Ending the iteration, for example when
-	/// the cell scrolls away, cancels the request, so a fast scroll leaves no queue of downloads behind it.
+	/// The thumbnail last shown for this photo, if it is still cached.
+	func shownThumbnail(for asset: PhotoAsset) -> UIImage? {
+		asset.previewImage ?? shownThumbnails.object(forKey: asset.thumbnailKey as NSString)
+	}
+
+	/// A grid thumbnail: a quick low-resolution image first, then a sharp one. Ending the iteration early, for example
+	/// when the cell scrolls away, cancels the request, so a fast scroll leaves no queue of downloads behind it.
 	func thumbnails(for asset: PhotoAsset, targetSize: CGSize) -> AsyncStream<UIImage> {
 		let imageManager = imageManager
+		let shownThumbnails = shownThumbnails
 		return AsyncStream { continuation in
 			if let previewImage = asset.previewImage {
 				continuation.yield(previewImage)
@@ -111,15 +116,24 @@ final class PhotoGridViewModel: NSObject {
 			options.deliveryMode = .opportunistic
 			options.resizeMode = .fast
 			options.isNetworkAccessAllowed = true
-			// PhotoKit may call this more than once and off the main thread; the stream ignores anything after `finish`.
+			// Opportunistic delivery may call this before `requestImage` returns; the stream ignores anything after
+			// `finish`.
 			let requestID = imageManager.requestImage(
 				for: photoAsset, targetSize: targetSize, contentMode: .aspectFill, options: options
 			) { image, info in
-				if let image { continuation.yield(image) }
+				if let image {
+					let cost = (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0)
+					shownThumbnails.setObject(image, forKey: asset.thumbnailKey as NSString, cost: cost)
+					continuation.yield(image)
+				}
 				let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
-				if !isDegraded { continuation.finish() }
+				let isCancelled = (info?[PHImageCancelledKey] as? Bool) ?? false
+				if !isDegraded || isCancelled || info?[PHImageErrorKey] != nil { continuation.finish() }
 			}
-			continuation.onTermination = { _ in imageManager.cancelImageRequest(requestID) }
+			continuation.onTermination = { termination in
+				guard case .cancelled = termination, requestID != PHInvalidImageRequestID else { return }
+				imageManager.cancelImageRequest(requestID)
+			}
 		}
 	}
 
@@ -228,7 +242,7 @@ final class PhotoGridViewModel: NSObject {
 
 extension PhotoGridViewModel: PHPhotoLibraryChangeObserver {
 	nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
-		// The main queue keeps the changes in order: each one is described relative to the result the previous one left.
+		// The main queue keeps the changes in order: each one is described relative to the photos the previous one left.
 		DispatchQueue.main.async {
 			MainActor.assumeIsolated { self.libraryDidChange(changeInstance) }
 		}

@@ -74,10 +74,12 @@ struct PhotoGridView: View {
 				if viewModel.authState == .limited {
 					LimitedAccessHeader { showLimitedPicker = true }
 				}
+				// One snapshot for both the positions and the photos, so a cell never reads a position a change removed.
+				let assets = viewModel.assets
 				LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: count), spacing: spacing) {
 					// Positions, not photo identifiers: reading every photo's identifier would load the whole library.
-					ForEach(viewModel.assets.indices, id: \.self) { index in
-						let asset = viewModel.assets[index]
+					ForEach(assets.indices, id: \.self) { index in
+						let asset = assets[index]
 						PhotoThumbnailCell(
 							asset: asset,
 							side: side,

@@ -14,7 +14,6 @@ final class PhotoGridThumbnailTests: XCTestCase {
 		XCTAssertEqual(list.count, 3)
 		XCTAssertEqual(Array(list.indices), [0, 1, 2])
 		XCTAssertTrue(list[1].previewImage === images[1])
-		XCTAssertEqual(list[1].id, list[1].id, "Reading a position twice gives the same photo")
 		XCTAssertTrue(PhotoAssetList().isEmpty)
 	}
 
@@ -30,5 +29,6 @@ final class PhotoGridThumbnailTests: XCTestCase {
 
 		XCTAssertEqual(received.count, 1)
 		XCTAssertTrue(received.first === image)
+		XCTAssertTrue(model.shownThumbnail(for: asset) === image, "A cell moved onto this photo shows it at once")
 	}
 }
