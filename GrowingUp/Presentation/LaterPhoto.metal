@@ -4,8 +4,7 @@
 // nothing else; `amount` 0 returns the photo unchanged.
 //
 // Colours arrive premultiplied and gamma-encoded (sRGB); photos are opaque, so alpha only matters on a clipped edge.
-// Colour is held to 0…1 on the way in and out, so a wide-colour photo loses whatever it has outside sRGB while the look
-// is on.
+// The hologram is held to 0…1; the photo it fades from is passed through untouched.
 //
 // Arguments:
 //   bounds   the photo layer's rectangle, in points (`.boundingRect`)
@@ -81,5 +80,6 @@ static inline float3 rainbowAt(float t) {
     float t = dot(position - (bounds.xy + size * 0.5), direction) / max(span, 1.0) + 0.5;
 
     float3 hologram = mix(float3(grey), atLum(rainbowAt(t), grey), tint);
-    return premultiplied(mix(photo, hologram, clamp(amount, 0.0, 1.0)), color.a);
+    // The photo side of the fade is the untouched input, so a wide-colour photo does not jump as the look comes on.
+    return mix(color, premultiplied(hologram, color.a), half(clamp(amount, 0.0, 1.0)));
 }
