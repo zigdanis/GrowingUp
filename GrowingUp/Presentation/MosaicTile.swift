@@ -84,7 +84,7 @@ struct MosaicTile: View {
 			if isUnborn {
 				let wait = TimeTravelFormat.span(from: referenceDay, to: person.birthDay(in: calendar), calendar: calendar)
 				label(
-					ageText: String(localized: "in \(wait.primary.localizedString(locale: locale))", locale: locale),
+					ageText: String(localized: "in \(wait.primary.localizedString(locale: locale))", locale: locale), photoText: laterPhotoText,
 					accessibilityAge: String(localized: "born in \(wait.localizedCompact(locale: locale))", locale: locale))
 			} else {
 				let summary = AgeSummary(birthday: person.birthday, now: referenceDay.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)

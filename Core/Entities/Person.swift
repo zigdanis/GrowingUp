@@ -78,10 +78,12 @@ public struct Person: Equatable, Hashable, Sendable {
 		pictureID.flatMap { id in photos.first { $0.appPicId == id } }
 	}
 
-	/// Whether the photo with this picture was taken after `day`. An undated photo never is.
+	/// Whether the photo with this picture was taken after `day`. An undated photo counts as taken at birth, so it is
+	/// from later only before birth.
 	public func isPicture(_ pictureID: UUID?, takenAfter day: CalendarDay?, calendar: Calendar = .current) -> Bool {
-		guard let day, let taken = photo(withPicture: pictureID)?.anchorDay(birthday: birthDay(in: calendar)) else { return false }
-		return day < taken
+		guard let day, let photo = photo(withPicture: pictureID) else { return false }
+		let birth = birthDay(in: calendar)
+		return day < (photo.anchorDay(birthday: birth) ?? birth)
 	}
 
 	public var dateComponents: DateComponents {

@@ -118,6 +118,8 @@ final class PersonPhotoTimelineTests: XCTestCase {
 		XCTAssertFalse(ahead(nil), "Today shows no look ahead")
 		let undated = photo(.none, added: day(2026, 1, 1))
 		XCTAssertFalse(person([undated]).isPicture(undated.appPicId, takenAfter: day(2020, 6, 15), calendar: calendar), "Nobody knows when it was taken")
+		XCTAssertTrue(person([undated]).isPicture(undated.appPicId, takenAfter: day(2019, 1, 1), calendar: calendar), "But not before birth")
+		XCTAssertTrue(ahead(day(1990, 1, 1)), "Before birth, decades back")
 		XCTAssertFalse(mia.isPicture(UUID(), takenAfter: day(2020, 6, 15), calendar: calendar), "A picture outside the timeline")
 		XCTAssertFalse(mia.isPicture(nil, takenAfter: day(2020, 6, 15), calendar: calendar), "A monogram")
 	}
