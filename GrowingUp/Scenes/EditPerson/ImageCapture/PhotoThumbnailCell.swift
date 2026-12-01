@@ -17,12 +17,14 @@ struct PhotoThumbnailCell: View {
 	@Environment(\.displayScale)
 	private var displayScale
 	@State private var image: UIImage?
+	/// The photo `image` shows, so a cell reused for another photo never shows the previous one.
+	@State private var imageAssetID: String?
 
 	var body: some View {
 		Button(action: onTap) {
 			ZStack {
 				Color(.secondarySystemBackground)
-				if let image {
+				if let image, imageAssetID == asset.id {
 					Image(uiImage: image)
 						.resizable()
 						.scaledToFill()
@@ -37,10 +39,10 @@ struct PhotoThumbnailCell: View {
 		.accessibilityIdentifier("photo.thumbnail")
 		.task(id: asset.id) {
 			let pixels = side * displayScale
-			image = await viewModel.thumbnail(
-				for: asset,
-				targetSize: CGSize(width: pixels, height: pixels)
-			)
+			for await thumbnail in viewModel.thumbnails(for: asset, targetSize: CGSize(width: pixels, height: pixels)) {
+				image = thumbnail
+				imageAssetID = asset.id
+			}
 		}
 	}
 }

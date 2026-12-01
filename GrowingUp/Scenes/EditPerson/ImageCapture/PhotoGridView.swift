@@ -75,7 +75,9 @@ struct PhotoGridView: View {
 					LimitedAccessHeader { showLimitedPicker = true }
 				}
 				LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: count), spacing: spacing) {
-					ForEach(viewModel.assets) { asset in
+					// Positions, not photo identifiers: reading every photo's identifier would load the whole library.
+					ForEach(viewModel.assets.indices, id: \.self) { index in
+						let asset = viewModel.assets[index]
 						PhotoThumbnailCell(
 							asset: asset,
 							side: side,

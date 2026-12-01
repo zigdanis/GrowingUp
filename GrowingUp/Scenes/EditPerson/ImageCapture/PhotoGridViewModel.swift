@@ -4,7 +4,7 @@
 //
 //  Owns the PhotoKit state machine for the custom photo grid: authorization,
 //  asset fetching, thumbnail delivery, single-select working-image loading,
-//  and live refresh on library changes (incl. full <-> limited transitions).
+//  and live updates on library changes (incl. full <-> limited transitions).
 //
 
 import Core
@@ -17,7 +17,7 @@ import SwiftUI
 final class PhotoGridViewModel: NSObject {
 
 	private(set) var authState: PhotoAuthState = .notDetermined
-	private(set) var assets: [PhotoAsset] = []
+	private(set) var assets = PhotoAssetList()
 	/// True while a tapped asset's working image is being prepared.
 	private(set) var isPreparingSelection = false
 	/// 0...1 while an iCloud original downloads; drives a determinate bar.
@@ -39,7 +39,7 @@ final class PhotoGridViewModel: NSObject {
 
 	init(previewImages: [UIImage]) {
 		authState = .full
-		assets = previewImages.map(PhotoAsset.init(previewImage:))
+		assets = PhotoAssetList(previewImages: previewImages)
 		isPreview = true
 		super.init()
 	}
@@ -60,7 +60,8 @@ final class PhotoGridViewModel: NSObject {
 	private func apply(_ status: PHAuthorizationStatus) {
 		authState = PhotoAuthState(status)
 		guard authState.showsGrid else {
-			assets = []
+			fetchResult = nil
+			assets = PhotoAssetList()
 			return
 		}
 		registerObserverIfNeeded()
@@ -70,45 +71,55 @@ final class PhotoGridViewModel: NSObject {
 	private func reloadFetch() {
 		let options = PHFetchOptions()
 		options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-		let result = PHAsset.fetchAssets(with: .image, options: options)
+		show(PHAsset.fetchAssets(with: .image, options: options))
+	}
+
+	private func show(_ result: PHFetchResult<PHAsset>) {
 		fetchResult = result
-		var items: [PhotoAsset] = []
-		items.reserveCapacity(result.count)
-		result.enumerateObjects { asset, _, _ in items.append(PhotoAsset(asset)) }
-		assets = items
+		assets = PhotoAssetList(result)
+	}
+
+	/// Applies a library change in the order PhotoKit reported it: only what changed in the shown photos, or a fresh
+	/// fetch when access itself changed (full <-> limited <-> denied).
+	private func libraryDidChange(_ change: PHChange) {
+		let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+		guard PhotoAuthState(status) == authState, let fetchResult else {
+			apply(status)
+			return
+		}
+		guard let details = change.changeDetails(for: fetchResult) else { return }
+		show(details.fetchResultAfterChanges)
 	}
 
 	// MARK: - Thumbnails
 
-	/// Requests a grid thumbnail. Resolves on the first available image so the
-	/// grid paints quickly; PHCachingImageManager dedupes repeated requests.
-	func thumbnail(for asset: PhotoAsset, targetSize: CGSize) async -> UIImage? {
-		if let previewImage = asset.previewImage { return previewImage }
-		guard let photoAsset = asset.asset else { return nil }
-		return await withCheckedContinuation { continuation in
-			let options = PHImageRequestOptions()
-			// High-quality, exactly-sized renditions so the grid never shows a
-			// pixelated degraded placeholder (opportunistic delivers a low-res
-			// image first, which the gate would otherwise resolve on and keep).
-			options.deliveryMode = .highQualityFormat
-			options.resizeMode = .exact
-			options.isNetworkAccessAllowed = true
-			// The result handler can fire off the main thread for iCloud assets.
-			// The gate is a @MainActor box so the single-resume invariant is
-			// enforced under actor isolation rather than an unsynchronized flag.
-			let gate = ContinuationGate()
-			imageManager.requestImage(
-				for: photoAsset,
-				targetSize: targetSize,
-				contentMode: .aspectFill,
-				options: options
-			) { image, info in
-				let isFinal = !((info?[PHImageResultIsDegradedKey] as? Bool) ?? false)
-				Task { @MainActor in
-					guard gate.finish(when: image != nil || isFinal) else { return }
-					continuation.resume(returning: image)
-				}
+	/// A grid thumbnail: a quick low-resolution image first, then a sharp one. Ending the iteration, for example when
+	/// the cell scrolls away, cancels the request, so a fast scroll leaves no queue of downloads behind it.
+	func thumbnails(for asset: PhotoAsset, targetSize: CGSize) -> AsyncStream<UIImage> {
+		let imageManager = imageManager
+		return AsyncStream { continuation in
+			if let previewImage = asset.previewImage {
+				continuation.yield(previewImage)
+				continuation.finish()
+				return
 			}
+			guard let photoAsset = asset.asset else {
+				continuation.finish()
+				return
+			}
+			let options = PHImageRequestOptions()
+			options.deliveryMode = .opportunistic
+			options.resizeMode = .fast
+			options.isNetworkAccessAllowed = true
+			// PhotoKit may call this more than once and off the main thread; the stream ignores anything after `finish`.
+			let requestID = imageManager.requestImage(
+				for: photoAsset, targetSize: targetSize, contentMode: .aspectFill, options: options
+			) { image, info in
+				if let image { continuation.yield(image) }
+				let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
+				if !isDegraded { continuation.finish() }
+			}
+			continuation.onTermination = { _ in imageManager.cancelImageRequest(requestID) }
 		}
 	}
 
@@ -217,10 +228,9 @@ final class PhotoGridViewModel: NSObject {
 
 extension PhotoGridViewModel: PHPhotoLibraryChangeObserver {
 	nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
-		Task { @MainActor in
-			// Authorization may have flipped (full <-> limited) and/or the
-			// permitted asset set may have changed — re-read both.
-			apply(PHPhotoLibrary.authorizationStatus(for: .readWrite))
+		// The main queue keeps the changes in order: each one is described relative to the result the previous one left.
+		DispatchQueue.main.async {
+			MainActor.assumeIsolated { self.libraryDidChange(changeInstance) }
 		}
 	}
 }
