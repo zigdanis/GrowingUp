@@ -36,13 +36,14 @@ final class WidgetPeoplePresenter {
 
 	var persons: [Person] { people() }
 
-	var pinnedCount: Int { persons.filter(isOnWidget).count }
+	var pinnedCount: Int { persons.filter { pending[$0.id] ?? $0.isOnWidget }.count }
 
 	/// Whether the widgets hold as many people as they fit.
 	var isFull: Bool { pinnedCount >= Constants.widgetPeopleLimit }
 
+	/// What `person`'s switch shows, from the stored people rather than the copy passed in, which may be older.
 	func isOnWidget(_ person: Person) -> Bool {
-		pending[person.id] ?? person.isOnWidget
+		pending[person.id] ?? persons.first { $0.id == person.id }?.isOnWidget ?? person.isOnWidget
 	}
 
 	/// Whether `person`'s switch is off with no room left to turn it on.
