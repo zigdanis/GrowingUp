@@ -46,6 +46,8 @@ enum BackupAlert: Identifiable, Equatable {
 			return String(localized: "Nothing was changed. Try again.")
 		case .unreadable(.newerVersion), .iCloudUnreadable(.newerVersion):
 			return String(localized: "This backup was made by a newer version of GrowingUp. Update the app and try again.")
+		case .unreadable(.tooLarge):
+			return String(localized: "There isn't enough free space on this device to open the backup. Free up some space and try again.")
 		case .unreadable(.some):
 			return String(localized: "This file is not a GrowingUp backup, or it is damaged.")
 		case .unreadable(nil), .iCloudUnreadable:

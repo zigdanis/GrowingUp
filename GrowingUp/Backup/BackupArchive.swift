@@ -9,9 +9,9 @@ struct BackupArchive: Sendable {
 	static let readmeName = "README.txt"
 
 	let directory: URL
-	/// The most an export writes or an import unpacks. Nil leaves the device's free space as the only bound: a library
-	/// of any size backs up, and a zip that lies about its contents still cannot fill the disk.
-	var maximumSize: UInt64?
+	/// The free space on the volume of a folder: the only bound on what an export writes or an import unpacks, so a
+	/// library of any size backs up and a zip that lies about its contents still cannot fill the disk.
+	var freeSpace: @Sendable (URL) throws -> UInt64 = BackupArchive.freeSpace(in:)
 
 	static let temporary = BackupArchive(
 		directory: FileManager.default.temporaryDirectory.appendingPathComponent("BackupArchives", isDirectory: true))
@@ -25,7 +25,7 @@ struct BackupArchive: Sendable {
 		let url = exportsDirectory.appendingPathComponent(Self.fileName(for: snapshot.document.createdAt))
 		do {
 			let document = try BackupCodec.encode(snapshot.document)
-			let maximumSize = try budget(in: exportsDirectory)
+			let maximumSize = try freeSpace(exportsDirectory)
 			var total = UInt64(document.count)
 			guard document.count <= BackupCodec.maximumDocumentSize, total <= maximumSize else { throw BackupError.tooLarge }
 			let archive = try Archive(url: url, accessMode: .create)
@@ -67,24 +67,25 @@ struct BackupArchive: Sendable {
 			return String(entry.path.dropFirst(prefix.count)) == relative
 		}
 		// The sizes a zip declares can lie: what is written is counted as it is unpacked.
-		let maximumSize = try budget(in: folder)
+		let maximumSize = try freeSpace(folder)
 		var total: UInt64 = 0
 		for entry in taken {
 			guard let relative = Self.relativePath(of: entry.path) else { continue }
 			// Every entry, the document too, fits in what is left, so the total never passes the limit.
 			let remaining = maximumSize - total
-			let limit = relative == BackupFolder.documentName ? min(UInt64(BackupCodec.maximumDocumentSize), remaining) : remaining
-			total += try extract(entry, from: archive, to: folder.appendingPathComponent(relative), limit: limit)
+			let documentLimit = UInt64(BackupCodec.maximumDocumentSize)
+			let isDocument = relative == BackupFolder.documentName
+			let limit = isDocument ? min(documentLimit, remaining) : remaining
+			// Past the document's own bound the file is not a backup; past the free space there is no room for it.
+			let overflow: BackupError = isDocument && documentLimit <= remaining ? .notABackup : .tooLarge
+			total += try extract(entry, from: archive, to: folder.appendingPathComponent(relative), limit: limit, overflow: overflow)
 		}
 		return try BackupFolder(url: folder).load()
 	}
 
-	/// `maximumSize`, or the free space on the volume of `folder`.
-	private func budget(in folder: URL) throws -> UInt64 {
-		if let maximumSize { return maximumSize }
+	static func freeSpace(in folder: URL) throws -> UInt64 {
 		let values = try folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-		guard let capacity = values.volumeAvailableCapacityForImportantUsage else { return .max }
-		return UInt64(max(0, capacity))
+		return UInt64(max(0, values.volumeAvailableCapacityForImportantUsage ?? 0))
 	}
 
 	private static func size(of url: URL) throws -> UInt64 {
@@ -93,10 +94,12 @@ struct BackupArchive: Sendable {
 		return size.uint64Value
 	}
 
-	/// Unpacks `entry` into a new file at `destination`, failing as soon as it grows beyond `limit` bytes, and returns
-	/// its size.
-	private func extract(_ entry: Entry, from archive: Archive, to destination: URL, limit: UInt64) throws -> UInt64 {
-		guard entry.uncompressedSize <= limit else { throw BackupError.notABackup }
+	/// Unpacks `entry` into a new file at `destination`, failing with `overflow` as soon as it grows beyond `limit` bytes,
+	/// and returns its size.
+	private func extract(
+		_ entry: Entry, from archive: Archive, to destination: URL, limit: UInt64, overflow: BackupError
+	) throws -> UInt64 {
+		guard entry.uncompressedSize <= limit else { throw overflow }
 		try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
 		try Data().write(to: destination, options: .withoutOverwriting)
 		let handle = try FileHandle(forWritingTo: destination)
@@ -104,7 +107,7 @@ struct BackupArchive: Sendable {
 		var written: UInt64 = 0
 		_ = try archive.extract(entry) { chunk in
 			written += UInt64(chunk.count)
-			guard written <= limit else { throw BackupError.notABackup }
+			guard written <= limit else { throw overflow }
 			try handle.write(contentsOf: chunk)
 		}
 		return written

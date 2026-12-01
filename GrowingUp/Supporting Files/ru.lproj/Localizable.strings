@@ -358,6 +358,9 @@
 /* A backup in a newer format */
 "This backup was made by a newer version of GrowingUp. Update the app and try again." = "Эта копия создана в более новой версии «Кому сколько». Обновите приложение и попробуйте ещё раз.";
 
+/* A backup file needs more free space to open than the device has */
+"There isn't enough free space on this device to open the backup. Free up some space and try again." = "На устройстве не хватает места, чтобы открыть резервную копию. Освободите место и попробуйте снова.";
+
 /* A picked file that is no backup */
 "This file is not a GrowingUp backup, or it is damaged." = "Этот файл не является копией «Кому сколько» или повреждён.";
 
