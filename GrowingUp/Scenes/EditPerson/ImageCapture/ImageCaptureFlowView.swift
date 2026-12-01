@@ -56,6 +56,9 @@ struct ImageCaptureFlowView: View {
 			onDismiss: { if let photos = coordinator.pickerDismissed() { onImport(photos) } },
 			content: {
 				SystemPhotoPicker(selectionLimit: selectionLimit, onFinish: coordinator.pickerFinished)
+					// The system picker lays out its own bars and insets; squeezed into the safe area it slides its albums
+					// under its toolbar and cuts them off above the home indicator.
+					.ignoresSafeArea()
 			}
 		)
 		.fullScreenCover(
