@@ -33,11 +33,14 @@ struct WidgetPeopleSheet: View {
 			.toolbar {
 				ToolbarItem(placement: .confirmationAction) {
 					Button("Done") { dismiss() }
+						.disabled(presenter.isSaving)
 						.accessibilityIdentifier("widgetPeople.done")
 				}
 			}
 		}
 		.sceneError($presenter.error)
+		// A failed save needs the sheet to show its alert, and the closing counts need the store's answer.
+		.interactiveDismissDisabled(presenter.isSaving)
 	}
 
 	private func isOn(_ person: Person) -> Binding<Bool> {

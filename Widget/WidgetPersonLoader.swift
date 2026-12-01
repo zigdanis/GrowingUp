@@ -27,11 +27,14 @@ struct WidgetPersonLoader {
 
 	/// The first `limit` pinned people.
 	func load(limit: Int) async -> WidgetLoadResult<[WidgetPerson]> {
-		let people: [Person]
+		var people: [Person]
 		do {
 			people = try await fetchPinned().sorted()
 			if people.isEmpty {
-				return .nobodyPinned(libraryHasPeople: try await !fetchLibrary().isEmpty)
+				let library = try await fetchLibrary()
+				// Someone pinned between the two reads shows rather than an empty widget.
+				people = library.filter(\.isOnWidget).sorted()
+				if people.isEmpty { return .nobodyPinned(libraryHasPeople: !library.isEmpty) }
 			}
 		} catch {
 			let cause = Self.cause(of: error)

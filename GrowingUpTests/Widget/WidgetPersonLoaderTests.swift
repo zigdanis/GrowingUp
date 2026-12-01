@@ -90,6 +90,14 @@ final class WidgetPersonLoaderTests: XCTestCase {
 		XCTAssertTrue(Self.isNobodyPinned(nobody, libraryHasPeople: false))
 	}
 
+	func testSomeonePinnedBetweenTheTwoReadsIsShown() async {
+		var pinned = Person.createPerson()
+		pinned.isOnWidget = true
+		let loader = WidgetPersonLoader(fetchPinned: { [] }, fetchLibrary: { [pinned] }, loadImage: { _ in Self.photo })
+		let people = await loader.load(limit: Constants.widgetPeopleLimit)
+		XCTAssertEqual(people.value?.map(\.id), [pinned.id])
+	}
+
 	func testAFailedLibraryReadIsUnavailable() async {
 		let loader = WidgetPersonLoader(fetchPinned: { [] }, fetchLibrary: { throw CoreError.coreDataFetchFailed }, loadImage: { _ in Self.photo })
 		let people = await loader.load(limit: Constants.widgetPeopleLimit)

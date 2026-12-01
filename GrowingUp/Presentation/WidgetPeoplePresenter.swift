@@ -31,7 +31,12 @@ final class WidgetPeoplePresenter {
 
 	var pinnedCount: Int { persons.filter { savingValues[$0.id] ?? $0.isOnWidget }.count }
 
-	var isFull: Bool { pinnedCount >= Constants.widgetPeopleLimit }
+	/// A person still being taken off keeps their place until the store has it, so a seventh is never sent early.
+	var isFull: Bool {
+		persons.filter { $0.isOnWidget || savingValues[$0.id] == true }.count >= Constants.widgetPeopleLimit
+	}
+
+	var isSaving: Bool { !savingValues.isEmpty }
 
 	func isOnWidget(_ person: Person) -> Bool {
 		savingValues[person.id] ?? persons.first { $0.id == person.id }?.isOnWidget ?? person.isOnWidget

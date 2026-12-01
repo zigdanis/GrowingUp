@@ -16,6 +16,7 @@ struct SettingsSheet: View {
 	let now: () -> Date
 	@State private var path: [PreservedStore]
 	@State private var isPickingFile = false
+	@State private var isWidgetGuideOnScreen = false
 	@Environment(\.dismiss)
 	private var dismiss
 
@@ -78,10 +79,11 @@ struct SettingsSheet: View {
 		// Pushed pages, such as the earlier data, need the whole height.
 		.presentationDetents([.large])
 		.presentationDragIndicator(.visible)
-		.sheet(isPresented: $isShowingWidgetGuide) {
-			WidgetGuideSheet(entry: widgetPreview, now: now)
-		}
-		.modifier(WidgetPeoplePresentation(presenter: peoplePresenter, pictures: pictures))
+		.modifier(
+			WidgetGuidePresentation(
+				isPresented: $isShowingWidgetGuide, isOnScreen: $isWidgetGuideOnScreen, entry: widgetPreview, now: now)
+		)
+		.modifier(WidgetPeoplePresentation(presenter: peoplePresenter, pictures: pictures, isEnabled: !isWidgetGuideOnScreen))
 		// A deleted copy's page closes.
 		.onChange(of: preserved.stores.map(\.id)) { _, ids in
 			path.removeAll { !ids.contains($0.id) }

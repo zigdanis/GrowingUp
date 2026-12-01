@@ -199,7 +199,8 @@ final class PeoplePresenter {
 	func open(_ url: URL) {
 		if URLComponents(url: url, resolvingAgainstBaseURL: false)?.host == Constants.widgetAddPersonHost {
 			pendingEmptyWidgetLink = true
-			if library.state == .loaded { followEmptyWidgetLink() }
+			// The library reports loaded a moment before the people reach the mosaic.
+			if hasLoadedPeople { followEmptyWidgetLink() }
 			return
 		}
 		guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
@@ -390,7 +391,7 @@ extension PeoplePresenter {
 	}
 
 	func openWidgetPeople(from source: WidgetPeopleSource) {
-		guard widgetPeople == nil, library.state == .loaded else { return }
+		guard widgetPeople == nil, hasLoadedPeople, library.state == .loaded else { return }
 		widgetPeople = WidgetPeoplePresenter(
 			source: source, configurator: configurator, people: { [weak self] in self?.storedPersons ?? [] },
 			onSaved: { [weak self] in self?.applyWidgetMembership(of: $0) })

@@ -25,6 +25,7 @@ struct PeopleScene: View {
 	/// The pinned people as the widget shows them, for the widget hint and its guide; nil while neither needs them.
 	@State private var widgetPreview: AgeEntry?
 	@State private var isShowingTimeCalendar = false
+	@State private var isGuideUp = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.haptics)
@@ -134,21 +135,17 @@ struct PeopleScene: View {
 				backup: backup, preserved: preserved, widgetPreview: widgetPreview, isShowingWidgetGuide: $isShowingSettingsWidgetGuide,
 				peoplePresenter: presenter, pictures: pictures, now: presenter.configurator.now, preservedStore: settingsPreservedStore)
 		}
-		.modifier(WidgetPeoplePresentation(presenter: presenter, pictures: pictures, isEnabled: !showsSettings))
+		.modifier(WidgetPeoplePresentation(presenter: presenter, pictures: pictures, isEnabled: !showsSettings && !isGuideUp))
 		// A widget link that opens a person takes the screen over.
 		.onChange(of: presenter.isViewing) { _, isViewing in
 			guard isViewing else { return }
 			showsSettings = false
 			isShowingTimeCalendar = false
 		}
-		.sheet(isPresented: $isShowingWidgetGuide) {
-			WidgetGuideSheet(entry: widgetPreview, now: presenter.configurator.now)
-		}
+		.modifier(WidgetGuidePresentation(isPresented: $isShowingWidgetGuide, isOnScreen: $isGuideUp, entry: widgetPreview, now: presenter.configurator.now))
 		.onChange(of: presenter.widgetPeople == nil) { _, isClosed in
 			guard !isClosed else { return }
-			isShowingWidgetGuide = false
-			isShowingSettingsWidgetGuide = false
-			isShowingTimeCalendar = false
+			(isShowingWidgetGuide, isShowingSettingsWidgetGuide, isShowingTimeCalendar) = (false, false, false)
 		}
 		.sceneError($presenter.error)
 		.onChange(of: scenePhase, initial: true) { _, phase in
