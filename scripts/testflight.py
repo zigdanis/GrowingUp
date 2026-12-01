@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Dispatch and inspect manually commanded GitHub Actions TestFlight releases."""
 import argparse
-import importlib.util
 import json
 from pathlib import Path
 import re
@@ -89,25 +88,13 @@ def resolve_source(ref=None):
     return api('commits/' + quote(ref, safe='/'))['sha'] if ref else pushed_branch_head()
 
 
-def require_ci_passed(source):
-    """The cloud gate's CI rule, checked once: a local release never waits for CI."""
-    spec = importlib.util.spec_from_file_location('testflight_ci_gate', ROOT / 'scripts/testflight-ci-gate.py')
-    gate = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gate)
-    try:
-        gate.wait_for_ci(REPO, source, timeout=0, fetch=lambda repo, path: api(path), report=lambda message: None)
-    except TimeoutError:
-        raise RuntimeError('CI for the selected source must pass before a local deployment') from None
-
-
 def require_releasable(source):
-    """A local release follows the cloud rules: the commit is on a branch of this repository and its CI passed."""
+    """A local release takes any commit on a branch of this repository; unlike the cloud release it never waits for CI."""
     if subprocess.run(['git', 'fetch', '--prune', '--quiet', 'origin'], cwd=ROOT, capture_output=True).returncode:
         raise RuntimeError('Could not fetch origin to check the source branch')
     branches = subprocess.run(['git', 'branch', '-r', '--contains', source], cwd=ROOT, text=True, capture_output=True)
     if branches.returncode or not branches.stdout.strip():
         raise RuntimeError('The source must be on a branch of this repository')
-    require_ci_passed(source)
 
 
 def release_receipts():
