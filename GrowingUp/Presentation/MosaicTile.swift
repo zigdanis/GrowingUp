@@ -19,14 +19,12 @@ struct MosaicTile: View {
 	private var calendar
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
-	@AppStorage(LaterPhotoFilter.storageKey)
-	private var laterPhotoFilter = LaterPhotoFilter.riso
 
 	var body: some View {
 		Color.clear
 			.overlay {
 				if let picture {
-					// Each picture carries its own filter, framed to the tile, so a monogram fading out never takes it.
+					// Each picture carries its own hologram, framed to the tile, so a monogram fading out never takes it.
 					Color.clear
 						.overlay {
 							Image(uiImage: picture.image)
@@ -34,7 +32,7 @@ struct MosaicTile: View {
 								.scaledToFill()
 						}
 						.clipped()
-						.modifier(LaterPhotoFiltered(filter: laterPhotoFilter, amount: isLater ? 1 : 0))
+						.modifier(LaterPhotoHologram(amount: isLater ? 1 : 0))
 						.animation(pictureAnimation, value: isLater)
 						.id(ObjectIdentifier(picture.image))
 						.transition(.opacity)
@@ -90,7 +88,8 @@ struct MosaicTile: View {
 					accessibilityAge: String(localized: "born in \(wait.localizedCompact(locale: locale))", locale: locale))
 			} else {
 				let summary = AgeSummary(birthday: person.birthday, now: referenceDay.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
-				label(ageText: summary.primary.localizedString(locale: locale), accessibilityAge: accessibleAge(summary))
+				label(
+					ageText: summary.primary.localizedString(locale: locale), photoText: laterPhotoText, accessibilityAge: accessibleAge(summary))
 			}
 		} else {
 			// Ages count up only in their largest unit here, so the tile refreshes once a minute at most.
@@ -101,14 +100,20 @@ struct MosaicTile: View {
 		}
 	}
 
-	/// The shown day's age, and the photo's own when it is from later, which the mark says to the eye.
+	/// Under the age, when the photo is from later: when it was taken, such as "photo 6 years".
+	private var laterPhotoText: String? {
+		guard isLater, !laterPhotoLabel.isEmpty else { return nil }
+		return String(localized: "photo \(laterPhotoLabel)", locale: locale)
+	}
+
+	/// The shown day's age, and the photo's own when it is from later, which the line under the age says to the eye.
 	private func accessibleAge(_ summary: AgeSummary) -> String {
 		let age = summary.localizedCompact(locale: locale)
 		guard isLater, !laterPhotoLabel.isEmpty else { return age }
 		return "\(age), \(String(localized: "Photo from later: \(laterPhotoLabel)", locale: locale))"
 	}
 
-	private func label(ageText: String, accessibilityAge: String) -> some View {
+	private func label(ageText: String, photoText: String? = nil, accessibilityAge: String) -> some View {
 		VStack(alignment: .leading, spacing: 2) {
 			Text(person.name)
 				.font(.subheadline.bold())
@@ -117,6 +122,12 @@ struct MosaicTile: View {
 				.font(.title2.bold())
 				.lineLimit(1)
 				.minimumScaleFactor(0.6)
+			if let photoText {
+				Text(photoText)
+					.font(.subheadline.weight(.semibold))
+					.lineLimit(1)
+					.minimumScaleFactor(0.7)
+			}
 		}
 		.foregroundStyle(.white)
 		.shadow(color: .black.opacity(0.5), radius: 2, y: 1)

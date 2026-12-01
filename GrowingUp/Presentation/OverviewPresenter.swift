@@ -186,7 +186,9 @@ final class OverviewPresenter {
 		}
 	}
 
+	/// When the shown photo was taken: its age while it is from later than the shown day, its date otherwise.
 	private func photoCaption(person: Person) -> String {
+		if let laterPhotoLabel { return String(localized: "Photo · \(laterPhotoLabel)", locale: locale) }
 		guard let photo = person.photo(withPicture: activePhotoID),
 			let taken = TimeTravelFormat.photoDate(
 				precision: photo.precision, takenDay: photo.takenDay, ageYears: photo.ageYears, locale: locale, calendar: calendar)

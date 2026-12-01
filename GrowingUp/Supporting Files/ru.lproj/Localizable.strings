@@ -280,23 +280,11 @@
 /* Footer of the widget guide row */
 "How to add the widget with your people's photos and ages to your Home Screen or Today View." = "Как добавить виджет с фото и возрастом ваших близких на экран «Домой» или «Сегодня».";
 
-/* Settings section that picks how a photo taken after the shown day is marked */
-"Photo from later" = "Фото на вырост";
-
 /* VoiceOver on a mosaic tile whose photo was taken after the shown day; the value is the photo's age or date */
 "Photo from later: %@" = "Фото на вырост: %@";
 
-/* Photo-from-later filter: a two-ink risograph print */
-"Risograph" = "Ризограф";
-
-/* Photo-from-later filter: the same inks as flat colour */
-"Poster inks" = "Постерные краски";
-
-/* Photo-from-later filter: false-colour infrared film */
-"Aerochrome" = "Аэрохром";
-
-/* Footer of the photo-from-later filter picker in Settings */
-"How a photo looks when you travel to a day before it was taken. A trial setting while one filter is chosen." = "Как выглядит фото, если перейти на день раньше, чем оно сделано. Пробная настройка, пока выбираем один фильтр.";
+/* Mosaic tile, under the age, while the photo was taken after the shown day; the value is the photo's age or date */
+"photo %@" = "фото %@";
 
 /* Settings section about the app */
 "About" = "О приложении";

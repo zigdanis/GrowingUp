@@ -95,7 +95,7 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
 		XCTAssertTrue(presenter.showsLaterPhoto, "At three months, the photo from the 18th birthday is still ahead")
 		XCTAssertEqual(presenter.laterPhotoLabel, "18 years")
-		XCTAssertEqual(presenter.footerText, "Photo · at 18 years")
+		XCTAssertEqual(presenter.footerText, "Photo · 18 years", "The caption names the age the photo was taken at")
 		presenter.tick(person: person, now: now, referenceDay: nil, today: today)
 		XCTAssertFalse(presenter.showsLaterPhoto, "Today shows no look ahead")
 		XCTAssertNil(presenter.laterPhotoLabel)
@@ -117,6 +117,7 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		person.photos = [photo(precision: .day, takenDay: CalendarDay(year: 2021, month: 5, day: 20))]
 		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
 		XCTAssertEqual(presenter.laterPhotoLabel, "11 months")
+		XCTAssertEqual(presenter.footerText, "Photo · 11 months", "An exact day is named as an age while the photo is from later")
 		person.photos = [photo(precision: .age, ageYears: 0)]
 		await show(person, on: CalendarDay(year: 2020, month: 6, day: 3), in: presenter)
 		XCTAssertNil(presenter.laterPhotoLabel, "A photo from the first year is not from later on the day of birth")
