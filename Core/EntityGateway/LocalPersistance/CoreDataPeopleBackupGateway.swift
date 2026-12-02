@@ -50,7 +50,8 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 		let kept = people.map { $0.keepingPictures(stored) }
 		let referenced = Set(kept.flatMap(\.pictureIds))
 		photos.removeAll { PhotoFileName.id(of: $0.name).map { !referenced.contains($0) } ?? true }
-		sources = sources.filter { file, _ in photos.contains { $0.file == file } }
+		let keptFiles = Set(photos.map(\.file))
+		sources = sources.filter { keptFiles.contains($0.key) }
 		let document = BackupDocument(
 			createdAt: createdAt, appVersion: appVersion, deviceModel: deviceModel, people: kept, photos: photos)
 		return LibrarySnapshot(document: document, photoSources: sources)

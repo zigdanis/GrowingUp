@@ -9,8 +9,8 @@ struct BackupArchive: Sendable {
 	static let readmeName = "README.txt"
 
 	let directory: URL
-	/// The free space on the volume of a folder: the only bound on what an export writes or an import unpacks, so a
-	/// library of any size backs up and a zip that lies about its contents still cannot fill the disk.
+	/// The free space on the volume of a folder. An export writes at most all of it; an import unpacks at most half,
+	/// because the restore then copies the photos into the library and a zip that lies about its contents must leave room.
 	var freeSpace: @Sendable (URL) throws -> UInt64 = BackupArchive.freeSpace(in:)
 
 	static let temporary = BackupArchive(
@@ -67,7 +67,7 @@ struct BackupArchive: Sendable {
 			return String(entry.path.dropFirst(prefix.count)) == relative
 		}
 		// The sizes a zip declares can lie: what is written is counted as it is unpacked.
-		let maximumSize = try freeSpace(folder)
+		let maximumSize = try freeSpace(folder) / 2
 		var total: UInt64 = 0
 		for entry in taken {
 			guard let relative = Self.relativePath(of: entry.path) else { continue }
@@ -84,8 +84,10 @@ struct BackupArchive: Sendable {
 	}
 
 	static func freeSpace(in folder: URL) throws -> UInt64 {
-		let values = try folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-		return UInt64(max(0, values.volumeAvailableCapacityForImportantUsage ?? 0))
+		let values = try folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+		if let important = values.volumeAvailableCapacityForImportantUsage { return UInt64(max(0, important)) }
+		// Without a reading the volume does not bound the backup; a full disk still fails the write itself.
+		return values.volumeAvailableCapacity.map { UInt64(max(0, $0)) } ?? .max
 	}
 
 	private static func size(of url: URL) throws -> UInt64 {
