@@ -16,7 +16,8 @@ struct PhotoThumbnailCell: View {
 
 	@Environment(\.displayScale)
 	private var displayScale
-	@State private var loaded: UIImage?
+	/// The latest delivered thumbnail and, when it is sharp, the photo revision it shows.
+	@State private var loaded: (image: UIImage, sharpRevision: String?)?
 
 	var body: some View {
 		Button(action: onTap) {
@@ -38,7 +39,10 @@ struct PhotoThumbnailCell: View {
 		.task(id: "\(asset.thumbnailKey) \(pixels)") {
 			for await thumbnail in viewModel.thumbnails(for: asset, pixels: pixels) {
 				guard !Task.isCancelled else { break }
-				loaded = thumbnail
+				// After a resize, the sharp image already shown stays until the sharp one at the new size arrives.
+				if thumbnail.isSharp || loaded?.sharpRevision != asset.thumbnailKey {
+					loaded = (thumbnail.image, thumbnail.isSharp ? asset.thumbnailKey : nil)
+				}
 			}
 		}
 	}
@@ -46,6 +50,6 @@ struct PhotoThumbnailCell: View {
 	private var pixels: CGFloat { side * displayScale }
 
 	private var shownImage: UIImage? {
-		loaded ?? viewModel.shownThumbnail(for: asset, pixels: pixels)
+		loaded?.image ?? viewModel.shownThumbnail(for: asset, pixels: pixels)
 	}
 }

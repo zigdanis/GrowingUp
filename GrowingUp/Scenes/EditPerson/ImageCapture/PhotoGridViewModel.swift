@@ -110,7 +110,8 @@ final class PhotoGridViewModel: NSObject {
 		_ image: UIImage, in cache: NSCache<NSString, UIImage>, for asset: PhotoAsset, pixels: CGFloat, isSharp: Bool
 	) {
 		let cost = (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0)
-		cache.setObject(image, forKey: asset.id as NSString, cost: cost)
+		// A sharp image is stored under both keys but counted once against the limit.
+		cache.setObject(image, forKey: asset.id as NSString, cost: isSharp ? 0 : cost)
 		if isSharp { cache.setObject(image, forKey: sharpKey(asset, pixels), cost: cost) }
 	}
 
@@ -121,10 +122,10 @@ final class PhotoGridViewModel: NSObject {
 	/// A grid thumbnail: a quick low-resolution image first, then a sharp one, or the sharp one at once when it was
 	/// shown before. Ending the iteration early, for example when the cell scrolls away, cancels the request, so a
 	/// fast scroll leaves no queue of downloads behind it.
-	func thumbnails(for asset: PhotoAsset, pixels: CGFloat) -> AsyncStream<UIImage> {
+	func thumbnails(for asset: PhotoAsset, pixels: CGFloat) -> AsyncStream<(image: UIImage, isSharp: Bool)> {
 		if let image = asset.previewImage ?? shownThumbnails.object(forKey: Self.sharpKey(asset, pixels)) {
 			return AsyncStream { continuation in
-				continuation.yield(image)
+				continuation.yield((image, true))
 				continuation.finish()
 			}
 		}
@@ -136,8 +137,8 @@ final class PhotoGridViewModel: NSObject {
 			options.deliveryMode = .opportunistic
 			options.resizeMode = .fast
 			options.isNetworkAccessAllowed = true
-			// PhotoKit calls this on the main thread, or synchronously before `requestImage` returns; the stream drops
-			// anything yielded after `finish`.
+			// PhotoKit may call this on any thread, even before `requestImage` returns, so it touches only the
+			// thread-safe cache and continuation; the stream drops anything yielded after `finish`.
 			let requestID = imageManager.requestImage(
 				for: photoAsset, targetSize: CGSize(width: pixels, height: pixels), contentMode: .aspectFill, options: options
 			) { image, info in
@@ -145,7 +146,7 @@ final class PhotoGridViewModel: NSObject {
 				let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
 				if let image, !isCancelled {
 					Self.store(image, in: shownThumbnails, for: asset, pixels: pixels, isSharp: !isDegraded)
-					continuation.yield(image)
+					continuation.yield((image, !isDegraded))
 				}
 				if !isDegraded || isCancelled || info?[PHImageErrorKey] != nil { continuation.finish() }
 			}

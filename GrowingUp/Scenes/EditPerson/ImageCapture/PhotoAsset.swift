@@ -2,7 +2,7 @@ import Photos
 import UIKit
 
 /// A single photo-library asset, adapted for SwiftUI identity.
-struct PhotoAsset: Identifiable, Equatable {
+struct PhotoAsset: Identifiable {
 	let id: String
 	let asset: PHAsset?
 	let previewImage: UIImage?
@@ -26,6 +26,4 @@ struct PhotoAsset: Identifiable, Equatable {
 		self.previewImage = previewImage
 		thumbnailKey = id
 	}
-
-	static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
 }

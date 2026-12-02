@@ -24,7 +24,7 @@ final class PhotoGridThumbnailTests: XCTestCase {
 
 		var received: [UIImage] = []
 		for await thumbnail in model.thumbnails(for: asset, pixels: 10) {
-			received.append(thumbnail)
+			received.append(thumbnail.image)
 		}
 
 		XCTAssertEqual(received.count, 1)
@@ -51,7 +51,10 @@ final class PhotoGridThumbnailTests: XCTestCase {
 		model.remember(sharp, for: asset, pixels: 100, isSharp: true)
 
 		var received: [UIImage] = []
-		for await thumbnail in model.thumbnails(for: asset, pixels: 100) { received.append(thumbnail) }
+		for await thumbnail in model.thumbnails(for: asset, pixels: 100) {
+			XCTAssertTrue(thumbnail.isSharp)
+			received.append(thumbnail.image)
+		}
 
 		XCTAssertEqual(received.count, 1)
 		XCTAssertTrue(received.first === sharp)
