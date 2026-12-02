@@ -15,7 +15,7 @@ struct WidgetPeopleSheet: View {
 				Section {
 					ForEach(presenter.persons, id: \.id) { person in
 						WidgetPeopleRow(person: person, picture: picture(person), now: now, isOn: isOn(person))
-							.disabled(presenter.isLockedOut(person))
+							.disabled(presenter.isLockedOut(person) || presenter.isSaving(person))
 					}
 				} header: {
 					Text("Chosen \(presenter.pinnedCount) of \(Constants.widgetPeopleLimit)")

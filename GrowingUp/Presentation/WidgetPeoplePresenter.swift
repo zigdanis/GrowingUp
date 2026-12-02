@@ -38,6 +38,8 @@ final class WidgetPeoplePresenter {
 
 	var isSaving: Bool { !savingValues.isEmpty }
 
+	func isSaving(_ person: Person) -> Bool { savingValues[person.id] != nil }
+
 	func isOnWidget(_ person: Person) -> Bool {
 		savingValues[person.id] ?? persons.first { $0.id == person.id }?.isOnWidget ?? person.isOnWidget
 	}

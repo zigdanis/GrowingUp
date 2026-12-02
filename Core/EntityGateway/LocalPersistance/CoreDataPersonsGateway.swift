@@ -126,9 +126,13 @@ public class CoreDataPersonsGateway: PersonsGateway {
 						throw CoreError.coreDataFetchFailed
 					}
 					storedPerson.populate(with: parameters)
-					storedPerson.accessToWidget =
-						parameters.isOnWidget
-						? try AccessToWidget.sharedInstance(in: context) : nil
+					// The editor sends its switch with every save; only a change moves the person, so a pin from the
+					// "On widget" sheet during the save stays.
+					if parameters.isOnWidget != person.isOnWidget {
+						storedPerson.accessToWidget =
+							parameters.isOnWidget
+							? try AccessToWidget.sharedInstance(in: context) : nil
+					}
 					try context.save()
 					continuation.resume(returning: storedPerson.person)
 				} catch let error as CoreError {

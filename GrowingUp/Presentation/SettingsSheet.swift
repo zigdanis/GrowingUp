@@ -83,7 +83,7 @@ struct SettingsSheet: View {
 			WidgetGuidePresentation(
 				isPresented: $isShowingWidgetGuide, isOnScreen: $isWidgetGuideOnScreen, entry: widgetPreview, now: now)
 		)
-		.modifier(WidgetPeoplePresentation(presenter: peoplePresenter, pictures: pictures, isEnabled: !isWidgetGuideOnScreen))
+		.modifier(WidgetPeoplePresentation(presenter: peoplePresenter, pictures: pictures, isEnabled: !isPresentingOther))
 		// A deleted copy's page closes.
 		.onChange(of: preserved.stores.map(\.id)) { _, ids in
 			path.removeAll { !ids.contains($0.id) }
@@ -107,6 +107,12 @@ struct SettingsSheet: View {
 
 	private var showsPreservedFailure: Binding<Bool> {
 		Binding(get: { preserved.failure != nil }, set: { if !$0 { preserved.failure = nil } })
+	}
+
+	/// The "On widget" sheet waits for these, or SwiftUI drops it while it still counts as open.
+	private var isPresentingOther: Bool {
+		isWidgetGuideOnScreen || isPickingFile || backup.alert != nil || backup.pendingRestore != nil
+			|| isSharingBackup.wrappedValue || isSharingPreservedData.wrappedValue || preserved.failure != nil
 	}
 
 	private var isSharingBackup: Binding<Bool> {

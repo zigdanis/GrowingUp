@@ -26,6 +26,21 @@ final class CoreDataPersonsWidgetMembershipTests: XCTestCase {
 		XCTAssertEqual(people, [added])
 	}
 
+	func testAnEditorSaveKeepsAPinMadeWhileItWasOpen() async throws {
+		var parameters = AddPersonParameters.createParameters()
+		parameters.isOnWidget = false
+		let opened = try await gateway.add(parameters: parameters)
+		_ = try await gateway.setOnWidget(true, personID: opened.id)
+
+		parameters.name = "Renamed"
+		let saved = try await gateway.edit(person: opened, with: parameters)
+
+		XCTAssertTrue(saved.isOnWidget, "The editor left its switch alone, so the sheet's pin stays")
+		XCTAssertEqual(saved.name, "Renamed")
+		let unpinned = try await gateway.edit(person: saved, with: parameters)
+		XCTAssertFalse(unpinned.isOnWidget, "Turning the editor's switch off still takes the person off")
+	}
+
 	func testRefusesASeventhUntilSomeoneIsTakenOff() async throws {
 		for _ in 0..<6 {
 			_ = try await gateway.add(parameters: .createParameters())

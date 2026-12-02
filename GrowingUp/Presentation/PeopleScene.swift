@@ -135,7 +135,7 @@ struct PeopleScene: View {
 				backup: backup, preserved: preserved, widgetPreview: widgetPreview, isShowingWidgetGuide: $isShowingSettingsWidgetGuide,
 				peoplePresenter: presenter, pictures: pictures, now: presenter.configurator.now, preservedStore: settingsPreservedStore)
 		}
-		.modifier(WidgetPeoplePresentation(presenter: presenter, pictures: pictures, isEnabled: !showsSettings && !isGuideUp))
+		.modifier(WidgetPeoplePresentation(presenter: presenter, pictures: pictures, isEnabled: canShowWidgetPeople))
 		// A widget link that opens a person takes the screen over.
 		.onChange(of: presenter.isViewing) { _, isViewing in
 			guard isViewing else { return }
@@ -319,5 +319,12 @@ extension PeopleScene {
 		let insets = geometry.safeAreaInsets
 		return CGSize(
 			width: geometry.size.width + insets.leading + insets.trailing, height: geometry.size.height + insets.top + insets.bottom)
+	}
+}
+
+extension PeopleScene {
+	/// The "On widget" sheet waits for whatever else shows, or SwiftUI drops it while it still counts as open.
+	fileprivate var canShowWidgetPeople: Bool {
+		!showsSettings && !isGuideUp && presenter.error == nil && backup.alert == nil && backup.pendingRestore == nil
 	}
 }
