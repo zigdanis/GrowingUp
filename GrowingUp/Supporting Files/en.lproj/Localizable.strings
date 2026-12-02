@@ -341,7 +341,7 @@
 "Restore" = "Restore";
 
 /* Message of the confirmation before restoring a backup: when it was saved and how many people it holds */
-"Saved %@. People: %lld.\n\nOnly who is missing is added, up to 20 people in all. Nothing in the app is changed or deleted." = "Saved %@. People: %lld.\n\nOnly who is missing is added, up to 20 people in all. Nothing in the app is changed or deleted.";
+"Saved %@. People: %lld.\n\nOnly who is missing is added. Nothing in the app is changed or deleted." = "Saved %@. People: %lld.\n\nOnly who is missing is added. Nothing in the app is changed or deleted.";
 
 /* Alert title after a restore */
 "Backup restored" = "Backup restored";
@@ -351,9 +351,6 @@
 
 /* A restore found nobody missing */
 "Everyone in this backup is already in the app." = "Everyone in this backup is already in the app.";
-
-/* How many people of a backup did not fit */
-"Not added because the app keeps up to 20 people: %lld." = "Not added because the app keeps up to 20 people: %lld.";
 
 /* Alert title when a restore failed */
 "Couldn't restore the backup" = "Couldn't restore the backup";
@@ -367,6 +364,9 @@
 /* A backup in a newer format */
 "This backup was made by a newer version of GrowingUp. Update the app and try again." = "This backup was made by a newer version of GrowingUp. Update the app and try again.";
 
+/* A backup file needs more free space to open than the device has */
+"There isn't enough free space on this device to open the backup. Free up some space and try again." = "There isn't enough free space on this device to open the backup. Free up some space and try again.";
+
 /* A picked file that is no backup */
 "This file is not a GrowingUp backup, or it is damaged." = "This file is not a GrowingUp backup, or it is damaged.";
 
@@ -378,7 +378,7 @@
 
 /* Alert message when the export of all data failed */
 "Your people and photos are still saved on this device. Try again in a moment." = "Your people and photos are still saved on this device. Try again in a moment.";
-"Your library is too large for one backup file. Remove some photos and try again." = "Your library is too large for one backup file. Remove some photos and try again.";
+"There isn't enough free space on this device for the backup file. Free up some space and try again." = "There isn't enough free space on this device for the backup file. Free up some space and try again.";
 
 /* The iCloud backup and restoring from it */
 

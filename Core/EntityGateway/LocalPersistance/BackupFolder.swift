@@ -29,6 +29,9 @@ public struct BackupFolder: Sendable {
 	/// records, and is written again when they don't. The backup it replaces becomes the previous copy when it is complete; otherwise
 	/// the previous copy stays as it was.
 	public func write(_ snapshot: LibrarySnapshot) throws {
+		// A document the reader would refuse is never written, so the backup never reports a copy it cannot restore.
+		let document = try BackupCodec.encode(snapshot.document)
+		guard document.count <= BackupCodec.maximumDocumentSize else { throw BackupError.tooLarge }
 		try FileManager.default.createDirectory(at: photosURL, withIntermediateDirectories: true)
 		for photo in snapshot.document.photos where !holds(photo) {
 			guard let source = snapshot.photoSources[photo.file] else { throw CocoaError(.fileNoSuchFile) }
@@ -43,7 +46,7 @@ public struct BackupFolder: Sendable {
 			let previous = try? readDocument(at: previousURL).document
 			kept = previous.flatMap { kept?.union($0.photos.map(\.file)) }
 		}
-		try access.write(BackupCodec.encode(snapshot.document), to: documentURL)
+		try access.write(document, to: documentURL)
 		guard let kept else { return }
 		for name in access.names(in: photosURL) where BackupCodec.isPhotoFile(name) && !kept.contains(name) {
 			try? access.delete(photosURL.appendingPathComponent(name))

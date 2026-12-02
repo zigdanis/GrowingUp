@@ -52,13 +52,13 @@ final class BackupPresenterICloudTests: XCTestCase {
 		let (presenter, offer) = try await makePresenter()
 		await presenter.restoreOffered(offer)
 
-		XCTAssertEqual(presenter.alert, .restored(RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: true)))
+		XCTAssertEqual(presenter.alert, .restored(RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 0, intoEmptyLibrary: true)))
 		XCTAssertEqual(reloads, 1)
 		let restored = try XCTUnwrap(target.storedPeople().first?.appPicId)
 		XCTAssertEqual(try target.contents(of: "\(restored.uuidString).png"), "picture")
 		XCTAssertEqual(
 			analytics.events,
-			[.dataRestored(source: .icloud, peopleAdded: 1, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: true)])
+			[.dataRestored(source: .icloud, peopleAdded: 1, peopleAlreadyPresent: 0, intoEmptyLibrary: true)])
 		XCTAssertFalse(FileManager.default.fileExists(atPath: archive.directory.appendingPathComponent("Import").path), "The staged photos go")
 		XCTAssertNil(presenter.loadingCandidateID)
 	}

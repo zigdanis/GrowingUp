@@ -218,7 +218,7 @@ final class BackupPresenter {
 			analytics.track(
 				.dataRestored(
 					source: pending.source, peopleAdded: summary.peopleAdded, peopleAlreadyPresent: summary.peopleAlreadyPresent,
-					peopleOverLimit: summary.peopleOverLimit, intoEmptyLibrary: summary.intoEmptyLibrary))
+					intoEmptyLibrary: summary.intoEmptyLibrary))
 		} catch {
 			alert = .restoreFailed
 			analytics.report(AnalyticsFailure(operation: "restore_backup", error: error))

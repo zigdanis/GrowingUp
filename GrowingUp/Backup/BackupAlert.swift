@@ -39,20 +39,15 @@ enum BackupAlert: Identifiable, Equatable {
 	var message: String {
 		switch self {
 		case .restored(let summary):
-			let everyoneHere = !summary.addedAnything && summary.peopleOverLimit == 0
-			var lines = [
-				everyoneHere
-					? String(localized: "Everyone in this backup is already in the app.")
-					: String(localized: "People added: \(summary.peopleAdded).")
-			]
-			if summary.peopleOverLimit > 0 {
-				lines.append(String(localized: "Not added because the app keeps up to 20 people: \(summary.peopleOverLimit)."))
-			}
-			return lines.joined(separator: "\n")
+			return summary.addedAnything
+				? String(localized: "People added: \(summary.peopleAdded).")
+				: String(localized: "Everyone in this backup is already in the app.")
 		case .restoreFailed:
 			return String(localized: "Nothing was changed. Try again.")
 		case .unreadable(.newerVersion), .iCloudUnreadable(.newerVersion):
 			return String(localized: "This backup was made by a newer version of GrowingUp. Update the app and try again.")
+		case .unreadable(.tooLarge):
+			return String(localized: "There isn't enough free space on this device to open the backup. Free up some space and try again.")
 		case .unreadable(.some):
 			return String(localized: "This file is not a GrowingUp backup, or it is damaged.")
 		case .unreadable(nil), .iCloudUnreadable:
@@ -60,7 +55,7 @@ enum BackupAlert: Identifiable, Equatable {
 		case .exportFailed:
 			return String(localized: "Your people and photos are still saved on this device. Try again in a moment.")
 		case .exportTooLarge:
-			return String(localized: "Your library is too large for one backup file. Remove some photos and try again.")
+			return String(localized: "There isn't enough free space on this device for the backup file. Free up some space and try again.")
 		case .deleteFailed:
 			return String(localized: "Try again in a moment.")
 		}

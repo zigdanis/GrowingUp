@@ -87,10 +87,10 @@ final class BackupArchiveTests: XCTestCase {
 		XCTAssertThrowsError(try archive.open(zip(folder))) { XCTAssertEqual($0 as? BackupError, .photoUnavailable) }
 	}
 
-	func testABackupLargerThanTheLimitIsNotUnpacked() async throws {
+	func testABackupLargerThanTheFreeSpaceIsNotUnpacked() async throws {
 		let url = try archive.export(try await snapshot())
-		let small = BackupArchive(directory: archive.directory.appendingPathComponent("Small"), maximumSize: 3)
-		XCTAssertThrowsError(try small.open(url)) { XCTAssertEqual($0 as? BackupError, .notABackup) }
+		let small = BackupArchive(directory: archive.directory.appendingPathComponent("Small"), freeSpace: { _ in 3 })
+		XCTAssertThrowsError(try small.open(url)) { XCTAssertEqual($0 as? BackupError, .tooLarge) }
 	}
 
 	func testTheDocumentCountsTowardTheLimitToo() async throws {
@@ -98,11 +98,12 @@ final class BackupArchiveTests: XCTestCase {
 		let url = try archive.export(snapshot)
 		let documentSize = try BackupCodec.encode(snapshot.document).count
 		// Room for the document but not for the photo after it: unpacking fails cleanly instead of overflowing.
-		let tight = BackupArchive(directory: archive.directory.appendingPathComponent("Tight"), maximumSize: UInt64(documentSize))
-		XCTAssertThrowsError(try tight.open(url)) { XCTAssertEqual($0 as? BackupError, .notABackup) }
+		let room = UInt64(documentSize) * 2
+		let tight = BackupArchive(directory: archive.directory.appendingPathComponent("Tight"), freeSpace: { _ in room })
+		XCTAssertThrowsError(try tight.open(url)) { XCTAssertEqual($0 as? BackupError, .tooLarge) }
 	}
 
-	func testAnExportFillingTheLimitExactlyOpensAndOneByteMoreIsNeverWritten() async throws {
+	func testAnExportFillsTheFreeSpaceAndAnImportKeepsHalfForTheRestore() async throws {
 		let snapshot = try await snapshot()
 		let documentSize = try BackupCodec.encode(snapshot.document).count
 		let photoSizes = try Set(snapshot.photoSources.values).reduce(0) { total, url in
@@ -110,21 +111,25 @@ final class BackupArchiveTests: XCTestCase {
 		}
 		let size = UInt64(documentSize + photoSizes)
 
-		let exact = BackupArchive(directory: archive.directory.appendingPathComponent("Exact"), maximumSize: size)
+		let exact = BackupArchive(directory: archive.directory.appendingPathComponent("Exact"), freeSpace: { _ in size })
 		let url = try exact.export(snapshot)
-		XCTAssertNoThrow(try exact.open(url), "Whatever an export writes opens again under the same limit")
+		let roomy = BackupArchive(directory: archive.directory.appendingPathComponent("Roomy"), freeSpace: { _ in size * 2 })
+		XCTAssertNoThrow(try roomy.open(url), "Unpacking leaves as much room again for the restore to copy the photos")
+		XCTAssertThrowsError(try exact.open(url)) { XCTAssertEqual($0 as? BackupError, .tooLarge) }
 
-		let under = BackupArchive(directory: archive.directory.appendingPathComponent("Under"), maximumSize: size - 1)
+		let under = BackupArchive(directory: archive.directory.appendingPathComponent("Under"), freeSpace: { _ in size - 1 })
 		XCTAssertThrowsError(try under.export(snapshot)) { XCTAssertEqual($0 as? BackupError, .tooLarge) }
 		let exports = under.directory.appendingPathComponent("Export")
 		XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: exports.path), [], "No partial file is left")
-		XCTAssertThrowsError(try under.open(url), "and a zip one byte larger is not unpacked") {
-			XCTAssertEqual($0 as? BackupError, .notABackup)
-		}
 	}
 
-	func testTheLimitHoldsAFullLibrary() {
-		XCTAssertEqual(BackupArchive.temporary.maximumSize, 8 << 30, "20 people with 24 photos each, every one with its original")
+	func testTheVolumesFreeSpaceIsTheBound() async throws {
+		XCTAssertGreaterThan(try BackupArchive.freeSpace(in: FileManager.default.temporaryDirectory), 0)
+		let url = try archive.export(try await snapshot())
+		XCTAssertNoThrow(try archive.open(url), "A library backs up and opens again with no fixed size in the way")
+		let full = BackupArchive(directory: archive.directory.appendingPathComponent("Full"), freeSpace: { _ in 0 })
+		let snapshot = try await snapshot()
+		XCTAssertThrowsError(try full.export(snapshot)) { XCTAssertEqual($0 as? BackupError, .tooLarge) }
 	}
 
 	func testRemovingAllLeavesNothingBehind() async throws {

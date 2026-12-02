@@ -265,7 +265,7 @@ final class SwiftUIPresenterTests: XCTestCase {
 }
 
 extension SwiftUIPresenterTests {
-	func testAddPersonWidgetLinkWaitsForLoadAndRespectsTheLimit() async {
+	func testAddPersonWidgetLinkWaitsForLoadAndOpensInALargeLibrary() async {
 		let link = URL(string: "growingup-app://\(Constants.widgetAddPersonHost)")!
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .success(pinnedPeople(count: 2))
@@ -282,12 +282,12 @@ extension SwiftUIPresenterTests {
 		XCTAssertNil(presenter.editor)
 		presenter.open(link)
 		XCTAssertNotNil(presenter.editor)
-		let full = PersonsGatewaySpy()
-		full.fetchPersonsResultToBeReturned = .success((0..<Constants.peopleLimit).map { _ in Person.createPerson() })
-		let fullPresenter = PeoplePresenter(configurator: SceneConfigurator(gateway: full), reloadWidgets: {})
-		fullPresenter.open(link)
-		await fullPresenter.load()
-		XCTAssertNil(fullPresenter.editor)
+		let large = PersonsGatewaySpy()
+		large.fetchPersonsResultToBeReturned = .success((0..<30).map { _ in Person.createPerson() })
+		let largePresenter = PeoplePresenter(configurator: SceneConfigurator(gateway: large), reloadWidgets: {})
+		largePresenter.open(link)
+		await largePresenter.load()
+		XCTAssertNotNil(largePresenter.editor, "A library of any size takes one more person")
 	}
 
 	func testFailedLoadDropsThePendingAddPersonLink() async {

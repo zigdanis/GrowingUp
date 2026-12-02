@@ -341,7 +341,7 @@
 "Restore" = "Восстановить";
 
 /* Message of the confirmation before restoring a backup: when it was saved and how many people it holds */
-"Saved %@. People: %lld.\n\nOnly who is missing is added, up to 20 people in all. Nothing in the app is changed or deleted." = "Сохранена %@. Людей: %lld.\n\nДобавятся только те, кого не хватает, всего не больше 20 человек. Ничего в приложении не изменится и не удалится.";
+"Saved %@. People: %lld.\n\nOnly who is missing is added. Nothing in the app is changed or deleted." = "Сохранена %@. Людей: %lld.\n\nДобавятся только те, кого не хватает. Ничего в приложении не изменится и не удалится.";
 
 /* Alert title after a restore */
 "Backup restored" = "Копия восстановлена";
@@ -351,9 +351,6 @@
 
 /* A restore found nobody missing */
 "Everyone in this backup is already in the app." = "Все из этой копии уже есть в приложении.";
-
-/* How many people of a backup did not fit */
-"Not added because the app keeps up to 20 people: %lld." = "Не добавлено, потому что в приложении помещается не больше 20 человек: %lld.";
 
 /* Alert title when a restore failed */
 "Couldn't restore the backup" = "Не удалось восстановить копию";
@@ -367,6 +364,9 @@
 /* A backup in a newer format */
 "This backup was made by a newer version of GrowingUp. Update the app and try again." = "Эта копия создана в более новой версии «Кому сколько». Обновите приложение и попробуйте ещё раз.";
 
+/* A backup file needs more free space to open than the device has */
+"There isn't enough free space on this device to open the backup. Free up some space and try again." = "На устройстве не хватает места, чтобы открыть резервную копию. Освободите место и попробуйте снова.";
+
 /* A picked file that is no backup */
 "This file is not a GrowingUp backup, or it is damaged." = "Этот файл не является копией «Кому сколько» или повреждён.";
 
@@ -378,7 +378,7 @@
 
 /* Alert message when the export of all data failed */
 "Your people and photos are still saved on this device. Try again in a moment." = "Люди и фото по-прежнему сохранены на этом устройстве. Попробуйте ещё раз чуть позже.";
-"Your library is too large for one backup file. Remove some photos and try again." = "Библиотека слишком велика для одного файла резервной копии. Удалите часть фото и попробуйте снова.";
+"There isn't enough free space on this device for the backup file. Free up some space and try again." = "На устройстве не хватает места для файла резервной копии. Освободите место и попробуйте снова.";
 
 /* The iCloud backup and restoring from it */
 

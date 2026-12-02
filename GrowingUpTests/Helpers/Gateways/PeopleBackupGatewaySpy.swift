@@ -7,7 +7,7 @@ final class PeopleBackupGatewaySpy: PeopleBackupGateway, @unchecked Sendable {
 	var snapshotResult: Result<LibrarySnapshot, Error> = .success(
 		LibrarySnapshot(document: BackupDocument(createdAt: Date(), appVersion: "1", deviceModel: "iPhone", people: [], photos: []), photoSources: [:]))
 	var restoreResult: Result<RestoreSummary, Error> = .success(
-		RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: true))
+		RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 0, intoEmptyLibrary: true))
 	/// A real library whose snapshots this one returns instead of `snapshotResult`.
 	var base: PeopleBackupGateway?
 	/// How long each snapshot takes, so a test can act while one is under way.
