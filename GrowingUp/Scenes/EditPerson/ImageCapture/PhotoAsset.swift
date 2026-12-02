@@ -10,10 +10,14 @@ struct PhotoAsset: Identifiable, Equatable {
 	let thumbnailKey: String
 
 	init(_ asset: PHAsset) {
-		id = asset.localIdentifier
+		self.init(id: asset.localIdentifier, modificationDate: asset.modificationDate, asset: asset)
+	}
+
+	init(id: String, modificationDate: Date?, asset: PHAsset? = nil) {
+		self.id = id
 		self.asset = asset
 		previewImage = nil
-		thumbnailKey = "\(asset.localIdentifier)@\(asset.modificationDate?.timeIntervalSinceReferenceDate ?? 0)"
+		thumbnailKey = "\(id)@\(modificationDate?.timeIntervalSinceReferenceDate ?? 0)"
 	}
 
 	init(previewImage: UIImage) {

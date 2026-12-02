@@ -88,6 +88,9 @@ struct PhotoGridView: View {
 							haptics.play(.selectionChanged)
 							viewModel.select(asset, completion: onPicked)
 						}
+						// A cell that a library change moves to another photo becomes a new button, so its state and
+						// VoiceOver focus never carry over to a photo the person did not choose.
+						.id(asset.id)
 					}
 				}
 			}

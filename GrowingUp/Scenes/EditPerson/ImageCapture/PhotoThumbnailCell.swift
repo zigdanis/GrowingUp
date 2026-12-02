@@ -16,8 +16,7 @@ struct PhotoThumbnailCell: View {
 
 	@Environment(\.displayScale)
 	private var displayScale
-	/// The latest thumbnail with the photo it shows, so a cell moved to another photo never shows the previous one.
-	@State private var loaded: (key: String, image: UIImage)?
+	@State private var loaded: UIImage?
 
 	var body: some View {
 		Button(action: onTap) {
@@ -36,17 +35,17 @@ struct PhotoThumbnailCell: View {
 		.buttonStyle(.plain)
 		.accessibilityLabel(Text("Photo"))
 		.accessibilityIdentifier("photo.thumbnail")
-		.task(id: "\(asset.thumbnailKey) \(side * displayScale)") {
-			let pixels = side * displayScale
-			for await thumbnail in viewModel.thumbnails(for: asset, targetSize: CGSize(width: pixels, height: pixels)) {
+		.task(id: "\(asset.thumbnailKey) \(pixels)") {
+			for await thumbnail in viewModel.thumbnails(for: asset, pixels: pixels) {
 				guard !Task.isCancelled else { break }
-				loaded = (asset.thumbnailKey, thumbnail)
+				loaded = thumbnail
 			}
 		}
 	}
 
+	private var pixels: CGFloat { side * displayScale }
+
 	private var shownImage: UIImage? {
-		if let loaded, loaded.key == asset.thumbnailKey { return loaded.image }
-		return viewModel.shownThumbnail(for: asset)
+		loaded ?? viewModel.shownThumbnail(for: asset, pixels: pixels)
 	}
 }

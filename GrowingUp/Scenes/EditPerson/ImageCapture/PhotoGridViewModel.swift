@@ -26,8 +26,9 @@ final class PhotoGridViewModel: NSObject {
 	private(set) var selectionFailed = false
 
 	@ObservationIgnored private let imageManager = PHCachingImageManager()
-	/// The latest thumbnail of each recently shown photo, so a cell that a library change moves to another photo shows
-	/// it at once instead of going blank while its request starts over.
+	/// Recently shown thumbnails under two keys: the sharp one for a photo's revision and size, which a cell shows
+	/// without asking PhotoKit again, and the latest one of any quality for the photo, which a cell moved to it or a
+	/// cell whose photo was just edited shows instead of going blank while its request runs.
 	@ObservationIgnored private let shownThumbnails: NSCache<NSString, UIImage> = {
 		let cache = NSCache<NSString, UIImage>()
 		cache.totalCostLimit = 64 * 1024 * 1024
@@ -92,42 +93,60 @@ final class PhotoGridViewModel: NSObject {
 
 	// MARK: - Thumbnails
 
-	/// The thumbnail last shown for this photo, if it is still cached.
-	func shownThumbnail(for asset: PhotoAsset) -> UIImage? {
-		asset.previewImage ?? shownThumbnails.object(forKey: asset.thumbnailKey as NSString)
+	/// The best thumbnail of this photo already at hand: its sharp one at this size, or else the latest shown.
+	func shownThumbnail(for asset: PhotoAsset, pixels: CGFloat) -> UIImage? {
+		asset.previewImage
+			?? shownThumbnails.object(forKey: Self.sharpKey(asset, pixels))
+			?? shownThumbnails.object(forKey: asset.id as NSString)
 	}
 
-	/// A grid thumbnail: a quick low-resolution image first, then a sharp one. Ending the iteration early, for example
-	/// when the cell scrolls away, cancels the request, so a fast scroll leaves no queue of downloads behind it.
-	func thumbnails(for asset: PhotoAsset, targetSize: CGSize) -> AsyncStream<UIImage> {
+	/// Keeps a delivered thumbnail. A low-resolution one only stands in until the sharp one arrives and never replaces it.
+	func remember(_ image: UIImage, for asset: PhotoAsset, pixels: CGFloat, isSharp: Bool) {
+		Self.store(image, in: shownThumbnails, for: asset, pixels: pixels, isSharp: isSharp)
+	}
+
+	/// Callable from PhotoKit's handler on any thread: `NSCache` is thread-safe.
+	private nonisolated static func store(
+		_ image: UIImage, in cache: NSCache<NSString, UIImage>, for asset: PhotoAsset, pixels: CGFloat, isSharp: Bool
+	) {
+		let cost = (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0)
+		cache.setObject(image, forKey: asset.id as NSString, cost: cost)
+		if isSharp { cache.setObject(image, forKey: sharpKey(asset, pixels), cost: cost) }
+	}
+
+	private nonisolated static func sharpKey(_ asset: PhotoAsset, _ pixels: CGFloat) -> NSString {
+		"\(asset.thumbnailKey) \(Int(pixels.rounded()))" as NSString
+	}
+
+	/// A grid thumbnail: a quick low-resolution image first, then a sharp one, or the sharp one at once when it was
+	/// shown before. Ending the iteration early, for example when the cell scrolls away, cancels the request, so a
+	/// fast scroll leaves no queue of downloads behind it.
+	func thumbnails(for asset: PhotoAsset, pixels: CGFloat) -> AsyncStream<UIImage> {
+		if let image = asset.previewImage ?? shownThumbnails.object(forKey: Self.sharpKey(asset, pixels)) {
+			return AsyncStream { continuation in
+				continuation.yield(image)
+				continuation.finish()
+			}
+		}
+		guard let photoAsset = asset.asset else { return AsyncStream { $0.finish() } }
 		let imageManager = imageManager
 		let shownThumbnails = shownThumbnails
 		return AsyncStream { continuation in
-			if let previewImage = asset.previewImage {
-				continuation.yield(previewImage)
-				continuation.finish()
-				return
-			}
-			guard let photoAsset = asset.asset else {
-				continuation.finish()
-				return
-			}
 			let options = PHImageRequestOptions()
 			options.deliveryMode = .opportunistic
 			options.resizeMode = .fast
 			options.isNetworkAccessAllowed = true
-			// Opportunistic delivery may call this before `requestImage` returns; the stream ignores anything after
-			// `finish`.
+			// PhotoKit calls this on the main thread, or synchronously before `requestImage` returns; the stream drops
+			// anything yielded after `finish`.
 			let requestID = imageManager.requestImage(
-				for: photoAsset, targetSize: targetSize, contentMode: .aspectFill, options: options
+				for: photoAsset, targetSize: CGSize(width: pixels, height: pixels), contentMode: .aspectFill, options: options
 			) { image, info in
-				if let image {
-					let cost = (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0)
-					shownThumbnails.setObject(image, forKey: asset.thumbnailKey as NSString, cost: cost)
+				let isCancelled = (info?[PHImageCancelledKey] as? Bool) ?? false
+				let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
+				if let image, !isCancelled {
+					Self.store(image, in: shownThumbnails, for: asset, pixels: pixels, isSharp: !isDegraded)
 					continuation.yield(image)
 				}
-				let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
-				let isCancelled = (info?[PHImageCancelledKey] as? Bool) ?? false
 				if !isDegraded || isCancelled || info?[PHImageErrorKey] != nil { continuation.finish() }
 			}
 			continuation.onTermination = { termination in
