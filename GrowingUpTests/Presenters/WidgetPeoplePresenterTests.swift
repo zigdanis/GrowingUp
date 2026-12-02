@@ -81,6 +81,21 @@ final class WidgetPeoplePresenterTests: XCTestCase {
 		XCTAssertEqual(gateway.widgetMembershipChanges.count, 1, "A switch already on stores nothing")
 	}
 
+	func testAnEditorSaveThatEndsAfterAPinKeepsThePin() async throws {
+		let people = makePeople(count: 2)
+		let (presenter, _) = await loadedPresenter(people, analytics: AnalyticsGatewaySpy())
+		presenter.edit(people[0])
+		let editor = presenter.editor
+		presenter.openWidgetPeople(from: .settings)
+		let sheet = try XCTUnwrap(presenter.widgetPeople)
+		await sheet.setOnWidget(true, for: people[0])
+		var renamed = people[0]
+		renamed.name = "Renamed"
+		presenter.apply(.saved(renamed), from: editor)
+		XCTAssertEqual(presenter.persons[0].name, "Renamed")
+		XCTAssertTrue(presenter.persons[0].isOnWidget, "The editor's switch was untouched, so the sheet's pin stays")
+	}
+
 	func testAFailedSaveShowsAnAlertAndTheSwitchReturns() async throws {
 		let people = makePeople(count: 2)
 		var reloads = 0

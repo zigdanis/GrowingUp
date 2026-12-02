@@ -283,7 +283,11 @@ final class PeoplePresenter {
 		let ownsNavigation = session != nil && session === editor
 		let previous = persons.first { $0.id == mutation.person.id }
 		switch mutation {
-		case .saved(let person):
+		case .saved(var person):
+			// An editor that left its switch alone leaves membership to the "On widget" sheet, whose newer save may show.
+			if let previous, let opened = session?.person, opened.isOnWidget == person.isOnWidget {
+				person.isOnWidget = previous.isOnWidget
+			}
 			storedOrders[person.id] = person.displayOrder
 			if let index = persons.firstIndex(where: { $0.id == person.id }) {
 				persons[index] = person
