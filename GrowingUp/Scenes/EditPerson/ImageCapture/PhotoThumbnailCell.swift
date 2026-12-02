@@ -16,13 +16,14 @@ struct PhotoThumbnailCell: View {
 
 	@Environment(\.displayScale)
 	private var displayScale
-	@State private var image: UIImage?
+	/// The latest delivered thumbnail and, when it is sharp, the photo revision it shows.
+	@State private var loaded: (image: UIImage, sharpRevision: String?)?
 
 	var body: some View {
 		Button(action: onTap) {
 			ZStack {
 				Color(.secondarySystemBackground)
-				if let image {
+				if let image = shownImage {
 					Image(uiImage: image)
 						.resizable()
 						.scaledToFill()
@@ -35,12 +36,20 @@ struct PhotoThumbnailCell: View {
 		.buttonStyle(.plain)
 		.accessibilityLabel(Text("Photo"))
 		.accessibilityIdentifier("photo.thumbnail")
-		.task(id: asset.id) {
-			let pixels = side * displayScale
-			image = await viewModel.thumbnail(
-				for: asset,
-				targetSize: CGSize(width: pixels, height: pixels)
-			)
+		.task(id: "\(asset.thumbnailKey) \(pixels)") {
+			for await thumbnail in viewModel.thumbnails(for: asset, pixels: pixels) {
+				guard !Task.isCancelled else { break }
+				// After a resize, the sharp image already shown stays until the sharp one at the new size arrives.
+				if thumbnail.isSharp || loaded?.sharpRevision != asset.thumbnailKey {
+					loaded = (thumbnail.image, thumbnail.isSharp ? asset.thumbnailKey : nil)
+				}
+			}
 		}
+	}
+
+	private var pixels: CGFloat { side * displayScale }
+
+	private var shownImage: UIImage? {
+		loaded?.image ?? viewModel.shownThumbnail(for: asset, pixels: pixels)
 	}
 }

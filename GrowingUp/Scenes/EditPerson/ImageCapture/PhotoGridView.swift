@@ -74,8 +74,12 @@ struct PhotoGridView: View {
 				if viewModel.authState == .limited {
 					LimitedAccessHeader { showLimitedPicker = true }
 				}
+				// One snapshot for both the positions and the photos, so a cell never reads a position a change removed.
+				let assets = viewModel.assets
 				LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: count), spacing: spacing) {
-					ForEach(viewModel.assets) { asset in
+					// Positions, not photo identifiers: reading every photo's identifier would load the whole library.
+					ForEach(assets.indices, id: \.self) { index in
+						let asset = assets[index]
 						PhotoThumbnailCell(
 							asset: asset,
 							side: side,
@@ -84,6 +88,9 @@ struct PhotoGridView: View {
 							haptics.play(.selectionChanged)
 							viewModel.select(asset, completion: onPicked)
 						}
+						// A cell that a library change moves to another photo becomes a new button, so its state and
+						// VoiceOver focus never carry over to a photo the person did not choose.
+						.id(asset.id)
 					}
 				}
 			}
