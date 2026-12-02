@@ -94,7 +94,7 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 
 		mode.importPhotos([library(takenDay: summer2020), held, library(takenDay: spring2023)])
 		let deadline = Date().addingTimeInterval(10)
-		while mode.photoImport?.done != 1, Date() < deadline { await Task.yield() }
+		while mode.photoImport?.done != 1, Date() < deadline { try? await Task.sleep(for: .milliseconds(5)) }
 		mode.stopImportingPhotos()
 		gate.continuation.yield()
 		await finished(mode)
@@ -139,7 +139,7 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 
 		mode.importPhotos([library(takenDay: summer2020), held])
 		let deadline = Date().addingTimeInterval(10)
-		while mode.photoImport?.done != 1, Date() < deadline { await Task.yield() }
+		while mode.photoImport?.done != 1, Date() < deadline { try? await Task.sleep(for: .milliseconds(5)) }
 		mode.abandonImport()
 		gate.continuation.yield()
 		await finished(mode)
