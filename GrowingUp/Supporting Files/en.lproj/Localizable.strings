@@ -280,6 +280,12 @@
 /* Footer of the widget guide row */
 "How to add the widget with your people's photos and ages to your Home Screen or Today View." = "How to add the widget with your people's photos and ages to your Home Screen or Today View.";
 
+/* VoiceOver on a mosaic tile whose photo was taken after the shown day; the value is the photo's age or date */
+"Photo from later: %@" = "Photo from later: %@";
+
+/* Mosaic tile, under the age, while the photo was taken after the shown day; the value is the photo's age or date */
+"photo %@" = "photo %@";
+
 /* Settings section about the app */
 "About" = "About";
 

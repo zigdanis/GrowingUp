@@ -17,6 +17,8 @@ struct PersonAgeCard: View {
 	var isLarge = false
 	var isUnborn = false
 	var isShifted = false
+	/// When the photo behind was taken, while it is from later than the shown day, for VoiceOver.
+	var laterPhotoLabel: String?
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 
@@ -58,8 +60,13 @@ struct PersonAgeCard: View {
 		.accessibilityElement(children: .ignore)
 		.accessibilityAddTraits(.isStaticText)
 		.accessibilityLabel(Text(name))
-		.accessibilityValue(Text(accessibilityAge))
+		.accessibilityValue(Text(spokenAge))
 		.accessibilityIdentifier(isShown ? "person.name" : "")
+	}
+
+	private var spokenAge: String {
+		guard let laterPhotoLabel else { return accessibilityAge }
+		return "\(accessibilityAge), \(String(localized: "Photo from later: \(laterPhotoLabel)"))"
 	}
 
 	private var value: some View {

@@ -13,10 +13,11 @@ enum PersonPictureCandidates {
 		return ids
 	}
 
+	/// The pictures for `referenceDay`: the photo of that day, and before birth the earliest one, which then shows as a
+	/// photo from later. Someone born later without a dated photo shows their monogram.
 	static func ids(of person: Person, on referenceDay: CalendarDay?, calendar: Calendar = .current) -> [UUID] {
 		guard let day = referenceDay else { return ids(of: person) }
-		guard day >= person.birthDay(in: calendar) else { return [] }
-		guard let photo = person.photo(on: day, calendar: calendar) else { return ids(of: person) }
-		return [photo.appPicId]
+		if let photo = person.photo(on: day, calendar: calendar) { return [photo.appPicId] }
+		return day >= person.birthDay(in: calendar) ? ids(of: person) : []
 	}
 }

@@ -8,7 +8,7 @@ struct MosaicTile: View {
 
 	let person: Person
 	/// The tile picture; nil while it loads.
-	let picture: UIImage?
+	let picture: MosaicPicture?
 	let now: () -> Date
 	let referenceDay: CalendarDay?
 	@Environment(\.locale)
@@ -24,17 +24,24 @@ struct MosaicTile: View {
 		Color.clear
 			.overlay {
 				if let picture {
-					Image(uiImage: picture)
-						.resizable()
-						.scaledToFill()
-						.id(ObjectIdentifier(picture))
+					// Each picture carries its own hologram, framed to the tile, so a monogram fading out never takes it.
+					Color.clear
+						.overlay {
+							Image(uiImage: picture.image)
+								.resizable()
+								.scaledToFill()
+						}
+						.clipped()
+						.modifier(LaterPhotoHologram(amount: isLater ? 1 : 0))
+						.animation(pictureAnimation, value: isLater)
+						.id(ObjectIdentifier(picture.image))
 						.transition(.opacity)
 						.accessibilityHidden(true)
 				} else {
 					Rectangle().fill(.quaternary)
 				}
 			}
-			.animation(reduceMotion || referenceDay == nil ? nil : .easeInOut(duration: 0.35), value: picture)
+			.animation(pictureAnimation, value: picture?.image)
 			.overlay {
 				LinearGradient(
 					stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.42)], startPoint: .top,
@@ -53,6 +60,20 @@ struct MosaicTile: View {
 			.shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.22), radius: 13, y: 10)
 	}
 
+	private var isLater: Bool {
+		person.isPicture(picture?.pictureID, takenAfter: referenceDay, calendar: calendar)
+	}
+
+	/// When the shown photo was taken, for VoiceOver.
+	private var laterPhotoLabel: String {
+		guard let photo = person.photo(withPicture: picture?.pictureID) else { return "" }
+		return TimeTravelFormat.photoAge(photo, of: person, locale: locale, calendar: calendar) ?? ""
+	}
+
+	private var pictureAnimation: Animation? {
+		reduceMotion || referenceDay == nil ? nil : .easeInOut(duration: 0.35)
+	}
+
 	private var isUnborn: Bool {
 		guard let referenceDay else { return false }
 		return referenceDay < person.birthDay(in: calendar)
@@ -63,11 +84,12 @@ struct MosaicTile: View {
 			if isUnborn {
 				let wait = TimeTravelFormat.span(from: referenceDay, to: person.birthDay(in: calendar), calendar: calendar)
 				label(
-					ageText: String(localized: "in \(wait.primary.localizedString(locale: locale))", locale: locale),
+					ageText: String(localized: "in \(wait.primary.localizedString(locale: locale))", locale: locale), photoText: laterPhotoText,
 					accessibilityAge: String(localized: "born in \(wait.localizedCompact(locale: locale))", locale: locale))
 			} else {
 				let summary = AgeSummary(birthday: person.birthday, now: referenceDay.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
-				label(ageText: summary.primary.localizedString(locale: locale), accessibilityAge: summary.localizedCompact(locale: locale))
+				label(
+					ageText: summary.primary.localizedString(locale: locale), photoText: laterPhotoText, accessibilityAge: accessibleAge(summary))
 			}
 		} else {
 			// Ages count up only in their largest unit here, so the tile refreshes once a minute at most.
@@ -78,7 +100,20 @@ struct MosaicTile: View {
 		}
 	}
 
-	private func label(ageText: String, accessibilityAge: String) -> some View {
+	/// Under the age, when the photo is from later: when it was taken, such as "photo 6 years".
+	private var laterPhotoText: String? {
+		guard isLater, !laterPhotoLabel.isEmpty else { return nil }
+		return String(localized: "photo \(laterPhotoLabel)", locale: locale)
+	}
+
+	/// The shown day's age, and the photo's own when it is from later, which the line under the age says to the eye.
+	private func accessibleAge(_ summary: AgeSummary) -> String {
+		let age = summary.localizedCompact(locale: locale)
+		guard isLater, !laterPhotoLabel.isEmpty else { return age }
+		return "\(age), \(String(localized: "Photo from later: \(laterPhotoLabel)", locale: locale))"
+	}
+
+	private func label(ageText: String, photoText: String? = nil, accessibilityAge: String) -> some View {
 		VStack(alignment: .leading, spacing: 2) {
 			Text(person.name)
 				.font(.subheadline.bold())
@@ -87,6 +122,12 @@ struct MosaicTile: View {
 				.font(.title2.bold())
 				.lineLimit(1)
 				.minimumScaleFactor(0.6)
+			if let photoText {
+				Text(photoText)
+					.font(.subheadline.weight(.semibold))
+					.lineLimit(1)
+					.minimumScaleFactor(0.7)
+			}
 		}
 		.foregroundStyle(.white)
 		.shadow(color: .black.opacity(0.5), radius: 2, y: 1)

@@ -6,6 +6,8 @@ import Observation
 @Observable
 final class ReferenceClock {
 	static let dayKey = "growingup.referenceDay"
+	/// How far the ruler reaches past the eldest person's birth, and past today.
+	static let pastMonths = 50 * 12
 	static let futureMonths = 50 * 12
 
 	private(set) var day: CalendarDay?
@@ -38,7 +40,7 @@ final class ReferenceClock {
 
 	static func range(for persons: [Person], today: CalendarDay, calendar: Calendar) -> ClosedRange<CalendarDay>? {
 		guard let eldest = persons.map({ $0.birthDay(in: calendar) }).min() else { return nil }
-		return min(eldest, today)...today.adding(months: futureMonths)
+		return min(eldest, today).adding(months: -pastMonths)...today.adding(months: futureMonths)
 	}
 
 	func normalize(range: ClosedRange<CalendarDay>?) {

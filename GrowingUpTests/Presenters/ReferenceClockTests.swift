@@ -77,11 +77,11 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertNil(clock.day, "Nobody left to look at")
 	}
 
-	func testTheRangeRunsFromTheEldestBirthToFiftyYearsAhead() {
+	func testTheRangeRunsFromFiftyYearsBeforeTheEldestBirthToFiftyYearsAhead() {
 		let today = CalendarDay(year: 2026, month: 11, day: 28)
 		XCTAssertNil(ReferenceClock.range(for: [], today: today, calendar: calendar))
 		let range = ReferenceClock.range(for: [person(born: date(2020, 6, 3, 8)), person(born: date(1958, 2, 1, 12))], today: today, calendar: calendar)
-		XCTAssertEqual(range, CalendarDay(year: 1958, month: 2, day: 1)...CalendarDay(year: 2076, month: 11, day: 28))
+		XCTAssertEqual(range, CalendarDay(year: 1908, month: 2, day: 1)...CalendarDay(year: 2076, month: 11, day: 28))
 	}
 
 	func testTestsAndUITestLaunchesNeverKeepADay() {
@@ -111,10 +111,10 @@ final class ReferenceClockTests: XCTestCase {
 		let eldest = person(born: date(2010, 1, 1, 12))
 		let younger = person(born: date(2018, 4, 2, 12))
 		let presenter = await loadedPresenter([eldest, younger])
-		presenter.setReferenceDay(CalendarDay(year: 2012, month: 5, day: 5))
-		XCTAssertEqual(presenter.referenceRange?.lowerBound, CalendarDay(year: 2010, month: 1, day: 1))
+		presenter.setReferenceDay(CalendarDay(year: 1962, month: 5, day: 5))
+		XCTAssertEqual(presenter.referenceRange?.lowerBound, CalendarDay(year: 1960, month: 1, day: 1), "Fifty years before the eldest")
 		presenter.apply(.removed(eldest), from: nil)
-		XCTAssertEqual(presenter.referenceClock.day, CalendarDay(year: 2018, month: 4, day: 2))
+		XCTAssertEqual(presenter.referenceClock.day, CalendarDay(year: 1968, month: 4, day: 2))
 		XCTAssertEqual(presenter.timeTravelDock, .capsule)
 		presenter.apply(.removed(younger), from: nil)
 		XCTAssertNil(presenter.referenceClock.day, "Without people, the app is in the present")

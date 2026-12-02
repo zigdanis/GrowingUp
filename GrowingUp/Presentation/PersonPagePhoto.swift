@@ -45,7 +45,10 @@ struct PersonPagePhoto: View {
 	private func photoOrMonogram(blur radius: CGFloat = 0) -> some View {
 		ZStack {
 			if let image = presenter.image {
-				filling(image).blur(radius: radius, opaque: true)
+				filling(image)
+					.modifier(LaterPhotoHologram(amount: presenter.showsLaterPhoto ? 1 : 0))
+					.animation(pictureAnimation, value: presenter.showsLaterPhoto)
+					.blur(radius: radius, opaque: true)
 					.id(presenter.activePhotoID)
 					.transition(.opacity)
 			} else if presenter.showsMonogram {
@@ -53,7 +56,11 @@ struct PersonPagePhoto: View {
 					.transition(.opacity)
 			}
 		}
-		.animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: presenter.activePhotoID)
+		.animation(pictureAnimation, value: presenter.activePhotoID)
+	}
+
+	private var pictureAnimation: Animation? {
+		reduceMotion ? nil : .easeInOut(duration: 0.35)
 	}
 
 	private func filling(_ image: UIImage) -> some View {

@@ -16,7 +16,8 @@ final class MosaicPicturesTimeTravelTests: XCTestCase {
 			PersonPictureCandidates.ids(of: person, on: nil), [later.appPicId, person.widgetPicId].compactMap { $0 },
 			"Today: the stored main picture, then the widget picture")
 		XCTAssertEqual(PersonPictureCandidates.ids(of: person, on: CalendarDay(year: 2022, month: 3, day: 1)), [earlier.appPicId])
-		XCTAssertEqual(PersonPictureCandidates.ids(of: person, on: CalendarDay(year: 2019, month: 3, day: 1)), [], "Not born yet")
+		XCTAssertEqual(
+			PersonPictureCandidates.ids(of: person, on: CalendarDay(year: 2019, month: 3, day: 1)), [earlier.appPicId], "Not born yet: the earliest photo")
 		var legacy = child
 		legacy.photos = []
 		XCTAssertEqual(
@@ -24,7 +25,7 @@ final class MosaicPicturesTimeTravelTests: XCTestCase {
 			[legacy.appPicId, legacy.widgetPicId].compactMap { $0 }, "Without a timeline, a person keeps their pictures on any day")
 	}
 
-	func testEachTileLoadsThePhotoOfTheDayAndTheUnbornShowTheirMonogram() async throws {
+	func testEachTileLoadsThePhotoOfTheDayAndTheUnbornTheirEarliest() async {
 		let earlier = photo(CalendarDay(year: 2021, month: 6, day: 1))
 		let later = photo(CalendarDay(year: 2024, month: 1, day: 10))
 		var person = child
@@ -38,8 +39,7 @@ final class MosaicPicturesTimeTravelTests: XCTestCase {
 		await presenter.load([person], referenceDay: CalendarDay(year: 2022, month: 3, day: 1))
 		XCTAssertEqual(presenter.picture(for: person)?.pictureID, earlier.appPicId)
 		await presenter.load([person], referenceDay: CalendarDay(year: 2019, month: 3, day: 1))
-		let monogram = try XCTUnwrap(presenter.picture(for: person))
-		XCTAssertNil(monogram.pictureID, "Before birth the tile shows the monogram, never a later photo")
+		XCTAssertEqual(presenter.picture(for: person)?.pictureID, earlier.appPicId, "Before birth the tile shows the earliest photo, as one from later")
 		await presenter.load([person], referenceDay: nil)
 		XCTAssertEqual(presenter.picture(for: person)?.pictureID, later.appPicId)
 		XCTAssertEqual(requests, [earlier.appPicId, later.appPicId])

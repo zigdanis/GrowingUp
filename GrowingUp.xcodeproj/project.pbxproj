@@ -400,6 +400,8 @@
 		6F853191F855C03BDCA74619 /* TimeTravelDockState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF8764380B0965B0F118364A /* TimeTravelDockState.swift */; };
 		CD2698FA228C3283C22CD42C /* TimeTravelDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */; };
 		75867362E75D008E59342AA7 /* GlassCircleButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1195166962D60A7EE54381FD /* GlassCircleButton.swift */; };
+		D8916D7E2DA8E607AB57A97F /* LaterPhotoHologram.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AF759A6BD1F4986478FD3EE /* LaterPhotoHologram.swift */; };
+		DF4B948DD0F911F7A97BFD17 /* LaterPhoto.metal in Sources */ = {isa = PBXBuildFile; fileRef = 5A9660662290FC01E0281DDB /* LaterPhoto.metal */; };
 		ACC2E1F6E28B552CB995C717 /* TimeTravelCapsule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B3EAA72D5FABB5C0D8AF836 /* TimeTravelCapsule.swift */; };
 		609D62EE5C8D07B5A5DD5D6E /* TimeTravelAccent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */; };
 		52E0E06B4D7F823F5ED2006A /* TimeRulerTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */; };
@@ -998,6 +1000,8 @@
 		AF8764380B0965B0F118364A /* TimeTravelDockState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelDockState.swift; sourceTree = "<group>"; };
 		9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelDock.swift; sourceTree = "<group>"; };
 		1195166962D60A7EE54381FD /* GlassCircleButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassCircleButton.swift; sourceTree = "<group>"; };
+		8AF759A6BD1F4986478FD3EE /* LaterPhotoHologram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoHologram.swift; sourceTree = "<group>"; };
+		5A9660662290FC01E0281DDB /* LaterPhoto.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = LaterPhoto.metal; sourceTree = "<group>"; };
 		2B3EAA72D5FABB5C0D8AF836 /* TimeTravelCapsule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelCapsule.swift; sourceTree = "<group>"; };
 		7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelAccent.swift; sourceTree = "<group>"; };
 		B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerTrack.swift; sourceTree = "<group>"; };
@@ -1953,6 +1957,8 @@
 				AF8764380B0965B0F118364A /* TimeTravelDockState.swift */,
 				9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */,
 				1195166962D60A7EE54381FD /* GlassCircleButton.swift */,
+				8AF759A6BD1F4986478FD3EE /* LaterPhotoHologram.swift */,
+				5A9660662290FC01E0281DDB /* LaterPhoto.metal */,
 				2B3EAA72D5FABB5C0D8AF836 /* TimeTravelCapsule.swift */,
 				7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */,
 				B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */,
@@ -2845,6 +2851,8 @@
 				6F853191F855C03BDCA74619 /* TimeTravelDockState.swift in Sources */,
 				CD2698FA228C3283C22CD42C /* TimeTravelDock.swift in Sources */,
 				75867362E75D008E59342AA7 /* GlassCircleButton.swift in Sources */,
+				D8916D7E2DA8E607AB57A97F /* LaterPhotoHologram.swift in Sources */,
+				DF4B948DD0F911F7A97BFD17 /* LaterPhoto.metal in Sources */,
 				ACC2E1F6E28B552CB995C717 /* TimeTravelCapsule.swift in Sources */,
 				609D62EE5C8D07B5A5DD5D6E /* TimeTravelAccent.swift in Sources */,
 				52E0E06B4D7F823F5ED2006A /* TimeRulerTrack.swift in Sources */,
