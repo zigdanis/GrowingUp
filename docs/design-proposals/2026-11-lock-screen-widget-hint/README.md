@@ -30,4 +30,4 @@ Shown only when at least one person has "Widget" on, from the second day of use,
 
 ## Status
 
-Danis approved round 2 on 8 November 2026. The implementation lands in this PR; [docs/widget-hint.md](../../widget-hint.md) describes how it works.
+Danis approved round 2 on 8 November 2026. The implementation lands in this PR; [docs/features/widget-hint.md](../../features/widget-hint.md) describes how it works.

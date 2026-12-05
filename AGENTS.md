@@ -1,3 +1,24 @@
+# GrowingUp
+
+iOS app (SwiftUI + WidgetKit) that shows people's live age; MVP + Clean Architecture, details in [Readme.md](Readme.md).
+
+## Where things live
+
+| Path | What it holds | Go there to |
+|---|---|---|
+| `Core/` | business logic framework: entities, use cases, Core Data and image storage | change data, ages, persistence |
+| `GrowingUp/` | the app target: `Presentation/`, `Scenes/`, `Backup/`, `Analytics/` | change screens and app behavior |
+| `Widget/` | Home and Lock Screen widgets | change widgets |
+| `GrowingUpTests/`, `GrowingUpUITests/` | unit tests; opt-in Duo UI journeys | add or run tests |
+| `scripts/`, `fastlane/`, `.github/` | checks, CI, TestFlight tooling | check, build, release |
+| `.agents/skills/` | `delivery`, `visual-acceptance`, `app-store-screenshots` | deliver, verify UI, shoot store screenshots |
+| [docs/](docs/CONTEXT.md) | feature notes, plans, design proposals, release notes, the code map | understand a feature before changing it |
+| [docs/map/](docs/map/AGENTS.md) | System map: object cards and what a change hits | see what else moves before editing data or widgets |
+| `migrations/` | one record per user-data migration | plan a data migration |
+| `marketing/` | App Store media and listing | change store assets |
+
+The rules below stay in this file on purpose, although an ICM entry file only routes: every session must load them, and a pointer would let an agent skip them.
+
 ## Standing Rules
 
 - Write all GitHub-facing prose in English, including commit messages, code comments, PR and issue titles and descriptions, review comments, discussions, and release notes.

@@ -3,7 +3,7 @@
 Many people never find out that GrowingUp has a Home Screen widget, and iOS has no API to add one for
 them. So the app tells them once, quietly, and shows how: a glass strip at the end of the mosaic
 ("On your Home Screen too"), and a "GrowingUp widgets" sheet that acts out the steps. The design and
-its rounds are in [design-proposals/2026-11-lock-screen-widget-hint](design-proposals/2026-11-lock-screen-widget-hint/README.md).
+its rounds are in [design-proposals/2026-11-lock-screen-widget-hint](../design-proposals/2026-11-lock-screen-widget-hint/README.md).
 The hint is about the Home Screen and Today View widgets only; the Lock Screen widget gets no hint.
 
 ## When the strip shows

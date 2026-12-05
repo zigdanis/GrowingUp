@@ -37,7 +37,7 @@ The project follows **MVP + Clean Architecture**.
 - **`Widget`** — the WidgetKit extension (SwiftUI), reusing `Core` for its data.
 - **Analytics** — `GrowingUp/Analytics/` holds one `AnalyticsGateway` in front of PostHog (anonymous
   product events) and Sentry (crashes and handled failures); the widget reports nothing. See
-  [analytics and crash reporting](docs/analytics.md) for what is sent and when nothing is.
+  [analytics and crash reporting](docs/features/analytics.md) for what is sent and when nothing is.
 
 ### Persistence
 
