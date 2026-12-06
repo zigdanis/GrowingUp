@@ -48,7 +48,7 @@ struct TimeRulerDayTrack: View {
 			var tick = Path()
 			tick.move(to: CGPoint(x: tickX, y: 0))
 			tick.addLine(to: CGPoint(x: tickX, y: day.day == 1 || isToday ? 11 : 6))
-			// Today keeps a cyan tick, so the ruler shows where it is whichever day is centred.
+			// Today keeps a cyan tick, so it stays findable when another day is centred.
 			let tickColor = isToday ? TimeTravelAccent.cyanInk(for: colorScheme) : ink.opacity(opacity)
 			context.stroke(tick, with: .color(tickColor), lineWidth: isToday ? 2 : day.day == 1 ? 1.5 : 1)
 			if day == currentDay {
