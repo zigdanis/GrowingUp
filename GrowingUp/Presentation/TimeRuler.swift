@@ -12,8 +12,8 @@ struct TimeRuler: View {
 	let onSelect: (CalendarDay) -> Void
 	let onToday: () -> Void
 	let onPickDate: () -> Void
-	@State private var driver: TimeRulerDriver?
-	@State private var preservedDay = 1
+	private static let needleOverhang: CGFloat = 6
+	@State private var isScrubbing = false
 	@Environment(\.haptics)
 	private var haptics
 	@Environment(\.dynamicTypeSize)
@@ -28,21 +28,14 @@ struct TimeRuler: View {
 	var body: some View {
 		VStack(spacing: 10) {
 			ZStack(alignment: .top) {
-				VStack(spacing: 2) {
-					TimeRulerMonthTrack(
-						scale: scale, currentDay: currentDay, preservedDay: preservedDay, today: today, birthDay: birthDay, marks: marks,
-						followsInstantly: driver == .day, isDriving: isDriving(.month), onScrub: { select($0, isScrub: true) },
-						onJump: { select($0) })
-					if !usesDayButtons {
-						TimeRulerDayTrack(
-							scale: scale, currentDay: currentDay, today: today, birthDay: birthDay, marks: marks, isShifted: isShifted,
-							followsInstantly: driver == .month, isDriving: isDriving(.day), onScrub: { select($0, isScrub: true) },
-							onJump: { select($0) })
-					}
-				}
+				TimeRulerDayTrack(
+					scale: scale, currentDay: currentDay, today: today, birthDay: birthDay, marks: marks, isShifted: isShifted,
+					isDriving: isDriving, onScrub: { select($0, isScrub: true) }, onJump: { select($0) }
+				)
+				.padding(.top, Self.needleOverhang)
 				Capsule()
 					.fill(isShifted ? TimeTravelAccent.amber : TimeTravelAccent.cyanInk(for: colorScheme))
-					.frame(width: 2.5, height: TimeRulerMonthTrack.height + (usesDayButtons ? 0 : 14))
+					.frame(width: 2.5, height: Self.needleOverhang + 12)
 					.allowsHitTesting(false)
 			}
 			.mask {
@@ -57,8 +50,8 @@ struct TimeRuler: View {
 			.accessibilityValue(Text(accessibilityValue))
 			.accessibilityAdjustableAction { direction in
 				switch direction {
-				case .increment: select(currentDay.adding(months: 1, preservingDay: preservedDay))
-				case .decrement: select(currentDay.adding(months: -1, preservingDay: preservedDay))
+				case .increment: select(currentDay.adding(months: 1))
+				case .decrement: select(currentDay.adding(months: -1))
 				@unknown default: break
 				}
 			}
@@ -66,25 +59,15 @@ struct TimeRuler: View {
 			.accessibilityIdentifier("timeTravel.ruler")
 			if usesDayButtons { dayButtons }
 		}
-		.onChange(of: currentDay, initial: true) { _, day in
-			if driver != .month { preservedDay = day.day }
-		}
 		.onChange(of: isActive) { _, active in
-			if !active { driver = nil }
+			if !active { isScrubbing = false }
 		}
 	}
 
-	private func isDriving(_ scale: TimeRulerDriver) -> Binding<Bool> {
+	private var isDriving: Binding<Bool> {
 		Binding(
-			get: { driver == scale },
-			set: { driving in
-				if driving {
-					guard isActive else { return }
-					driver = scale
-				} else if driver == scale {
-					driver = nil
-				}
-			})
+			get: { isScrubbing },
+			set: { driving in isScrubbing = driving && isActive })
 	}
 
 	private var usesDayButtons: Bool { dynamicTypeSize >= .accessibility2 }
@@ -105,12 +88,12 @@ struct TimeRuler: View {
 		}
 		if isShifted {
 			Button("Today") {
-				driver = nil
+				isScrubbing = false
 				onToday()
 			}
 		}
 		Button("Pick date") {
-			driver = nil
+			isScrubbing = false
 			onPickDate()
 		}
 	}
@@ -137,7 +120,7 @@ struct TimeRuler: View {
 	}
 
 	private func select(_ day: CalendarDay, isScrub: Bool = false) {
-		if !isScrub { driver = nil }
+		if !isScrub { isScrubbing = false }
 		let target = scale.clamped(day)
 		guard target != currentDay else { return }
 		haptics.play(feedback(from: currentDay, to: target))
