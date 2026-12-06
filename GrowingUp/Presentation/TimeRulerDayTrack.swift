@@ -44,10 +44,13 @@ struct TimeRulerDayTrack: View {
 			let day = scale.day(atIndex: index)
 			let tickX = origin + CGFloat(index) * TimeRulerScale.dayWidth
 			let opacity = opacity(of: day)
+			let isToday = day == today
 			var tick = Path()
 			tick.move(to: CGPoint(x: tickX, y: 0))
-			tick.addLine(to: CGPoint(x: tickX, y: day.day == 1 ? 11 : 6))
-			context.stroke(tick, with: .color(ink.opacity(opacity)), lineWidth: day.day == 1 ? 1.5 : 1)
+			tick.addLine(to: CGPoint(x: tickX, y: day.day == 1 || isToday ? 11 : 6))
+			// Today keeps a cyan tick, so the ruler shows where it is whichever day is centred.
+			let tickColor = isToday ? TimeTravelAccent.cyanInk(for: colorScheme) : ink.opacity(opacity)
+			context.stroke(tick, with: .color(tickColor), lineWidth: isToday ? 2 : day.day == 1 ? 1.5 : 1)
 			if day == currentDay {
 				let plate = Path(roundedRect: CGRect(x: tickX - 12, y: 12, width: 24, height: 17), cornerRadius: 5)
 				context.fill(plate, with: .color(highlight.opacity(0.22)))

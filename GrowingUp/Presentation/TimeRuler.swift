@@ -50,8 +50,8 @@ struct TimeRuler: View {
 			.accessibilityValue(Text(accessibilityValue))
 			.accessibilityAdjustableAction { direction in
 				switch direction {
-				case .increment: select(currentDay.adding(months: 1, preservingDay: currentDay.day))
-				case .decrement: select(currentDay.adding(months: -1, preservingDay: currentDay.day))
+				case .increment: select(currentDay.adding(months: 1))
+				case .decrement: select(currentDay.adding(months: -1))
 				@unknown default: break
 				}
 			}
