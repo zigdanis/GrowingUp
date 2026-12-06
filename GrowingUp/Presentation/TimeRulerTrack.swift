@@ -5,11 +5,10 @@ struct TimeRulerTrack<Ticks: View>: View {
 	let length: CGFloat
 	let target: CGFloat
 	let day: CalendarDay
-	let followsInstantly: Bool
 	@Binding var isDriving: Bool
 	let settle: (CGFloat) -> CGFloat
 	let onScrub: (CGFloat) -> Void
-	let onTap: (_ offset: CGFloat, _ y: CGFloat) -> Void
+	let onTap: (_ offset: CGFloat) -> Void
 	let ticks: (CGFloat) -> Ticks
 	@State private var position: ScrollPosition
 	@State private var offset: CGFloat
@@ -19,14 +18,13 @@ struct TimeRulerTrack<Ticks: View>: View {
 	private var reduceMotion
 
 	init(
-		length: CGFloat, target: CGFloat, day: CalendarDay, followsInstantly: Bool, isDriving: Binding<Bool>,
+		length: CGFloat, target: CGFloat, day: CalendarDay, isDriving: Binding<Bool>,
 		settle: @escaping (CGFloat) -> CGFloat, onScrub: @escaping (CGFloat) -> Void,
-		onTap: @escaping (_ offset: CGFloat, _ y: CGFloat) -> Void, @ViewBuilder ticks: @escaping (CGFloat) -> Ticks
+		onTap: @escaping (_ offset: CGFloat) -> Void, @ViewBuilder ticks: @escaping (CGFloat) -> Ticks
 	) {
 		self.length = length
 		self.target = target
 		self.day = day
-		self.followsInstantly = followsInstantly
 		_isDriving = isDriving
 		self.settle = settle
 		self.onScrub = onScrub
@@ -44,7 +42,7 @@ struct TimeRulerTrack<Ticks: View>: View {
 				Color.clear
 					.frame(width: length + width, height: geometry.size.height)
 					.contentShape(Rectangle())
-					.onTapGesture(coordinateSpace: .local) { location in onTap(location.x - width / 2, location.y) }
+					.onTapGesture(coordinateSpace: .local) { location in onTap(location.x - width / 2) }
 			}
 			.scrollIndicators(.hidden)
 			.scrollPosition($position)
@@ -70,10 +68,10 @@ struct TimeRulerTrack<Ticks: View>: View {
 		.onAppear { position.scrollTo(point: CGPoint(x: target, y: 0)) }
 		.onChange(of: target) { _, newTarget in
 			guard !isDriving else { return }
-			follow(newTarget, animated: !followsInstantly && day != followedDay)
+			follow(newTarget, animated: day != followedDay)
 		}
 		.onChange(of: isDriving) { _, driving in
-			if !driving { follow(target, animated: !followsInstantly && !isDecelerating, force: isDecelerating) }
+			if !driving { follow(target, animated: !isDecelerating, force: isDecelerating) }
 		}
 	}
 

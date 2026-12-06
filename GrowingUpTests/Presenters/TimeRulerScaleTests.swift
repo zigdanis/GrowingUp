@@ -18,28 +18,7 @@ final class TimeRulerScaleTests: XCTestCase {
 		XCTAssertEqual(scale.day(atDayOffset: 1_000_000_000), scale.range.upperBound)
 	}
 
-	func testTheMonthScaleKeepsTheDayOfTheMonth() {
-		let january = CalendarDay(year: 2024, month: 1, day: 31)
-		let offset = scale.monthOffset(of: january)
-		XCTAssertEqual(scale.day(atMonthOffset: offset + TimeRulerScale.monthWidth, preservingDay: 31), CalendarDay(year: 2024, month: 2, day: 29))
-		XCTAssertEqual(scale.day(atMonthOffset: offset + 2 * TimeRulerScale.monthWidth, preservingDay: 31), CalendarDay(year: 2024, month: 3, day: 31))
-		let settled = scale.settledMonthOffset(offset + 3, preservingDay: 31)
-		XCTAssertEqual(scale.day(atMonthOffset: settled, preservingDay: 31), CalendarDay(year: 2024, month: 2, day: 29))
-		XCTAssertEqual(scale.day(atMonthOffset: 0, preservingDay: 1), scale.range.lowerBound, "The first month starts at the day of birth")
-		XCTAssertEqual(scale.monthCount, 9 * 12 + 6)
-	}
-
-	func testBothEndsOfAPartialFirstAndLastMonthAreReachable() {
-		XCTAssertEqual(scale.day(atMonthOffset: 0, preservingDay: 28), CalendarDay(year: 2020, month: 6, day: 3), "Not June 28")
-		XCTAssertEqual(scale.day(atMonthOffset: -40, preservingDay: 28), scale.range.lowerBound, "The rubber band past the start")
-		XCTAssertEqual(scale.day(atMonthOffset: scale.monthLength, preservingDay: 1), CalendarDay(year: 2029, month: 11, day: 28), "Not November 1")
-		XCTAssertEqual(scale.day(atMonthOffset: scale.monthLength + 40, preservingDay: 1), scale.range.upperBound)
-		XCTAssertEqual(scale.settledMonthOffset(0, preservingDay: 28), scale.monthOffset(of: scale.range.lowerBound))
-		XCTAssertEqual(scale.settledMonthOffset(scale.monthLength, preservingDay: 1), scale.monthOffset(of: scale.range.upperBound))
-		let firstMonthEnd = TimeRulerScale.monthWidth - 1
-		XCTAssertEqual(scale.day(atMonthOffset: firstMonthEnd, preservingDay: 28), CalendarDay(year: 2020, month: 6, day: 28))
-		let lastMonthStart = scale.monthLength - TimeRulerScale.monthWidth
-		XCTAssertEqual(scale.day(atMonthOffset: lastMonthStart + 0.5, preservingDay: 1), CalendarDay(year: 2029, month: 11, day: 1))
+	func testBothEndsOfTheRangeAreReachable() {
 		XCTAssertEqual(scale.day(atDayOffset: 0), scale.range.lowerBound)
 		XCTAssertEqual(scale.day(atDayOffset: scale.dayLength), scale.range.upperBound)
 	}
@@ -49,13 +28,9 @@ final class TimeRulerScaleTests: XCTestCase {
 		let single = TimeRulerScale(range: day...day)
 		XCTAssertEqual(single.dayCount, 1)
 		XCTAssertEqual(single.dayLength, 0)
-		XCTAssertEqual(single.monthCount, 1)
 		for offset: CGFloat in [-100, 0, 3, 5, 10, 100] {
 			XCTAssertEqual(single.day(atDayOffset: offset), day)
-			XCTAssertEqual(single.day(atMonthOffset: offset, preservingDay: 1), day)
-			XCTAssertEqual(single.day(atMonthOffset: offset, preservingDay: 31), day)
 		}
 		XCTAssertEqual(single.settledDayOffset(40), 0)
-		XCTAssertEqual(single.settledMonthOffset(0, preservingDay: 1), single.monthOffset(of: day))
 	}
 }

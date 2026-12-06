@@ -406,9 +406,7 @@
 		609D62EE5C8D07B5A5DD5D6E /* TimeTravelAccent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */; };
 		52E0E06B4D7F823F5ED2006A /* TimeRulerTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */; };
 		61DA59882226741EDC80C408 /* TimeRulerSnapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40292B60BF4EBCF2FD4814F /* TimeRulerSnapping.swift */; };
-		1C75509D188DB581EB8A3B22 /* TimeRulerDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67063FE18001F18B8386BD9C /* TimeRulerDriver.swift */; };
 		12DA499786D8BEEFFE7596A8 /* TimeRulerScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D693C76CE45B23136E8898 /* TimeRulerScale.swift */; };
-		2B7832D2E66BF95FAA7E1A50 /* TimeRulerMonthTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457B588BE3AF851FA6440DDC /* TimeRulerMonthTrack.swift */; };
 		B01A47CF52BCEB35E4548DB0 /* TimeRulerMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 658D651BF31DC9E81A09F8CC /* TimeRulerMark.swift */; };
 		049A957DCCE5E310EC9E2A6F /* TimeRulerDayTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E7F5D2207803DDD39E73A37 /* TimeRulerDayTrack.swift */; };
 		1A977DF69A065462AC425DEF /* TimeRuler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B31E6410F4B2E1B9BED3798 /* TimeRuler.swift */; };
@@ -1006,9 +1004,7 @@
 		7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelAccent.swift; sourceTree = "<group>"; };
 		B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerTrack.swift; sourceTree = "<group>"; };
 		F40292B60BF4EBCF2FD4814F /* TimeRulerSnapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerSnapping.swift; sourceTree = "<group>"; };
-		67063FE18001F18B8386BD9C /* TimeRulerDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerDriver.swift; sourceTree = "<group>"; };
 		D9D693C76CE45B23136E8898 /* TimeRulerScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerScale.swift; sourceTree = "<group>"; };
-		457B588BE3AF851FA6440DDC /* TimeRulerMonthTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerMonthTrack.swift; sourceTree = "<group>"; };
 		658D651BF31DC9E81A09F8CC /* TimeRulerMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerMark.swift; sourceTree = "<group>"; };
 		6E7F5D2207803DDD39E73A37 /* TimeRulerDayTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerDayTrack.swift; sourceTree = "<group>"; };
 		4B31E6410F4B2E1B9BED3798 /* TimeRuler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRuler.swift; sourceTree = "<group>"; };
@@ -1963,9 +1959,7 @@
 				7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */,
 				B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */,
 				F40292B60BF4EBCF2FD4814F /* TimeRulerSnapping.swift */,
-				67063FE18001F18B8386BD9C /* TimeRulerDriver.swift */,
 				D9D693C76CE45B23136E8898 /* TimeRulerScale.swift */,
-				457B588BE3AF851FA6440DDC /* TimeRulerMonthTrack.swift */,
 				658D651BF31DC9E81A09F8CC /* TimeRulerMark.swift */,
 				6E7F5D2207803DDD39E73A37 /* TimeRulerDayTrack.swift */,
 				4B31E6410F4B2E1B9BED3798 /* TimeRuler.swift */,
@@ -2857,9 +2851,7 @@
 				609D62EE5C8D07B5A5DD5D6E /* TimeTravelAccent.swift in Sources */,
 				52E0E06B4D7F823F5ED2006A /* TimeRulerTrack.swift in Sources */,
 				61DA59882226741EDC80C408 /* TimeRulerSnapping.swift in Sources */,
-				1C75509D188DB581EB8A3B22 /* TimeRulerDriver.swift in Sources */,
 				12DA499786D8BEEFFE7596A8 /* TimeRulerScale.swift in Sources */,
-				2B7832D2E66BF95FAA7E1A50 /* TimeRulerMonthTrack.swift in Sources */,
 				B01A47CF52BCEB35E4548DB0 /* TimeRulerMark.swift in Sources */,
 				049A957DCCE5E310EC9E2A6F /* TimeRulerDayTrack.swift in Sources */,
 				1A977DF69A065462AC425DEF /* TimeRuler.swift in Sources */,

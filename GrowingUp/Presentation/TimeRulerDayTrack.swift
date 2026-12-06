@@ -10,7 +10,6 @@ struct TimeRulerDayTrack: View {
 	let birthDay: CalendarDay?
 	let marks: [TimeRulerMark]
 	let isShifted: Bool
-	let followsInstantly: Bool
 	@Binding var isDriving: Bool
 	let onScrub: (CalendarDay) -> Void
 	let onJump: (CalendarDay) -> Void
@@ -23,9 +22,9 @@ struct TimeRulerDayTrack: View {
 
 	var body: some View {
 		TimeRulerTrack(
-			length: scale.dayLength, target: scale.dayOffset(of: currentDay), day: currentDay, followsInstantly: followsInstantly,
-			isDriving: $isDriving, settle: { [scale] in scale.settledDayOffset($0) }, onScrub: { onScrub(scale.day(atDayOffset: $0)) },
-			onTap: { offset, _ in onJump(scale.day(atDayOffset: offset)) },
+			length: scale.dayLength, target: scale.dayOffset(of: currentDay), day: currentDay, isDriving: $isDriving,
+			settle: { [scale] in scale.settledDayOffset($0) }, onScrub: { onScrub(scale.day(atDayOffset: $0)) },
+			onTap: { onJump(scale.day(atDayOffset: $0)) },
 			ticks: { offset in
 				Canvas { context, size in draw(in: &context, size: size, offset: offset) }
 			}
@@ -77,7 +76,7 @@ struct TimeRulerDayTrack: View {
 			guard indices.contains(index) else { continue }
 			let point = CGPoint(x: origin + CGFloat(index) * TimeRulerScale.dayWidth, y: 36)
 			if mark.isBirthday {
-				context.fill(TimeRulerMonthTrack.diamond(at: point, size: 7), with: .color(TimeTravelAccent.cyanInk(for: colorScheme)))
+				context.fill(Self.diamond(at: point, size: 7), with: .color(TimeTravelAccent.cyanInk(for: colorScheme)))
 			} else {
 				let radius: CGFloat = mark.isActive ? 3 : 2.2
 				let dot = Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2))
@@ -93,5 +92,15 @@ struct TimeRulerDayTrack: View {
 	private func opacity(of day: CalendarDay) -> Double {
 		if let birthDay, day < birthDay { return 0.2 }
 		return day > today ? 0.32 : 0.6
+	}
+
+	private static func diamond(at point: CGPoint, size: CGFloat) -> Path {
+		var path = Path()
+		path.move(to: CGPoint(x: point.x, y: point.y - size / 2))
+		path.addLine(to: CGPoint(x: point.x + size / 2, y: point.y))
+		path.addLine(to: CGPoint(x: point.x, y: point.y + size / 2))
+		path.addLine(to: CGPoint(x: point.x - size / 2, y: point.y))
+		path.closeSubpath()
+		return path
 	}
 }
