@@ -106,6 +106,7 @@ final class PeopleAnalyticsTests: XCTestCase {
 			analytics.events.suffix(2),
 			[.widgetLinkOpened(target: .choosePeople), .personEditorClosed(isNewPerson: true, outcome: .replaced)])
 		presenter.coverDidClose()
+		presenter.widgetPeople?.appear()
 		XCTAssertEqual(analytics.events.last, .widgetPeopleOpened(source: .widget, peopleCount: 2, pinnedCount: 0))
 	}
 

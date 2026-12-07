@@ -12,7 +12,8 @@ final class WidgetPeoplePresenter {
 		didSet { if error != nil { configurator.noteSetback() } }
 	}
 	private(set) var savingValues: [UUID: Bool] = [:]
-	@ObservationIgnored private let pinnedBefore: Int
+	/// Set when the sheet first shows: a sheet held back behind another presentation and closed unseen tracks nothing.
+	@ObservationIgnored private var pinnedBefore: Int?
 	@ObservationIgnored private let people: () -> [Person]
 	@ObservationIgnored private let configurator: SceneConfigurator
 	@ObservationIgnored private let onSaved: (Person) -> Void
@@ -22,9 +23,14 @@ final class WidgetPeoplePresenter {
 		self.configurator = configurator
 		self.people = people
 		self.onSaved = onSaved
-		let everyone = people()
-		pinnedBefore = everyone.filter(\.isOnWidget).count
-		configurator.analytics.track(.widgetPeopleOpened(source: source, peopleCount: everyone.count, pinnedCount: pinnedBefore))
+	}
+
+	func appear() {
+		guard pinnedBefore == nil else { return }
+		let everyone = persons
+		let pinned = everyone.filter(\.isOnWidget).count
+		pinnedBefore = pinned
+		configurator.analytics.track(.widgetPeopleOpened(source: source, peopleCount: everyone.count, pinnedCount: pinned))
 	}
 
 	var persons: [Person] { people() }
@@ -64,6 +70,7 @@ final class WidgetPeoplePresenter {
 	}
 
 	func close() {
+		guard let pinnedBefore else { return }
 		let pinnedAfter = persons.filter(\.isOnWidget).count
 		configurator.analytics.track(.widgetPeopleClosed(source: source, pinnedBefore: pinnedBefore, pinnedAfter: pinnedAfter))
 	}

@@ -17,6 +17,7 @@ struct SettingsSheet: View {
 	@State private var path: [PreservedStore]
 	@State private var isPickingFile = false
 	@State private var isWidgetGuideOnScreen = false
+	@State private var isWidgetPeopleOnScreen = false
 	@Environment(\.dismiss)
 	private var dismiss
 
@@ -83,7 +84,10 @@ struct SettingsSheet: View {
 			WidgetGuidePresentation(
 				isPresented: $isShowingWidgetGuide, isOnScreen: $isWidgetGuideOnScreen, entry: widgetPreview, now: now)
 		)
-		.modifier(WidgetPeoplePresentation(presenter: peoplePresenter, pictures: pictures, isEnabled: !isPresentingOther))
+		.modifier(
+			WidgetPeoplePresentation(
+				presenter: peoplePresenter, pictures: pictures, isEnabled: !isPresentingOther, isOnScreen: $isWidgetPeopleOnScreen)
+		)
 		// A deleted copy's page closes.
 		.onChange(of: preserved.stores.map(\.id)) { _, ids in
 			path.removeAll { !ids.contains($0.id) }
@@ -102,29 +106,30 @@ struct SettingsSheet: View {
 	}
 
 	private var showsBackupAlert: Binding<Bool> {
-		Binding(get: { backup.alert != nil }, set: { if !$0 { backup.alert = nil } })
+		Binding(get: { backup.alert != nil && !isWidgetPeopleOnScreen }, set: { if !$0 { backup.alert = nil } })
 	}
 
 	private var showsPreservedFailure: Binding<Bool> {
-		Binding(get: { preserved.failure != nil }, set: { if !$0 { preserved.failure = nil } })
+		Binding(get: { preserved.failure != nil && !isWidgetPeopleOnScreen }, set: { if !$0 { preserved.failure = nil } })
 	}
 
 	/// The "On widget" sheet waits for these, or SwiftUI drops it while it still counts as open. An iCloud restore asks
-	/// on its own page, so a question left after that page closed does not hold the sheet back.
+	/// on its own page, so a question left after that page closed does not hold the sheet back. Shares and alerts that
+	/// come while the sheet shows wait for it in turn.
 	private var isPresentingOther: Bool {
-		isWidgetGuideOnScreen || isPickingFile || backup.alert != nil || backup.pendingRestore?.source == .file
-			|| isSharingBackup.wrappedValue || isSharingPreservedData.wrappedValue || preserved.failure != nil
+		isWidgetGuideOnScreen || isPickingFile || showsBackupAlert.wrappedValue || backup.pendingRestore?.source == .file
+			|| isSharingBackup.wrappedValue || isSharingPreservedData.wrappedValue || showsPreservedFailure.wrappedValue
 	}
 
 	private var isSharingBackup: Binding<Bool> {
 		Binding(
-			get: { if case .ready = backup.export { true } else { false } },
+			get: { if case .ready = backup.export { !isWidgetPeopleOnScreen } else { false } },
 			set: { if !$0 { backup.finishExport() } })
 	}
 
 	private var isSharingPreservedData: Binding<Bool> {
 		Binding(
-			get: { if case .ready = preserved.export { true } else { false } },
+			get: { if case .ready = preserved.export { !isWidgetPeopleOnScreen } else { false } },
 			set: { if !$0 { preserved.finishExport() } })
 	}
 }

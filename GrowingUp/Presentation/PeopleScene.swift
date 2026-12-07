@@ -26,6 +26,7 @@ struct PeopleScene: View {
 	@State private var widgetPreview: AgeEntry?
 	@State private var isShowingTimeCalendar = false
 	@State private var isGuideUp = false
+	@State private var isWidgetPeopleOnScreen = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.haptics)
@@ -135,7 +136,7 @@ struct PeopleScene: View {
 				backup: backup, preserved: preserved, widgetPreview: widgetPreview, isShowingWidgetGuide: $isShowingSettingsWidgetGuide,
 				peoplePresenter: presenter, pictures: pictures, now: presenter.configurator.now, preservedStore: settingsPreservedStore)
 		}
-		.modifier(WidgetPeoplePresentation(presenter: presenter, pictures: pictures, isEnabled: canShowWidgetPeople))
+		.modifier(widgetPeoplePresentation)
 		// A widget link that opens a person takes the screen over.
 		.onChange(of: presenter.isViewing) { _, isViewing in
 			guard isViewing else { return }
@@ -324,7 +325,8 @@ extension PeopleScene {
 
 extension PeopleScene {
 	/// The "On widget" sheet waits for whatever else shows, or SwiftUI drops it while it still counts as open.
-	fileprivate var canShowWidgetPeople: Bool {
-		!showsSettings && !isGuideUp && presenter.error == nil && backup.alert == nil && backup.pendingRestore == nil
+	fileprivate var widgetPeoplePresentation: WidgetPeoplePresentation {
+		let canShow = !showsSettings && !isGuideUp && presenter.error == nil && backup.alert == nil && backup.pendingRestore == nil
+		return WidgetPeoplePresentation(presenter: presenter, pictures: pictures, isEnabled: canShow, isOnScreen: $isWidgetPeopleOnScreen)
 	}
 }

@@ -25,6 +25,7 @@ final class WidgetPeoplePresenterTests: XCTestCase {
 		XCTAssertNil(presenter.editor)
 		XCTAssertFalse(presenter.isViewing)
 		let sheet = presenter.widgetPeople
+		sheet?.appear()
 		XCTAssertEqual(sheet?.source, .widget)
 		XCTAssertEqual(sheet?.persons.map(\.id), people.map(\.id), "Everyone, in mosaic order")
 		XCTAssertEqual(
@@ -149,6 +150,9 @@ final class WidgetPeoplePresenterTests: XCTestCase {
 		let (presenter, _) = await loadedPresenter(people, analytics: analytics)
 		presenter.openWidgetPeople(from: .settings)
 		let sheet = try XCTUnwrap(presenter.widgetPeople)
+		XCTAssertTrue(analytics.events.isEmpty, "Nothing is tracked until the sheet shows")
+		sheet.appear()
+		sheet.appear()
 		await sheet.setOnWidget(true, for: people[1])
 		await sheet.setOnWidget(true, for: people[2])
 		presenter.closeWidgetPeople()
@@ -161,6 +165,14 @@ final class WidgetPeoplePresenterTests: XCTestCase {
 			])
 		presenter.closeWidgetPeople()
 		XCTAssertEqual(analytics.events.count, 2, "A closed sheet closes once")
+	}
+
+	func testASheetClosedBeforeItShowedTracksNothing() async {
+		let analytics = AnalyticsGatewaySpy()
+		let (presenter, _) = await loadedPresenter(makePeople(count: 2), analytics: analytics)
+		presenter.openWidgetPeople(from: .settings)
+		presenter.closeWidgetPeople()
+		XCTAssertTrue(analytics.events.isEmpty)
 	}
 
 	private func loadedPresenter(

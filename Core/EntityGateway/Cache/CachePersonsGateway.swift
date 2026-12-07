@@ -63,8 +63,11 @@ public final class CachePersonsGateway: PersonsGateway, @unchecked Sendable {
 		try await coreDataGateway.reorder(ids)
 	}
 
+	/// In turn with edits: a pin saved while an editor saves the same person would otherwise fail one of the two saves.
 	public func setOnWidget(_ isOnWidget: Bool, personID: UUID) async throws -> Person {
-		try await coreDataGateway.setOnWidget(isOnWidget, personID: personID)
+		try await mutations.run { [self] in
+			try await coreDataGateway.setOnWidget(isOnWidget, personID: personID)
+		}
 	}
 
 	public func remove(person: Person) async throws {
