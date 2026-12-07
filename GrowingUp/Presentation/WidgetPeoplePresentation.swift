@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Presents the "On widget" sheet while the people presenter has it open. The home screen presents it while Settings is
@@ -14,13 +15,19 @@ struct WidgetPeoplePresentation: ViewModifier {
 			isPresented: isPresented, onDismiss: { isOnScreen = false },
 			content: {
 				if let widgetPeople = presenter.widgetPeople {
-					WidgetPeopleSheet(presenter: widgetPeople, picture: { pictures.picture(for: $0)?.image }, now: presenter.configurator.now)
+					WidgetPeopleSheet(presenter: widgetPeople, picture: photo, now: presenter.configurator.now)
 						.onAppear {
 							isOnScreen = true
 							widgetPeople.appear()
 						}
 				}
 			})
+	}
+
+	/// A person's photo; a photo-less person's mosaic monogram is a tall tile, so the row draws its own instead.
+	private func photo(of person: Person) -> UIImage? {
+		guard let picture = pictures.picture(for: person), picture.pictureID != nil else { return nil }
+		return picture.image
 	}
 
 	private var isPresented: Binding<Bool> {

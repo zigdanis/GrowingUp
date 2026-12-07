@@ -113,11 +113,10 @@ struct SettingsSheet: View {
 		Binding(get: { preserved.failure != nil && !isWidgetPeopleOnScreen }, set: { if !$0 { preserved.failure = nil } })
 	}
 
-	/// The "On widget" sheet waits for these, or SwiftUI drops it while it still counts as open. An iCloud restore asks
-	/// on its own page, so a question left after that page closed does not hold the sheet back. Shares and alerts that
+	/// The "On widget" sheet waits for these, or SwiftUI drops it while it still counts as open. Shares and alerts that
 	/// come while the sheet shows wait for it in turn.
 	private var isPresentingOther: Bool {
-		isWidgetGuideOnScreen || isPickingFile || showsBackupAlert.wrappedValue || backup.pendingRestore?.source == .file
+		isWidgetGuideOnScreen || isPickingFile || showsBackupAlert.wrappedValue || backup.pendingRestore != nil
 			|| isSharingBackup.wrappedValue || isSharingPreservedData.wrappedValue || showsPreservedFailure.wrappedValue
 	}
 

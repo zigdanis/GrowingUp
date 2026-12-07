@@ -97,6 +97,21 @@ final class WidgetPeoplePresenterTests: XCTestCase {
 		XCTAssertTrue(presenter.persons[0].isOnWidget, "The editor's switch was untouched, so the sheet's pin stays")
 	}
 
+	func testAnEditorSaveThatReturnsAnOlderPinKeepsTheSheetsLaterUnpin() async throws {
+		let people = makePeople(count: 2)
+		let (presenter, _) = await loadedPresenter(people, analytics: AnalyticsGatewaySpy())
+		presenter.edit(people[0])
+		let editor = presenter.editor
+		presenter.openWidgetPeople(from: .settings)
+		let sheet = try XCTUnwrap(presenter.widgetPeople)
+		await sheet.setOnWidget(true, for: people[0])
+		var saved = people[0]
+		saved.isOnWidget = true
+		await sheet.setOnWidget(false, for: people[0])
+		presenter.apply(.saved(saved), from: editor)
+		XCTAssertFalse(presenter.persons[0].isOnWidget, "The save read the pin before the sheet took it back")
+	}
+
 	func testAFailedSaveShowsAnAlertAndTheSwitchReturns() async throws {
 		let people = makePeople(count: 2)
 		var reloads = 0

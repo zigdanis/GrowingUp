@@ -38,6 +38,10 @@ struct ICloudBackupsView: View {
 		.task { await backup.refreshCandidates() }
 		.refreshable { await backup.refreshCandidates() }
 		.modifier(RestoreConfirmation(presenter: presenter, source: .icloud))
+		// A question asked here closes with the page, so it holds nothing else back.
+		.onDisappear {
+			if presenter.pendingRestore?.source == .icloud { presenter.dismissRestoreConfirmation() }
+		}
 		// A backup no longer listed, as after the iCloud account changed, can't be deleted from here any more.
 		.onChange(of: backup.candidates) { _, listed in
 			if let deletion, !listed.contains(deletion) { self.deletion = nil }

@@ -284,7 +284,7 @@ final class PeoplePresenter {
 		switch mutation {
 		case .saved(var person):
 			// An editor that left its switch alone leaves membership to the "On widget" sheet, whose newer save may show.
-			if let previous, let opened = session?.person, opened.isOnWidget == person.isOnWidget {
+			if let previous, let session, let opened = session.person, opened.isOnWidget == session.isOnWidget {
 				person.isOnWidget = previous.isOnWidget
 			}
 			storedOrders[person.id] = person.displayOrder
