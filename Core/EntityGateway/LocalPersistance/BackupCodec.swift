@@ -4,9 +4,8 @@ import Foundation
 /// Writes and reads `backup.json`, the `BackupDocument` of a backup, and checks what it names before anything uses it:
 /// a backup can come from a file the person picked, so nothing in it is trusted.
 public enum BackupCodec {
-	/// Far beyond any real library of `Constants.peopleLimit` people; anything larger is not a backup.
-	public static let maximumDocumentSize = 4 << 20
-	private static let maximumPeople = 1000
+	/// Room for many thousands of people with every photo; a larger document is not a backup the app wrote.
+	public static let maximumDocumentSize = 64 << 20
 	private static let photoExtensions: Set<String> = ["png", "jpg", "heic"]
 
 	public static func encode(_ document: BackupDocument) throws -> Data {
@@ -77,7 +76,7 @@ public enum BackupCodec {
 	}
 
 	private static func validate(_ document: BackupDocument) throws {
-		guard document.people.count <= maximumPeople, Set(document.people.map(\.id)).count == document.people.count else {
+		guard Set(document.people.map(\.id)).count == document.people.count else {
 			throw BackupError.notABackup
 		}
 		var names = Set<String>()

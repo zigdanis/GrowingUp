@@ -408,13 +408,13 @@
 		6F853191F855C03BDCA74619 /* TimeTravelDockState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF8764380B0965B0F118364A /* TimeTravelDockState.swift */; };
 		CD2698FA228C3283C22CD42C /* TimeTravelDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */; };
 		75867362E75D008E59342AA7 /* GlassCircleButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1195166962D60A7EE54381FD /* GlassCircleButton.swift */; };
+		D8916D7E2DA8E607AB57A97F /* LaterPhotoHologram.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AF759A6BD1F4986478FD3EE /* LaterPhotoHologram.swift */; };
+		DF4B948DD0F911F7A97BFD17 /* LaterPhoto.metal in Sources */ = {isa = PBXBuildFile; fileRef = 5A9660662290FC01E0281DDB /* LaterPhoto.metal */; };
 		ACC2E1F6E28B552CB995C717 /* TimeTravelCapsule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B3EAA72D5FABB5C0D8AF836 /* TimeTravelCapsule.swift */; };
 		609D62EE5C8D07B5A5DD5D6E /* TimeTravelAccent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */; };
 		52E0E06B4D7F823F5ED2006A /* TimeRulerTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */; };
 		61DA59882226741EDC80C408 /* TimeRulerSnapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40292B60BF4EBCF2FD4814F /* TimeRulerSnapping.swift */; };
-		1C75509D188DB581EB8A3B22 /* TimeRulerDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67063FE18001F18B8386BD9C /* TimeRulerDriver.swift */; };
 		12DA499786D8BEEFFE7596A8 /* TimeRulerScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9D693C76CE45B23136E8898 /* TimeRulerScale.swift */; };
-		2B7832D2E66BF95FAA7E1A50 /* TimeRulerMonthTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457B588BE3AF851FA6440DDC /* TimeRulerMonthTrack.swift */; };
 		B01A47CF52BCEB35E4548DB0 /* TimeRulerMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 658D651BF31DC9E81A09F8CC /* TimeRulerMark.swift */; };
 		049A957DCCE5E310EC9E2A6F /* TimeRulerDayTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E7F5D2207803DDD39E73A37 /* TimeRulerDayTrack.swift */; };
 		1A977DF69A065462AC425DEF /* TimeRuler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B31E6410F4B2E1B9BED3798 /* TimeRuler.swift */; };
@@ -514,7 +514,12 @@
 		FC4F593530263D9207BAA75A /* PreservedStoreExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE161B01A2ED0CB28F52FC20 /* PreservedStoreExportTests.swift */; };
 		DE5F4A8D8A51D0A63578F84F /* PhotoFileNameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D127AB1510356C97FA13682C /* PhotoFileNameTests.swift */; };
 		7D9981F821714D0292565094 /* CoreDataStackImplementationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8083CFA763A4B0698B72F8D /* CoreDataStackImplementationTests.swift */; };
+		F1A57E1E0000000000000B05 /* FirstReleaseStoreUpgradeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A57E1E0000000000000A05 /* FirstReleaseStoreUpgradeTests.swift */; };
 		CF6F04B22E594F399E944388 /* SQLiteStoreAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F5E154F23824F82B105C458 /* SQLiteStoreAccess.swift */; };
+		F1A57E1E0000000000000B04 /* StoreSchemaNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A57E1E0000000000000A04 /* StoreSchemaNames.swift */; };
+		F1A57E1E0000000000000B03 /* FirstReleasePersonMigrationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A57E1E0000000000000A03 /* FirstReleasePersonMigrationPolicy.swift */; };
+		F1A57E1E0000000000000B02 /* FirstReleaseStoreUpgrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A57E1E0000000000000A02 /* FirstReleaseStoreUpgrade.swift */; };
+		F1A57E1E0000000000000B01 /* GrowingUpFirstRelease.xcdatamodel in Sources */ = {isa = PBXBuildFile; fileRef = F1A57E1E0000000000000A01 /* GrowingUpFirstRelease.xcdatamodel */; };
 		A7A100000000000000000003 /* AnalyticsContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000002 /* AnalyticsContext.swift */; };
 		A7A100000000000000000005 /* AnalyticsEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000004 /* AnalyticsEvent.swift */; };
 		A7A100000000000000000007 /* AnalyticsFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A100000000000000000006 /* AnalyticsFailure.swift */; };
@@ -1011,13 +1016,13 @@
 		AF8764380B0965B0F118364A /* TimeTravelDockState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelDockState.swift; sourceTree = "<group>"; };
 		9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelDock.swift; sourceTree = "<group>"; };
 		1195166962D60A7EE54381FD /* GlassCircleButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassCircleButton.swift; sourceTree = "<group>"; };
+		8AF759A6BD1F4986478FD3EE /* LaterPhotoHologram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaterPhotoHologram.swift; sourceTree = "<group>"; };
+		5A9660662290FC01E0281DDB /* LaterPhoto.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = LaterPhoto.metal; sourceTree = "<group>"; };
 		2B3EAA72D5FABB5C0D8AF836 /* TimeTravelCapsule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelCapsule.swift; sourceTree = "<group>"; };
 		7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelAccent.swift; sourceTree = "<group>"; };
 		B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerTrack.swift; sourceTree = "<group>"; };
 		F40292B60BF4EBCF2FD4814F /* TimeRulerSnapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerSnapping.swift; sourceTree = "<group>"; };
-		67063FE18001F18B8386BD9C /* TimeRulerDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerDriver.swift; sourceTree = "<group>"; };
 		D9D693C76CE45B23136E8898 /* TimeRulerScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerScale.swift; sourceTree = "<group>"; };
-		457B588BE3AF851FA6440DDC /* TimeRulerMonthTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerMonthTrack.swift; sourceTree = "<group>"; };
 		658D651BF31DC9E81A09F8CC /* TimeRulerMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerMark.swift; sourceTree = "<group>"; };
 		6E7F5D2207803DDD39E73A37 /* TimeRulerDayTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRulerDayTrack.swift; sourceTree = "<group>"; };
 		4B31E6410F4B2E1B9BED3798 /* TimeRuler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRuler.swift; sourceTree = "<group>"; };
@@ -1121,7 +1126,12 @@
 		AE161B01A2ED0CB28F52FC20 /* PreservedStoreExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreservedStoreExportTests.swift; sourceTree = "<group>"; };
 		D127AB1510356C97FA13682C /* PhotoFileNameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFileNameTests.swift; sourceTree = "<group>"; };
 		D8083CFA763A4B0698B72F8D /* CoreDataStackImplementationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataStackImplementationTests.swift; sourceTree = "<group>"; };
+		F1A57E1E0000000000000A05 /* FirstReleaseStoreUpgradeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstReleaseStoreUpgradeTests.swift; sourceTree = "<group>"; };
 		4F5E154F23824F82B105C458 /* SQLiteStoreAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteStoreAccess.swift; sourceTree = "<group>"; };
+		F1A57E1E0000000000000A04 /* StoreSchemaNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreSchemaNames.swift; sourceTree = "<group>"; };
+		F1A57E1E0000000000000A03 /* FirstReleasePersonMigrationPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstReleasePersonMigrationPolicy.swift; sourceTree = "<group>"; };
+		F1A57E1E0000000000000A02 /* FirstReleaseStoreUpgrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstReleaseStoreUpgrade.swift; sourceTree = "<group>"; };
+		F1A57E1E0000000000000A01 /* GrowingUpFirstRelease.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = GrowingUpFirstRelease.xcdatamodel; sourceTree = "<group>"; };
 		A7A100000000000000000002 /* AnalyticsContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsContext.swift; sourceTree = "<group>"; };
 		A7A100000000000000000004 /* AnalyticsEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsEvent.swift; sourceTree = "<group>"; };
 		A7A100000000000000000006 /* AnalyticsFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsFailure.swift; sourceTree = "<group>"; };
@@ -1665,6 +1675,7 @@
 			isa = PBXGroup;
 			children = (
 				D8083CFA763A4B0698B72F8D /* CoreDataStackImplementationTests.swift */,
+				F1A57E1E0000000000000A05 /* FirstReleaseStoreUpgradeTests.swift */,
 				AA76651AB65041C181CCAB61 /* SQLiteStoreBackupTests.swift */,
 				0FEF50696366AEE9ED10D9BF /* PreservedStoreLibraryTests.swift */,
 				AE161B01A2ED0CB28F52FC20 /* PreservedStoreExportTests.swift */,
@@ -1754,6 +1765,10 @@
 				09165345223ECBC40081FB10 /* CoreDataPersonsGateway.swift */,
 				3981A595ABEABAB3379B9407 /* CoreDataStackImplementation.swift */,
 				4F5E154F23824F82B105C458 /* SQLiteStoreAccess.swift */,
+				F1A57E1E0000000000000A04 /* StoreSchemaNames.swift */,
+				F1A57E1E0000000000000A03 /* FirstReleasePersonMigrationPolicy.swift */,
+				F1A57E1E0000000000000A02 /* FirstReleaseStoreUpgrade.swift */,
+				F1A57E1E0000000000000A01 /* GrowingUpFirstRelease.xcdatamodel */,
 				ECE1A217F4E4A4E643C3D8A4 /* CoreDataPersonPhoto.swift */,
 			);
 			path = LocalPersistance;
@@ -1967,13 +1982,13 @@
 				AF8764380B0965B0F118364A /* TimeTravelDockState.swift */,
 				9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */,
 				1195166962D60A7EE54381FD /* GlassCircleButton.swift */,
+				8AF759A6BD1F4986478FD3EE /* LaterPhotoHologram.swift */,
+				5A9660662290FC01E0281DDB /* LaterPhoto.metal */,
 				2B3EAA72D5FABB5C0D8AF836 /* TimeTravelCapsule.swift */,
 				7A163E9F9CF56D2261A9EE38 /* TimeTravelAccent.swift */,
 				B552F3C922853C3AFD5F893D /* TimeRulerTrack.swift */,
 				F40292B60BF4EBCF2FD4814F /* TimeRulerSnapping.swift */,
-				67063FE18001F18B8386BD9C /* TimeRulerDriver.swift */,
 				D9D693C76CE45B23136E8898 /* TimeRulerScale.swift */,
-				457B588BE3AF851FA6440DDC /* TimeRulerMonthTrack.swift */,
 				658D651BF31DC9E81A09F8CC /* TimeRulerMark.swift */,
 				6E7F5D2207803DDD39E73A37 /* TimeRulerDayTrack.swift */,
 				4B31E6410F4B2E1B9BED3798 /* TimeRuler.swift */,
@@ -2529,6 +2544,10 @@
 				59292205208AA413665CE54F /* ValueWrapper.swift in Sources */,
 				AED00FF147F3E528FB039EE6 /* CoreDataStackImplementation.swift in Sources */,
 				CF6F04B22E594F399E944388 /* SQLiteStoreAccess.swift in Sources */,
+				F1A57E1E0000000000000B04 /* StoreSchemaNames.swift in Sources */,
+				F1A57E1E0000000000000B03 /* FirstReleasePersonMigrationPolicy.swift in Sources */,
+				F1A57E1E0000000000000B02 /* FirstReleaseStoreUpgrade.swift in Sources */,
+				F1A57E1E0000000000000B01 /* GrowingUpFirstRelease.xcdatamodel in Sources */,
 				A3A7D5EF49F14A50A9AEF3C6 /* SQLiteStoreBackup.swift in Sources */,
 				28E96237F54690F74DB52865 /* PreservedStoreManifest.swift in Sources */,
 				B76DE2AF7D931D1078CC9995 /* PreservedStoreLibrary.swift in Sources */,
@@ -2584,6 +2603,7 @@
 				4D897853CF7A935D6937F224 /* CoreDataPersonsWidgetMembershipTests.swift in Sources */,
 				ED18A3E55B05EF2041B11DA2 /* CoreDataPersonsOrderTests.swift in Sources */,
 				7D9981F821714D0292565094 /* CoreDataStackImplementationTests.swift in Sources */,
+				F1A57E1E0000000000000B05 /* FirstReleaseStoreUpgradeTests.swift in Sources */,
 				05BD967EC0DA4F56A725D6BC /* SQLiteStoreBackupTests.swift in Sources */,
 				C610195F536767E86B2824DA /* PreservedStoreLibraryTests.swift in Sources */,
 				72831D34A6114C6CE29C05E5 /* BackupPresenterTests.swift in Sources */,
@@ -2864,13 +2884,13 @@
 				6F853191F855C03BDCA74619 /* TimeTravelDockState.swift in Sources */,
 				CD2698FA228C3283C22CD42C /* TimeTravelDock.swift in Sources */,
 				75867362E75D008E59342AA7 /* GlassCircleButton.swift in Sources */,
+				D8916D7E2DA8E607AB57A97F /* LaterPhotoHologram.swift in Sources */,
+				DF4B948DD0F911F7A97BFD17 /* LaterPhoto.metal in Sources */,
 				ACC2E1F6E28B552CB995C717 /* TimeTravelCapsule.swift in Sources */,
 				609D62EE5C8D07B5A5DD5D6E /* TimeTravelAccent.swift in Sources */,
 				52E0E06B4D7F823F5ED2006A /* TimeRulerTrack.swift in Sources */,
 				61DA59882226741EDC80C408 /* TimeRulerSnapping.swift in Sources */,
-				1C75509D188DB581EB8A3B22 /* TimeRulerDriver.swift in Sources */,
 				12DA499786D8BEEFFE7596A8 /* TimeRulerScale.swift in Sources */,
-				2B7832D2E66BF95FAA7E1A50 /* TimeRulerMonthTrack.swift in Sources */,
 				B01A47CF52BCEB35E4548DB0 /* TimeRulerMark.swift in Sources */,
 				049A957DCCE5E310EC9E2A6F /* TimeRulerDayTrack.swift in Sources */,
 				1A977DF69A065462AC425DEF /* TimeRuler.swift in Sources */,

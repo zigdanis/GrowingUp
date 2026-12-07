@@ -66,7 +66,6 @@ final class PeoplePresenter {
 	/// Opens a new person's empty edit mode in the cover, grown out of the "Add" button; Done adds them to the end of the
 	/// mosaic, Cancel drops them without a question.
 	func add(from source: PersonEditorSource = .addButton) {
-		guard canAdd else { return }
 		finishLeaving()
 		configurator.reviewPrompter?.viewerLeftForNewPerson()
 		startEditing(person: nil, from: source)

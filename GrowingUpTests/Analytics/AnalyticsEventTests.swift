@@ -24,8 +24,8 @@ final class AnalyticsEventTests: XCTestCase {
 			.peopleReordered(peopleCount: 3),
 			.reviewPromptRequested(activeDays: 3, daysSinceFirstActive: 7, viewerVisits: 5, peopleWithPhotoCount: 2, requestNumber: 1),
 			.preservedDataExported, .dataExported(peopleCount: 4),
-			.dataRestored(source: .file, peopleAdded: 2, peopleAlreadyPresent: 1, peopleOverLimit: 0, intoEmptyLibrary: true),
-			.dataRestored(source: .icloud, peopleAdded: 2, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: true),
+			.dataRestored(source: .file, peopleAdded: 2, peopleAlreadyPresent: 1, intoEmptyLibrary: true),
+			.dataRestored(source: .icloud, peopleAdded: 2, peopleAlreadyPresent: 0, intoEmptyLibrary: true),
 			.iCloudBackupToggled(isOn: false),
 			.widgetHintShown(shownLaunches: 1), .widgetHintOpened(shownLaunches: 2),
 			.widgetHintDismissed(shownLaunches: 3),
@@ -154,6 +154,51 @@ final class AnalyticsEventTests: XCTestCase {
 		XCTAssertEqual(failure.sanitizedError.code, NSMigrationError, "The failure still groups by its own code")
 		XCTAssertFalse(failure.causes.joined().contains("Ada"))
 		XCTAssertEqual(AnalyticsFailure(operation: "save_person", error: CoreError(message: "Ada")).causes, [])
+	}
+
+	/// Core Data says why a migration failed in the model names and the exception underneath it, as the first releases'
+	/// stores did (Sentry APPLE-IOS-5): those names travel, its reasons do not.
+	func testAFailedMigrationNamesItsModelPlaceAndExceptionTypeWithoutText() {
+		let missing = NSError(
+			domain: NSCocoaErrorDomain, code: NSMigrationError,
+			userInfo: ["entity": "CoreDataPerson", "attribute": "createdDate", "reason": "Ada Lovelace has no value"])
+		let exception = NSException(
+			name: .internalInconsistencyException, reason: "Ada Lovelace",
+			userInfo: [NSSQLiteErrorDomain: 19, NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: 28)])
+		let migration = NSError(
+			domain: NSCocoaErrorDomain, code: NSMigrationError,
+			userInfo: [NSUnderlyingErrorKey: missing, "NSUnderlyingException": exception, "reason": "Cannot migrate Ada Lovelace"])
+		let failure = AnalyticsFailure(operation: "load_people", error: migration)
+		XCTAssertEqual(
+			failure.causes,
+			[
+				"\(NSCocoaErrorDomain) \(NSMigrationError) NSInternalInconsistencyException",
+				"\(NSCocoaErrorDomain) \(NSMigrationError) CoreDataPerson.createdDate",
+				"\(NSPOSIXErrorDomain) 28",
+				"\(NSSQLiteErrorDomain) 19"
+			])
+		XCTAssertFalse(failure.causes.joined().contains("Ada"))
+	}
+
+	func testOnlyTheAppsModelNamesAndKnownExceptionNamesTravel() {
+		let validation = NSError(
+			domain: NSCocoaErrorDomain, code: NSValidationMissingMandatoryPropertyError,
+			userInfo: [NSValidationKeyErrorKey: "Ada Lovelace", "entity": "Ada", "relationship": "widgetPersons"])
+		let exception = NSException(name: NSExceptionName("Ada_Lovelace"), reason: nil)
+		let failure = AnalyticsFailure(
+			operation: "save_person",
+			error: NSError(
+				domain: NSCocoaErrorDomain, code: NSValidationMultipleErrorsError,
+				userInfo: [
+					NSDetailedErrorsKey: [validation], "NSUnderlyingException": exception, "entity": "Ada"
+				]))
+		XCTAssertEqual(
+			failure.causes,
+			[
+				"\(NSCocoaErrorDomain) \(NSValidationMultipleErrorsError) OtherException",
+				"\(NSCocoaErrorDomain) \(NSValidationMissingMandatoryPropertyError) widgetPersons"
+			], "An exception name the code raising it chose could be anything")
+		XCTAssertTrue(StoreSchemaNames.all.isSuperset(of: ["CoreDataPerson", "createdDate", "CoreDataPersonPhoto", "takenDay"]))
 	}
 
 	func testContextCarriesCountsOnly() {

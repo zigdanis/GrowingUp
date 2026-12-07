@@ -50,9 +50,9 @@ final class BackupPresenterTests: XCTestCase {
 		XCTAssertEqual(analytics.operations, ["export_data"])
 	}
 
-	func testALibraryTooLargeForOneBackupSaysSo() async {
+	func testNoRoomForTheBackupFileSaysSo() async {
 		var archive = BackupArchive(directory: directory)
-		archive.maximumSize = 1
+		archive.freeSpace = { _ in 1 }
 		let presenter = BackupPresenter(
 			gateway: gateway, archive: archive, analytics: analytics, isLibraryLoaded: { true }, libraryRestored: {})
 
@@ -62,7 +62,7 @@ final class BackupPresenterTests: XCTestCase {
 		XCTAssertEqual(presenter.alert, .exportTooLarge, "Trying again would fail the same way, so the alert says what to do")
 		XCTAssertNotEqual(presenter.alert?.message, BackupAlert.exportFailed.message)
 		XCTAssertEqual(presenter.alert?.title, BackupAlert.exportFailed.title)
-		XCTAssertTrue(analytics.operations.isEmpty, "A library beyond the limit is explained without reporting a failure")
+		XCTAssertTrue(analytics.operations.isEmpty, "A full device is explained without reporting a failure")
 	}
 
 	func testNothingIsExportedOrRestoredBeforeThePeopleLoad() async {
@@ -84,10 +84,10 @@ final class BackupPresenterTests: XCTestCase {
 		XCTAssertNil(presenter.pendingRestore)
 		XCTAssertEqual(gateway.restored.count, 1)
 		XCTAssertEqual(reloads, 1)
-		XCTAssertEqual(presenter.alert, .restored(RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: true)))
+		XCTAssertEqual(presenter.alert, .restored(RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 0, intoEmptyLibrary: true)))
 		XCTAssertEqual(
 			analytics.events,
-			[.dataRestored(source: .file, peopleAdded: 1, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: true)])
+			[.dataRestored(source: .file, peopleAdded: 1, peopleAlreadyPresent: 0, intoEmptyLibrary: true)])
 	}
 
 	func testAFailedRestoreChangesNothingAndIsReported() async {
@@ -129,7 +129,7 @@ final class BackupPresenterTests: XCTestCase {
 		// SwiftUI may reset the dialog's binding before it runs the chosen button.
 		presenter.dismissRestoreConfirmation()
 		await presenter.confirmRestore(pending)?.value
-		XCTAssertEqual(presenter.alert, .restored(RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 0, peopleOverLimit: 0, intoEmptyLibrary: true)))
+		XCTAssertEqual(presenter.alert, .restored(RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 0, intoEmptyLibrary: true)))
 		let restored = try XCTUnwrap(target.storedPeople().first?.appPicId)
 		XCTAssertEqual(try target.contents(of: "\(restored.uuidString).png"), "picture")
 	}
@@ -150,12 +150,12 @@ final class BackupPresenterTests: XCTestCase {
 		XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("Import").path))
 	}
 
-	func testTheRestoreAlertSaysWhoDidNotFit() {
-		let summary = RestoreSummary(peopleAdded: 0, peopleAlreadyPresent: 3, peopleOverLimit: 2, intoEmptyLibrary: false)
+	func testTheRestoreAlertSaysHowManyWereAdded() {
+		let summary = RestoreSummary(peopleAdded: 2, peopleAlreadyPresent: 3, intoEmptyLibrary: false)
 		let message = BackupAlert.restored(summary).message
-		XCTAssertFalse(message.contains("already"), "Not everyone is here: two did not fit")
+		XCTAssertFalse(message.contains("already"), message)
 		XCTAssertTrue(message.contains("2"), message)
-		let none = BackupAlert.restored(RestoreSummary(peopleAdded: 0, peopleAlreadyPresent: 3, peopleOverLimit: 0, intoEmptyLibrary: false))
+		let none = BackupAlert.restored(RestoreSummary(peopleAdded: 0, peopleAlreadyPresent: 3, intoEmptyLibrary: false))
 		XCTAssertTrue(none.message.contains("already"), none.message)
 	}
 }

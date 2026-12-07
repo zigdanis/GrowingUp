@@ -277,13 +277,13 @@ extension SwiftUIPresenterTests {
 		XCTAssertNil(presenter.editor?.person)
 		XCTAssertTrue(presenter.editMode?.isNewPerson == true, "The link opens the new person's edit mode")
 		XCTAssertNil(presenter.widgetPeople)
-		let full = PersonsGatewaySpy()
-		full.fetchPersonsResultToBeReturned = .success((0..<Constants.peopleLimit).map { _ in Person.createPerson() })
-		let fullPresenter = PeoplePresenter(configurator: SceneConfigurator(gateway: full), reloadWidgets: {})
-		fullPresenter.open(link)
-		await fullPresenter.load()
-		XCTAssertNil(fullPresenter.editor)
-		XCTAssertEqual(fullPresenter.widgetPeople?.source, .widget)
+		let large = PersonsGatewaySpy()
+		large.fetchPersonsResultToBeReturned = .success((0..<30).map { _ in Person.createPerson() })
+		let largePresenter = PeoplePresenter(configurator: SceneConfigurator(gateway: large), reloadWidgets: {})
+		largePresenter.open(link)
+		await largePresenter.load()
+		XCTAssertNil(largePresenter.editor)
+		XCTAssertEqual(largePresenter.widgetPeople?.source, .widget)
 	}
 
 	func testFailedLoadDropsThePendingAddPersonLink() async {

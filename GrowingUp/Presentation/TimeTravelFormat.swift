@@ -65,6 +65,23 @@ enum TimeTravelFormat {
 		}
 	}
 
+	/// When a photo was taken, written plainly for its mark: the age for an exact day or a given age, such as "18 years" or
+	/// "Under 1", and the month or year as known otherwise, since an age from those could be off by up to a year; nil for
+	/// an undated photo.
+	static func photoAge(_ photo: PersonPhoto, of person: Person, locale: Locale, calendar: Calendar) -> String? {
+		switch photo.precision {
+		case .none:
+			return nil
+		case .month, .year, .age:
+			return shortPhotoDate(
+				precision: photo.precision, takenDay: photo.takenDay, ageYears: photo.ageYears, locale: locale, calendar: calendar)
+		case .day:
+			guard let day = photo.takenDay else { return nil }
+			let age = AgeSummary(birthday: person.birthday, now: day.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
+			return age.primary.localizedString(locale: locale)
+		}
+	}
+
 	private static func format(
 		_ day: CalendarDay, locale: Locale, calendar: Calendar, style: (Date.FormatStyle) -> Date.FormatStyle
 	) -> String {

@@ -88,6 +88,44 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		XCTAssertEqual(presenter.footerText, "", "An undated photo has no date to show")
 	}
 
+	func testThePhotoFadesOnDaysBeforeItWasTaken() async {
+		let presenter = makePresenter()
+		var person = child
+		person.photos = [photo(precision: .age, ageYears: 18)]
+		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
+		XCTAssertTrue(presenter.showsLaterPhoto, "At three months, the photo from the 18th birthday is still ahead")
+		XCTAssertEqual(presenter.laterPhotoLabel, "18 years")
+		XCTAssertEqual(presenter.footerText, "Photo · 18 years", "The caption names the age the photo was taken at")
+		presenter.tick(person: person, now: now, referenceDay: nil, today: today)
+		XCTAssertFalse(presenter.showsLaterPhoto, "Today shows no look ahead")
+		XCTAssertNil(presenter.laterPhotoLabel)
+		await show(person, on: CalendarDay(year: 2038, month: 6, day: 3), in: presenter)
+		XCTAssertFalse(presenter.showsLaterPhoto, "From the day it was taken")
+	}
+
+	func testTheLaterPhotoSaysTheAgeItWasTakenAt() async {
+		let presenter = makePresenter()
+		var person = child
+		person.photos = [photo(precision: .month, takenDay: CalendarDay(year: 2021, month: 6, day: 1))]
+		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
+		XCTAssertEqual(
+			presenter.laterPhotoLabel,
+			TimeTravelFormat.shortPhotoDate(
+				precision: .month, takenDay: CalendarDay(year: 2021, month: 6, day: 1), ageYears: nil, locale: Locale(identifier: "en"),
+				calendar: calendar),
+			"A month is shown as such: an age from it could be a year off")
+		person.photos = [photo(precision: .day, takenDay: CalendarDay(year: 2021, month: 5, day: 20))]
+		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
+		XCTAssertEqual(presenter.laterPhotoLabel, "11 months")
+		XCTAssertEqual(presenter.footerText, "Photo · 11 months", "An exact day is named as an age while the photo is from later")
+		person.photos = [photo(precision: .age, ageYears: 0)]
+		await show(person, on: CalendarDay(year: 2020, month: 6, day: 3), in: presenter)
+		XCTAssertNil(presenter.laterPhotoLabel, "A photo from the first year is not from later on the day of birth")
+		person.photos = [photo(precision: .age, ageYears: 1)]
+		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
+		XCTAssertEqual(presenter.laterPhotoLabel, "1 year")
+	}
+
 	func testTheCaptionNamesThePhotoOnScreenWhileTheNextOneLoads() async {
 		let earlier = photo(precision: .month, takenDay: CalendarDay(year: 2021, month: 6, day: 1))
 		let later = photo(precision: .day, takenDay: CalendarDay(year: 2024, month: 1, day: 10))
@@ -120,9 +158,9 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		XCTAssertEqual(presenter.activePhotoID, later.appPicId)
 		XCTAssertEqual(presenter.footerText, "Photo · Jan 10, 2024", "Named once it shows")
 
+		isGated = false
 		await presenter.load(person: person, referenceDay: CalendarDay(year: 2019, month: 1, day: 1))
-		presenter.tick(person: person, now: now, referenceDay: CalendarDay(year: 2019, month: 1, day: 1), today: today)
-		XCTAssertEqual(presenter.footerText, "Birthday · Jun 3, 2020", "Before birth the caption is the birthday")
+		XCTAssertEqual(presenter.activePhotoID, earlier.appPicId, "Before birth the earliest photo shows")
 	}
 
 	func testThePhotoOfTheDayReplacesTheOneShownOnlyOnceItHasLoaded() async {
@@ -162,10 +200,10 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		isGated = false
 		requests = []
 		await presenter.load(person: person, referenceDay: CalendarDay(year: 2019, month: 1, day: 1))
-		XCTAssertNil(presenter.image, "Before birth nobody's photo shows")
-		XCTAssertNil(presenter.activePhotoID)
-		XCTAssertTrue(presenter.showsMonogram)
-		XCTAssertEqual(requests, [])
+		XCTAssertTrue(presenter.image === pictures[earlier.appPicId], "Before birth the earliest photo shows, as one from later")
+		XCTAssertEqual(presenter.activePhotoID, earlier.appPicId)
+		XCTAssertFalse(presenter.showsMonogram)
+		XCTAssertEqual(requests, [earlier.appPicId])
 		await presenter.load(person: person, referenceDay: nil)
 		XCTAssertEqual(presenter.activePhotoID, later.appPicId, "Today shows the latest photo")
 	}

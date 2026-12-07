@@ -24,7 +24,7 @@ enum AnalyticsEvent: Equatable {
 	case dataExported(peopleCount: Int)
 	/// A backup was restored; only people the library lacked were added.
 	case dataRestored(
-		source: BackupRestoreSource, peopleAdded: Int, peopleAlreadyPresent: Int, peopleOverLimit: Int, intoEmptyLibrary: Bool)
+		source: BackupRestoreSource, peopleAdded: Int, peopleAlreadyPresent: Int, intoEmptyLibrary: Bool)
 	/// The iCloud backup was switched on or off in Settings.
 	case iCloudBackupToggled(isOn: Bool)
 	/// The mosaic shows the Home Screen widget hint on this launch; `shownLaunches` counts this one.
@@ -101,12 +101,11 @@ enum AnalyticsEvent: Equatable {
 			["people_count": .int(peopleCount)]
 		case .photosImported(let count):
 			["count": .int(count)]
-		case .dataRestored(let source, let peopleAdded, let peopleAlreadyPresent, let peopleOverLimit, let intoEmptyLibrary):
+		case .dataRestored(let source, let peopleAdded, let peopleAlreadyPresent, let intoEmptyLibrary):
 			[
 				"source": .string(source.rawValue),
 				"people_added": .int(peopleAdded),
 				"people_already_present": .int(peopleAlreadyPresent),
-				"people_over_limit": .int(peopleOverLimit),
 				"into_empty_library": .bool(intoEmptyLibrary)
 			]
 		case .iCloudBackupToggled(let isOn):

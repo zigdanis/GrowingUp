@@ -12,7 +12,7 @@ struct MosaicTileButton: View {
 	static let liftDelay: TimeInterval = 0.4
 
 	let person: Person
-	let picture: UIImage?
+	let picture: MosaicPicture?
 	let now: () -> Date
 	let referenceDay: CalendarDay?
 	let isReordering: Bool

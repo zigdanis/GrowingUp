@@ -41,7 +41,13 @@ public final class CoreDataStackImplementation: CoreDataStack {
 						Logging.logWarning("Interrupted Core Data recovery completed at \(backup.path)")
 						keepPhotos(in: backup)
 					}
+					try FirstReleaseStoreUpgrade.removeStagedStore(next: coordinatedURL)
 					do {
+						try loadStore(container)
+					} catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSMigrationError {
+						// Only a failed migration can mean a store of the first releases; any other store never reaches this.
+						guard try FirstReleaseStoreUpgrade.upgradeIfNeeded(at: coordinatedURL) else { throw error }
+						Logging.logWarning("Core Data store of the first releases upgraded")
 						try loadStore(container)
 					} catch {
 						guard PersistentStoreRecovery.shouldBackUp(error as NSError) else { throw error }
@@ -53,9 +59,10 @@ public final class CoreDataStackImplementation: CoreDataStack {
 						// Retry once on the same container, so callers receive the successfully loaded store.
 						try loadStore(container)
 					}
+					// A store whose pictures are not yet converted must not be used: saving a person would empty their timeline.
+					// Under the claim, so the app and the widget never both convert the same picture.
+					try convertLegacyPictures(in: container)
 				}
-				// A store whose pictures are not yet converted must not be used: saving a person would empty their timeline.
-				try convertLegacyPictures(in: container)
 				loadedContainer = container
 				return container
 			} catch {

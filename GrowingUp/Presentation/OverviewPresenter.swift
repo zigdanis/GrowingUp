@@ -25,6 +25,7 @@ final class OverviewPresenter {
 	private(set) var celebrationID = 0
 	private var wasCelebrating = false
 	private var captionedPerson: Person?
+	private var captionedDay: CalendarDay?
 	private let loadImage: (PersonImage) async throws -> UIImage
 	private let calendar: Calendar
 	private let locale: Locale
@@ -40,6 +41,16 @@ final class OverviewPresenter {
 
 	var primaryValue: String { summary?.localizedPrimaryValue(locale: locale) ?? "" }
 	var primaryUnit: String { summary?.localizedPrimaryUnit(locale: locale) ?? "" }
+
+	var showsLaterPhoto: Bool {
+		captionedPerson?.isPicture(activePhotoID, takenAfter: captionedDay, calendar: calendar) ?? false
+	}
+
+	/// The age the shown photo was taken at, while it is from later than the shown day.
+	var laterPhotoLabel: String? {
+		guard showsLaterPhoto, let captionedPerson, let photo = captionedPerson.photo(withPicture: activePhotoID) else { return nil }
+		return TimeTravelFormat.photoAge(photo, of: captionedPerson, locale: locale, calendar: calendar)
+	}
 
 	var footerText: String {
 		guard let captionedPerson else { return "" }
@@ -86,6 +97,7 @@ final class OverviewPresenter {
 		}
 		birthdayStatus = nil
 		captionedPerson = person
+		captionedDay = referenceDay
 		wasCelebrating = false
 		if referenceDay < person.birthDay(in: calendar) {
 			updateBeforeBirth(person: person, on: referenceDay)
@@ -174,8 +186,10 @@ final class OverviewPresenter {
 		}
 	}
 
+	/// When the shown photo was taken: its age while it is from later than the shown day, its date otherwise.
 	private func photoCaption(person: Person) -> String {
-		guard let activePhotoID, let photo = person.photos.first(where: { $0.appPicId == activePhotoID }),
+		if let laterPhotoLabel { return String(localized: "Photo · \(laterPhotoLabel)", locale: locale) }
+		guard let photo = person.photo(withPicture: activePhotoID),
 			let taken = TimeTravelFormat.photoDate(
 				precision: photo.precision, takenDay: photo.takenDay, ageYears: photo.ageYears, locale: locale, calendar: calendar)
 		else { return "" }

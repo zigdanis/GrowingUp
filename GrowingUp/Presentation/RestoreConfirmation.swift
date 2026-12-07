@@ -19,7 +19,7 @@ struct RestoreConfirmation: ViewModifier {
 					"""
 					Saved \(pending.createdAt.formatted(date: .long, time: .shortened)). People: \(pending.peopleCount).
 
-					Only who is missing is added, up to 20 people in all. Nothing in the app is changed or deleted.
+					Only who is missing is added. Nothing in the app is changed or deleted.
 					"""
 				)
 			}
