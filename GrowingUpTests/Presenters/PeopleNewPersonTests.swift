@@ -98,18 +98,20 @@ final class PeopleNewPersonTests: XCTestCase {
 		XCTAssertTrue(mode.canSave)
 	}
 
-	func testTheWidgetsAddLinkOpensTheNewPersonOverTheViewer() async throws {
+	func testTheWidgetsAddLinkClosesTheViewerForTheWidgetSheet() async throws {
 		let people = makePeople(count: 2)
 		let (presenter, _) = await loadedPresenter(people)
 		presenter.view(people[0].id)
+		presenter.edit(people[0])
 		presenter.open(URL(string: "growingup-app://\(Constants.widgetAddPersonHost)")!)
-		XCTAssertTrue(presenter.isViewing)
-		XCTAssertTrue(presenter.isAddingPerson)
-		XCTAssertTrue(try XCTUnwrap(presenter.editMode).isNewPerson)
-		// A person link replaces the draft with that person's page.
+		XCTAssertFalse(presenter.isViewing)
+		XCTAssertNil(presenter.editor, "The draft goes with the viewer")
+		XCTAssertNil(presenter.widgetPeople, "The sheet waits for the cover to close")
+		presenter.coverDidClose()
+		XCTAssertEqual(presenter.widgetPeople?.source, .widget)
 		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(people[1].id.uuidString)")!)
-		XCTAssertFalse(presenter.isAddingPerson)
-		XCTAssertNil(presenter.editMode)
+		XCTAssertNil(presenter.widgetPeople)
+		XCTAssertTrue(presenter.isViewing)
 		XCTAssertEqual(presenter.selectedID, people[1].id)
 	}
 

@@ -25,6 +25,8 @@ struct PeopleScene: View {
 	/// The pinned people as the widget shows them, for the widget hint and its guide; nil while neither needs them.
 	@State private var widgetPreview: AgeEntry?
 	@State private var isShowingTimeCalendar = false
+	@State private var isGuideUp = false
+	@State private var isWidgetPeopleOnScreen = false
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
 	@Environment(\.haptics)
@@ -132,16 +134,19 @@ struct PeopleScene: View {
 		.sheet(isPresented: $showsSettings, onDismiss: closeSettings) {
 			SettingsSheet(
 				backup: backup, preserved: preserved, widgetPreview: widgetPreview, isShowingWidgetGuide: $isShowingSettingsWidgetGuide,
-				now: presenter.configurator.now, preservedStore: settingsPreservedStore)
+				peoplePresenter: presenter, pictures: pictures, now: presenter.configurator.now, preservedStore: settingsPreservedStore)
 		}
+		.modifier(widgetPeoplePresentation)
 		// A widget link that opens a person takes the screen over.
 		.onChange(of: presenter.isViewing) { _, isViewing in
 			guard isViewing else { return }
 			showsSettings = false
 			isShowingTimeCalendar = false
 		}
-		.sheet(isPresented: $isShowingWidgetGuide) {
-			WidgetGuideSheet(entry: widgetPreview, now: presenter.configurator.now)
+		.modifier(WidgetGuidePresentation(isPresented: $isShowingWidgetGuide, isOnScreen: $isGuideUp, entry: widgetPreview, now: presenter.configurator.now))
+		.onChange(of: presenter.widgetPeople == nil) { _, isClosed in
+			guard !isClosed else { return }
+			(isShowingWidgetGuide, isShowingSettingsWidgetGuide, isShowingTimeCalendar) = (false, false, false)
 		}
 		.sceneError($presenter.error)
 		.onChange(of: scenePhase, initial: true) { _, phase in
@@ -280,6 +285,7 @@ struct PeopleScene: View {
 
 	private func closeSettings() {
 		isShowingSettingsWidgetGuide = false
+		presenter.closeWidgetPeople()
 		preserved.abandonExport()
 		backup.abandon()
 	}
@@ -314,5 +320,13 @@ extension PeopleScene {
 		let insets = geometry.safeAreaInsets
 		return CGSize(
 			width: geometry.size.width + insets.leading + insets.trailing, height: geometry.size.height + insets.top + insets.bottom)
+	}
+}
+
+extension PeopleScene {
+	/// The "On widget" sheet waits for whatever else shows, or SwiftUI drops it while it still counts as open.
+	fileprivate var widgetPeoplePresentation: WidgetPeoplePresentation {
+		let canShow = !showsSettings && !isGuideUp && presenter.error == nil && backup.alert == nil && backup.pendingRestore == nil
+		return WidgetPeoplePresentation(presenter: presenter, pictures: pictures, isEnabled: canShow, isOnScreen: $isWidgetPeopleOnScreen)
 	}
 }

@@ -184,7 +184,8 @@
 /* Floating button of that mosaic, which reads the people again. */
 "Try Again" = "Try Again";
 
-/* Edit mode: the photo menu and the switches. */
+/* Edit mode: the photo menu and the switches. "On widget" also names the Settings row and the sheet that choose who
+   the widgets show. */
 "Add photo" = "Add photo";
 "Add a photo" = "Add a photo";
 "On widget" = "On widget";
@@ -279,6 +280,15 @@
 
 /* Footer of the widget guide row */
 "How to add the widget with your people's photos and ages to your Home Screen or Today View." = "How to add the widget with your people's photos and ages to your Home Screen or Today View.";
+
+/* Header of the "On widget" sheet: how many people the widgets show of the most they fit, e.g. "Chosen 2 of 6" */
+"Chosen %lld of %lld" = "Chosen %lld of %lld";
+
+/* Footer of the "On widget" sheet */
+"Order follows the mosaic. A small widget shows the first person, a medium one the first three." = "Order follows the mosaic. A small widget shows the first person, a medium one the first three.";
+
+/* Footer of the "On widget" sheet once the widgets are full */
+"The widget fits 6 people. Turn someone off to add another." = "The widget fits 6 people. Turn someone off to add another.";
 
 /* VoiceOver on a mosaic tile whose photo was taken after the shown day; the value is the photo's age or date */
 "Photo from later: %@" = "Photo from later: %@";

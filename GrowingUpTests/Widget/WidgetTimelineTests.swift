@@ -32,10 +32,10 @@ final class WidgetTimelineTests: XCTestCase {
 
 	/// Pinning someone in the app reloads every timeline, so a confirmed empty widget keeps its daily schedule.
 	func testNobodyPinnedKeepsTheRegularSchedule() {
-		let home = AgeEntry.timeline(for: .nobodyPinned, now: now, calendar: calendar)
+		let home = AgeEntry.timeline(for: .nobodyPinned(libraryHasPeople: true), now: now, calendar: calendar)
 		XCTAssertEqual(home.entries.map(\.date), [now, date(2025, 9, 16)])
 		XCTAssertEqual(home.policy, .after(date(2025, 9, 17)))
-		let lockScreen = LockScreenEntry.timeline(for: .nobodyPinned, now: now, calendar: calendar)
+		let lockScreen = LockScreenEntry.timeline(for: .nobodyPinned(libraryHasPeople: false), now: now, calendar: calendar)
 		XCTAssertEqual(lockScreen.entries.map(\.date), [now])
 		XCTAssertEqual(lockScreen.policy, .after(date(2025, 9, 16)))
 	}

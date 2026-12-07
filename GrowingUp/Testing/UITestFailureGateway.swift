@@ -33,6 +33,11 @@
 			try await base.reorder(ids)
 		}
 
+		func setOnWidget(_ isOnWidget: Bool, personID: UUID) async throws -> Person {
+			try checkFailure()
+			return try await base.setOnWidget(isOnWidget, personID: personID)
+		}
+
 		func remove(person: Person) async throws { try await base.remove(person: person) }
 		func fetchPersons() async throws -> [Person] { try await base.fetchPersons() }
 		func fetchWidgetPersons() async throws -> [Person] { try await base.fetchWidgetPersons() }

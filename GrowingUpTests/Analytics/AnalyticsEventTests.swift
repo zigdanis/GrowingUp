@@ -14,7 +14,7 @@ final class AnalyticsEventTests: XCTestCase {
 		let saved = PersonSavedProperties(saved: makePerson(name: "Ada Lovelace"), previous: nil, people: [makePerson(name: "Ada")])
 		let events: [AnalyticsEvent] = [
 			.personViewed(source: .tile), .personViewed(source: .widget), .personViewed(source: .swipe),
-			.widgetLinkOpened(target: .person), .widgetLinkOpened(target: .addPerson),
+			.widgetLinkOpened(target: .person), .widgetLinkOpened(target: .addPerson), .widgetLinkOpened(target: .choosePeople),
 			.personEditorOpened(isNewPerson: true, source: .addButton), .personEditorOpened(isNewPerson: false, source: .viewer),
 			.personEditorOpened(isNewPerson: true, source: .widget),
 			.personEditorClosed(isNewPerson: true, outcome: .saved), .personEditorClosed(isNewPerson: false, outcome: .cancelled),
@@ -29,6 +29,8 @@ final class AnalyticsEventTests: XCTestCase {
 			.iCloudBackupToggled(isOn: false),
 			.widgetHintShown(shownLaunches: 1), .widgetHintOpened(shownLaunches: 2),
 			.widgetHintDismissed(shownLaunches: 3),
+			.widgetPeopleOpened(source: .widget, peopleCount: 4, pinnedCount: 0),
+			.widgetPeopleClosed(source: .settings, pinnedBefore: 1, pinnedAfter: 3),
 			.mosaicPicturesLoaded(peopleCount: 4, cachedCount: 2, decodedCount: 1, monogramCount: 1, durationMs: 420)
 		]
 		let snakeCase = /^[a-z]+(_[a-z]+)*$/
@@ -41,7 +43,17 @@ final class AnalyticsEventTests: XCTestCase {
 				}
 			}
 		}
-		XCTAssertEqual(Set(events.map(\.name)).count, 22, "Every event has its own name")
+		XCTAssertEqual(Set(events.map(\.name)).count, 24, "Every event has its own name")
+	}
+
+	func testTheWidgetPeopleSheetIsDescribedByItsSourceAndCounts() {
+		XCTAssertEqual(
+			AnalyticsEvent.widgetPeopleOpened(source: .widget, peopleCount: 4, pinnedCount: 0).properties,
+			["source": .string("widget"), "people_count": .int(4), "pinned_count": .int(0)])
+		XCTAssertEqual(
+			AnalyticsEvent.widgetPeopleClosed(source: .settings, pinnedBefore: 1, pinnedAfter: 3).properties,
+			["source": .string("settings"), "pinned_before": .int(1), "pinned_after": .int(3)])
+		XCTAssertEqual(AnalyticsEvent.widgetLinkOpened(target: .choosePeople).properties, ["target": .string("choose_people")])
 	}
 
 	func testTheMosaicLoadIsDescribedByCountsAndItsDuration() {

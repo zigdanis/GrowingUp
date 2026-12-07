@@ -1,7 +1,10 @@
 /* Strings drawn by the widget views. The table ships in both the widget extension and the app, which renders the same views for UI tests. */
 
-/* Empty widget invitation */
+/* Empty widget invitation when the library is empty */
 "Add someone" = "Добавьте кого-нибудь";
+
+/* Empty widget title when the library has people but nobody is on the widget */
+"Choose who to show" = "Кого показывать?";
 
 /* Empty widget caption under the invitation */
 "Choose people in GrowingUp" = "Выберите людей в «Кому сколько»";
