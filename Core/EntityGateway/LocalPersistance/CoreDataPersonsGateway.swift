@@ -125,9 +125,14 @@ public class CoreDataPersonsGateway: PersonsGateway {
 					// The editor sends its switch with every save; only a change moves the person, so a pin from the
 					// "On widget" sheet during the save stays.
 					if parameters.isOnWidget != person.isOnWidget {
-						storedPerson.accessToWidget =
-							parameters.isOnWidget
-							? try AccessToWidget.sharedInstance(in: context) : nil
+						let widget = try AccessToWidget.sharedInstance(in: context)
+						// The sheet may have filled the widgets since the editor counted them.
+						if parameters.isOnWidget, storedPerson.accessToWidget == nil,
+							(widget.widgetPersons?.count ?? 0) >= Constants.widgetPeopleLimit
+						{
+							throw CoreError.widgetPeopleLimitReached
+						}
+						storedPerson.accessToWidget = parameters.isOnWidget ? widget : nil
 					}
 					try context.save()
 					continuation.resume(returning: storedPerson.person)

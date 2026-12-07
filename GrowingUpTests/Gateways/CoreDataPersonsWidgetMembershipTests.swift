@@ -41,6 +41,24 @@ final class CoreDataPersonsWidgetMembershipTests: XCTestCase {
 		XCTAssertFalse(unpinned.isOnWidget, "Turning the editor's switch off still takes the person off")
 	}
 
+	func testAnEditorCannotPinASeventhThatTheSheetFilledMeanwhile() async throws {
+		var parameters = AddPersonParameters.createParameters()
+		parameters.isOnWidget = false
+		let opened = try await gateway.add(parameters: parameters)
+		for _ in 0..<6 {
+			_ = try await gateway.add(parameters: .createParameters())
+		}
+		parameters.isOnWidget = true
+		do {
+			_ = try await gateway.edit(person: opened, with: parameters)
+			XCTFail("A seventh must be refused")
+		} catch let error as CoreError {
+			XCTAssertEqual(error, .widgetPeopleLimitReached)
+		}
+		let pinned = try await gateway.fetchWidgetPersons()
+		XCTAssertEqual(pinned.count, 6)
+	}
+
 	func testRefusesASeventhUntilSomeoneIsTakenOff() async throws {
 		for _ in 0..<6 {
 			_ = try await gateway.add(parameters: .createParameters())

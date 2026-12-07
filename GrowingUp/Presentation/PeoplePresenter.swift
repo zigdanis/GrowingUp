@@ -393,8 +393,11 @@ extension PeoplePresenter {
 		}
 	}
 
+	/// The sheet lists the people, so it waits for them.
+	var canOpenWidgetPeople: Bool { hasLoadedPeople && library.state == .loaded }
+
 	func openWidgetPeople(from source: WidgetPeopleSource) {
-		guard widgetPeople == nil, hasLoadedPeople, library.state == .loaded else { return }
+		guard widgetPeople == nil, canOpenWidgetPeople else { return }
 		widgetPeople = WidgetPeoplePresenter(
 			source: source, configurator: configurator, people: { [weak self] in self?.storedPersons ?? [] },
 			onSaved: { [weak self] in self?.applyWidgetMembership(of: $0) })

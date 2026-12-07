@@ -44,7 +44,8 @@ struct SettingsSheet: View {
 				}
 				BackupFileSection(presenter: backup, onImport: { isPickingFile = true })
 				SettingsWidgetSection(
-					onOpenGuide: { isShowingWidgetGuide = true }, onOpenPeople: { peoplePresenter.openWidgetPeople(from: .settings) })
+					canOpenPeople: peoplePresenter.canOpenWidgetPeople, onOpenGuide: { isShowingWidgetGuide = true },
+					onOpenPeople: { peoplePresenter.openWidgetPeople(from: .settings) })
 				SettingsAboutSection(version: .current)
 			}
 			.navigationTitle("Settings")

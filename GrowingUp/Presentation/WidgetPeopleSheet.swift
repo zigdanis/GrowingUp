@@ -21,7 +21,7 @@ struct WidgetPeopleSheet: View {
 					Text("Chosen \(presenter.pinnedCount) of \(Constants.widgetPeopleLimit)")
 				} footer: {
 					VStack(alignment: .leading, spacing: 8) {
-						Text("Order follows the mosaic. Smaller widgets show the first one.")
+						Text("Order follows the mosaic. A small widget shows the first person, a medium one the first three.")
 						if presenter.isFull {
 							Text("The widget fits 6 people. Turn someone off to add another.")
 						}
