@@ -3584,7 +3584,7 @@
 			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 9.36.0;
+				minimumVersion = 9.36.1;
 			};
 		};
 		C4E1B0A0000000000000A001 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
