@@ -15,7 +15,7 @@
 - The five required checks pass.
 - Explicitly requested UI verification must pass and its screenshots must be inspected. Use reviewed native captures when they are the requested task's evidence. Routine PRs do not wait for Duo UI tests or CI screenshot publication.
 - Bot findings classified as correctness issues are fixed. Everything else has a one-line reply.
-- An out-of-date branch is fine (branch protection doesn't require it). Master CI checks the merged result, and a red master is fixed first.
+- Master CI checks the merged result, and a red master is fixed first.
 - Unresolved bot threads no longer block merging, but each one still gets a reply.
 
 ## Bot reviews
