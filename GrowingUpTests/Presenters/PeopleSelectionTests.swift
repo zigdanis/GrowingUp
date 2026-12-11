@@ -152,7 +152,7 @@ final class PeopleSelectionTests: XCTestCase {
 		let presenter = await loadedPresenter(people)
 		presenter.add()
 		XCTAssertNotNil(presenter.editor)
-		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(people[1].id.uuidString)")!)
+		presenter.open(WidgetLink.person(people[1].id).url)
 		XCTAssertNil(presenter.editor)
 		XCTAssertTrue(presenter.isViewing)
 		XCTAssertEqual(presenter.selectedID, people[1].id)
@@ -192,7 +192,7 @@ final class PeopleSelectionTests: XCTestCase {
 		await saving.load()
 		saving.name = added.name
 		gateway.onAdd = {
-			presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(people[1].id.uuidString)")!)
+			presenter.open(WidgetLink.person(people[1].id).url)
 			presenter.edit(people[1])
 		}
 		await saving.save()
@@ -208,7 +208,7 @@ final class PeopleSelectionTests: XCTestCase {
 		let presenter = await loadedPresenter(people)
 		presenter.edit(people[1])
 		let removing = presenter.editor
-		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(people[2].id.uuidString)")!)
+		presenter.open(WidgetLink.person(people[2].id).url)
 		presenter.apply(.removed(people[0]), from: removing)
 		XCTAssertTrue(presenter.isViewing, "Another person's viewer stays open")
 		XCTAssertEqual(presenter.selectedID, people[2].id)

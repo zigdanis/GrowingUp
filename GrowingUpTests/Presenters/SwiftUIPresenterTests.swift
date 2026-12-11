@@ -13,11 +13,11 @@ final class SwiftUIPresenterTests: XCTestCase {
 		unpinned.isOnWidget = false
 		gateway.fetchPersonsResultToBeReturned = .success([unpinned] + pinned.reversed())
 		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIndexKey)=5")!)
+		presenter.open(WidgetLink.personIndex(5).url)
 		await presenter.load()
 		XCTAssertEqual(presenter.selectedID, pinned[5].id)
 		XCTAssertTrue(presenter.isViewing, "A widget link opens the person over the mosaic")
-		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIndexKey)=-1")!)
+		presenter.open(URL(string: "growingup-app://?personIndex=-1")!)
 		XCTAssertEqual(presenter.selectedID, pinned[5].id)
 	}
 
@@ -266,7 +266,7 @@ final class SwiftUIPresenterTests: XCTestCase {
 
 extension SwiftUIPresenterTests {
 	func testAddPersonWidgetLinkWaitsForLoadAndOpensANewPersonOnlyInAnEmptyLibrary() async {
-		let link = URL(string: "growingup-app://\(Constants.widgetAddPersonHost)")!
+		let link = WidgetLink.addPerson.url
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .success([])
 		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
@@ -290,7 +290,7 @@ extension SwiftUIPresenterTests {
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .failure(.coreDataFetchFailed)
 		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		presenter.open(URL(string: "growingup-app://\(Constants.widgetAddPersonHost)")!)
+		presenter.open(WidgetLink.addPerson.url)
 		await presenter.load()
 		XCTAssertEqual(presenter.library.state, .unavailable(isRetrying: false))
 		XCTAssertNil(presenter.error)

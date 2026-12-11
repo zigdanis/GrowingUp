@@ -183,7 +183,7 @@ final class PersonEditModePresenterTests: XCTestCase {
 		await mode.editor.load()
 		mode.editor.name = "Edited"
 		gateway.onEdit = {
-			presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(people[1].id.uuidString)")!)
+			presenter.open(WidgetLink.person(people[1].id).url)
 		}
 		await mode.done()
 		XCTAssertEqual(presenter.persons.first { $0.id == edited.id }?.name, "Edited", "The save still lands")

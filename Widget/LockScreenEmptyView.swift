@@ -13,6 +13,6 @@ struct LockScreenEmptyView: View {
 		}
 		.font(.headline)
 		.frame(maxWidth: .infinity, alignment: .leading)
-		.widgetURL(URL(string: "growingup-app://\(Constants.widgetAddPersonHost)"))
+		.widgetURL(WidgetLink.addPerson.url)
 	}
 }

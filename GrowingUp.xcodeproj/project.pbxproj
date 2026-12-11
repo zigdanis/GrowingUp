@@ -250,6 +250,7 @@
 		095000D9226DDB3500789BED /* CoreDataPerson.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09165347223ECBC40081FB10 /* CoreDataPerson.swift */; };
 		095000DE226DEB7100789BED /* CoreDataStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09165341223ECBC40081FB10 /* CoreDataStack.swift */; };
 		095000DF226DEBA800789BED /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 095000D1226DD3C100789BED /* Constants.swift */; };
+		A7C0FFEE0000000000000002 /* WidgetLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000001 /* WidgetLink.swift */; };
 		095000E1226DED5E00789BED /* CachePersonsGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09410BCE2253DAEC006D672F /* CachePersonsGateway.swift */; };
 		095000E2226DED6200789BED /* ImagesCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 095DEC492267B4D100E74C13 /* ImagesCache.swift */; };
 		095DEC46226772FE00E74C13 /* EditPersonUseCaseSpy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 095DEC45226772FE00E74C13 /* EditPersonUseCaseSpy.swift */; };
@@ -451,6 +452,7 @@
 		B60000000000000000000023 /* LockScreenTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000022 /* LockScreenTextTests.swift */; };
 		B60000000000000000000025 /* LockScreenScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000024 /* LockScreenScheduleTests.swift */; };
 		B60000000000000000000027 /* WidgetPersonLoaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000026 /* WidgetPersonLoaderTests.swift */; };
+		A7C0FFEE0000000000000004 /* WidgetLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000003 /* WidgetLinkTests.swift */; };
 		C7000000000000000000000E /* WidgetTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7000000000000000000000D /* WidgetTimelineTests.swift */; };
 		9979F5C4DEEB47C684C61F00 /* BirthdayAndEditingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3564E9887F474D5D96B7CDEA /* BirthdayAndEditingTests.swift */; };
 		47F91BDB15D345441CFF1C01 /* MosaicPicturesPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A7712286042972254A6CDC /* MosaicPicturesPresenter.swift */; };
@@ -856,6 +858,7 @@
 		094DF9D4223ADF9F00C331EC /* AddPersonParameters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddPersonParameters.swift; sourceTree = "<group>"; };
 		ED192033BA636D558D58E780 /* FramedPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramedPhoto.swift; sourceTree = "<group>"; };
 		095000D1226DD3C100789BED /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
+		A7C0FFEE0000000000000001 /* WidgetLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLink.swift; sourceTree = "<group>"; };
 		095DEC45226772FE00E74C13 /* EditPersonUseCaseSpy.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EditPersonUseCaseSpy.swift; sourceTree = "<group>"; };
 		095DEC492267B4D100E74C13 /* ImagesCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagesCache.swift; sourceTree = "<group>"; };
 		096E61F022666DC9000181D4 /* EditPersonUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditPersonUseCase.swift; sourceTree = "<group>"; };
@@ -1066,6 +1069,7 @@
 		B60000000000000000000022 /* LockScreenTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenTextTests.swift; sourceTree = "<group>"; };
 		B60000000000000000000024 /* LockScreenScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenScheduleTests.swift; sourceTree = "<group>"; };
 		B60000000000000000000026 /* WidgetPersonLoaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPersonLoaderTests.swift; sourceTree = "<group>"; };
+		A7C0FFEE0000000000000003 /* WidgetLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLinkTests.swift; sourceTree = "<group>"; };
 		C7000000000000000000000D /* WidgetTimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTimelineTests.swift; sourceTree = "<group>"; };
 		3564E9887F474D5D96B7CDEA /* BirthdayAndEditingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BirthdayAndEditingTests.swift; sourceTree = "<group>"; };
 		A7A7712286042972254A6CDC /* MosaicPicturesPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MosaicPicturesPresenter.swift; sourceTree = "<group>"; };
@@ -1417,6 +1421,7 @@
 			children = (
 				ED17078BC3765638A3B78521 /* WidgetPictureDeriver.swift */,
 				095000D1226DD3C100789BED /* Constants.swift */,
+				A7C0FFEE0000000000000001 /* WidgetLink.swift */,
 				092C32CC226129310067B2DB /* Logging.swift */,
 				09E75943227735E9005025AD /* UUID+Extensions.swift */,
 				0929F1E42258C5D600212F29 /* iOS Framework APIs */,
@@ -1644,6 +1649,7 @@
 			isa = PBXGroup;
 			children = (
 				B60000000000000000000026 /* WidgetPersonLoaderTests.swift */,
+				A7C0FFEE0000000000000003 /* WidgetLinkTests.swift */,
 				C7000000000000000000000D /* WidgetTimelineTests.swift */,
 				C7A1B2C3D4E5F6071800000A /* WidgetTileLayoutTests.swift */,
 				C7A1B2C3D4E5F6071800000C /* TileTypeScaleTests.swift */,
@@ -2519,6 +2525,7 @@
 				8D27F83D01B92417A6005FCB /* PeopleBackupGateway.swift in Sources */,
 				095000D9226DDB3500789BED /* CoreDataPerson.swift in Sources */,
 				095000DF226DEBA800789BED /* Constants.swift in Sources */,
+				A7C0FFEE0000000000000002 /* WidgetLink.swift in Sources */,
 				0983E769226D9659007EC8D2 /* PersonImage.swift in Sources */,
 				ED1981414917567E7782DD6B /* PhotoCrop.swift in Sources */,
 				17247953409CAA226CAF4E44 /* PreservedStore.swift in Sources */,
@@ -2634,6 +2641,7 @@
 				B60000000000000000000023 /* LockScreenTextTests.swift in Sources */,
 				B60000000000000000000025 /* LockScreenScheduleTests.swift in Sources */,
 				B60000000000000000000027 /* WidgetPersonLoaderTests.swift in Sources */,
+				A7C0FFEE0000000000000004 /* WidgetLinkTests.swift in Sources */,
 				C7000000000000000000000E /* WidgetTimelineTests.swift in Sources */,
 				C7A1B2C3D4E5F6071800000B /* WidgetTileLayoutTests.swift in Sources */,
 				C7A1B2C3D4E5F6071800000D /* TileTypeScaleTests.swift in Sources */,
