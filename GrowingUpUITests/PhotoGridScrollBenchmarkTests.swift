@@ -1,15 +1,14 @@
 import XCTest
 
 /// How fast the photo grid opens and how smoothly it scrolls on a large library. It launches the app as it is, with
-/// the device's own people and photo library, so it needs a simulator or device whose library already holds thousands
-/// of photos with access granted. It runs only when the test runner gets `GROWINGUP_PHOTO_BENCHMARK=1` (pass
-/// `TEST_RUNNER_GROWINGUP_PHOTO_BENCHMARK=1` to `xcodebuild`), and it leaves the people untouched: it starts a new
-/// person only to reach the grid and cancels it at the end.
+/// the device's own people and photo library, so it needs a simulator or real device whose library already holds
+/// thousands of photos with access granted. It runs only when the test runner gets `GROWINGUP_PHOTO_BENCHMARK=1`
+/// (pass `TEST_RUNNER_GROWINGUP_PHOTO_BENCHMARK=1` to `xcodebuild`), and it leaves the people untouched: it starts a
+/// new person only to reach the grid and cancels it at the end.
 ///
-/// The simulator reports no hitch metrics, so the benchmark can load a frame probe into the app:
-/// `TEST_RUNNER_GU_PROBE=/path/probe.dylib` and `TEST_RUNNER_GU_OUT=/path/dir` make the app log every frame interval to
-/// `frames.txt` and the test mark each measured span in `marks.txt`, both in wall-clock time.
-/// `scripts/photo-grid-benchmark` builds the probe and summarises the runs.
+/// On a physical iPhone (iOS 26+), `testOpenHitchMetric` and `testScrollHitchMetric` record Apple's official
+/// `XCTHitchMetric` directly in the `.xcresult` bundle. On a simulator, where `XCTHitchMetric` reports no hitch data,
+/// pass `TEST_RUNNER_GU_PROBE=/path/probe.dylib` and `TEST_RUNNER_GU_OUT=/path/dir` to log frame intervals and marks.
 @MainActor
 final class PhotoGridScrollBenchmarkTests: XCTestCase {
 	private var app: XCUIApplication!
@@ -80,6 +79,30 @@ final class PhotoGridScrollBenchmarkTests: XCTestCase {
 		}
 	}
 
+	/// Official Apple `XCTHitchMetric` for opening the photo grid on a physical device.
+	/// Measures only the tap-to-first-thumbnail opening window (setup and dismissal stay outside measurement).
+	func testOpenHitchMetric() {
+		let options = XCTMeasureOptions()
+		options.iterationCount = 3
+		options.invocationOptions = [.manuallyStart, .manuallyStop]
+		let openAction: () -> Void = {
+			self.app.buttons["editor.appPhoto"].tap()
+			let photos = self.app.buttons["photo.source.photos"]
+			XCTAssertTrue(photos.waitForExistence(timeout: 5))
+			self.startMeasuring()
+			photos.tap()
+			XCTAssertTrue(self.thumbnails.firstMatch.waitForExistence(timeout: 30))
+			self.stopMeasuring()
+			self.app.buttons["photo.back"].tap()
+			XCTAssertTrue(self.thumbnails.firstMatch.waitForNonExistence(timeout: 5))
+		}
+		if #available(iOS 26.0, *) {
+			measure(metrics: [XCTHitchMetric(application: app), XCTClockMetric()], options: options, block: openAction)
+		} else {
+			measure(metrics: [XCTClockMetric()], options: options, block: openAction)
+		}
+	}
+
 	/// Repeated fast flings down the library, as someone hunting for an old photo would do, then a pause for the
 	/// thumbnails to settle.
 	func testFlingingThroughTheLibrary() {
@@ -96,6 +119,26 @@ final class PhotoGridScrollBenchmarkTests: XCTestCase {
 			attachScreenshot("after-flings-\(iteration)")
 		}
 		XCTAssertGreaterThan(thumbnails.count, 0, "The grid still shows photos after the flings")
+	}
+
+	/// Official Apple `XCTHitchMetric` for aggressive fast scrolling on a physical device.
+	func testScrollHitchMetric() {
+		openGrid()
+		fling()
+		sleep(1)
+		let options = XCTMeasureOptions()
+		options.iterationCount = 5
+		if #available(iOS 26.0, *) {
+			measure(metrics: [XCTHitchMetric(application: app), XCTClockMetric()], options: options) {
+				for _ in 0..<5 { fling() }
+				usleep(600_000)
+			}
+		} else {
+			measure(metrics: [XCTClockMetric()], options: options) {
+				for _ in 0..<5 { fling() }
+				usleep(600_000)
+			}
+		}
 	}
 
 	private func fling() {
