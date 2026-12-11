@@ -16,9 +16,5 @@ public enum Constants {
 	public static let homeScreenWidgetKind = "pro.ziganshin.GrowingUp.Widget"
 	public static let widgetPeopleLimit = 6
 	public static let photosPerPersonLimit = 24
-	public static let widgetPersonIDKey = "personID"
-	public static let widgetPersonIndexKey = "personIndex"
-	/// The host of the `growingup-app://add-person` link that widgets open when nobody is pinned.
-	public static let widgetAddPersonHost = "add-person"
 	public static let openPersonNotification = Notification.Name(rawValue: "pro.ziganshin.GrowingUp.openPersonWithIndex")
 }

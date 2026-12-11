@@ -103,13 +103,13 @@ final class PeopleNewPersonTests: XCTestCase {
 		let (presenter, _) = await loadedPresenter(people)
 		presenter.view(people[0].id)
 		presenter.edit(people[0])
-		presenter.open(URL(string: "growingup-app://\(Constants.widgetAddPersonHost)")!)
+		presenter.open(WidgetLink.addPerson.url)
 		XCTAssertFalse(presenter.isViewing)
 		XCTAssertNil(presenter.editor, "The draft goes with the viewer")
 		XCTAssertNil(presenter.widgetPeople, "The sheet waits for the cover to close")
 		presenter.coverDidClose()
 		XCTAssertEqual(presenter.widgetPeople?.source, .widget)
-		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(people[1].id.uuidString)")!)
+		presenter.open(WidgetLink.person(people[1].id).url)
 		XCTAssertNil(presenter.widgetPeople)
 		XCTAssertTrue(presenter.isViewing)
 		XCTAssertEqual(presenter.selectedID, people[1].id)
@@ -141,7 +141,7 @@ final class PeopleNewPersonTests: XCTestCase {
 		let deadline = Date().addingTimeInterval(10)
 		while !download.withLock({ $0.started }), Date() < deadline { await Task.yield() }
 
-		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(people[1].id.uuidString)")!)
+		presenter.open(WidgetLink.person(people[1].id).url)
 
 		while mode.isImportingPhotos, Date() < deadline { await Task.yield() }
 		XCTAssertFalse(mode.isImportingPhotos, "The replaced session's import ends without waiting for the download")

@@ -128,7 +128,7 @@ final class PeopleLibraryTests: XCTestCase {
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .failure(.coreDataFetchFailed)
 		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		let addLink = try XCTUnwrap(URL(string: "growingup-app://\(Constants.widgetAddPersonHost)"))
+		let addLink = WidgetLink.addPerson.url
 		presenter.open(addLink)
 		await presenter.load()
 		XCTAssertNil(presenter.editor, "The library is unknown, so no first person is offered")

@@ -11,7 +11,7 @@ struct WidgetPerson: Identifiable {
 	let tilePicture: UIImage
 
 	var deepLinkURL: URL {
-		URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(id.uuidString)")!
+		WidgetLink.person(id).url
 	}
 
 	init(id: UUID, index: Int, name: String, birthday: Date, image: UIImage?) {

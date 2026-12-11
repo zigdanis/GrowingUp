@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class WidgetPeoplePresenterTests: XCTestCase {
-	private let addLink = URL(string: "growingup-app://\(Constants.widgetAddPersonHost)")!
+	private let addLink = WidgetLink.addPerson.url
 
 	func testAnEmptyLibraryOpensANewPerson() async {
 		let analytics = AnalyticsGatewaySpy()

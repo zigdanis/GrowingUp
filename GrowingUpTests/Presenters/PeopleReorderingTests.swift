@@ -219,7 +219,7 @@ final class PeopleReorderingTests: XCTestCase {
 		people[0].displayOrder = 2
 		people[1].displayOrder = 3
 		let (presenter, _) = await loadedPresenter(people)
-		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIndexKey)=0")!)
+		presenter.open(WidgetLink.personIndex(0).url)
 		XCTAssertEqual(presenter.selectedID, people[2].id)
 	}
 
@@ -227,13 +227,13 @@ final class PeopleReorderingTests: XCTestCase {
 		let people = makePeople(count: 2)
 		let (presenter, _) = await loadedPresenter(people)
 		presenter.startReordering()
-		presenter.open(URL(string: "growingup-app://?\(Constants.widgetPersonIDKey)=\(people[1].id.uuidString)")!)
+		presenter.open(WidgetLink.person(people[1].id).url)
 		XCTAssertFalse(presenter.isReordering)
 		XCTAssertTrue(presenter.isViewing)
 		XCTAssertEqual(presenter.selectedID, people[1].id)
 		presenter.closeViewer()
 		presenter.startReordering()
-		presenter.open(URL(string: "growingup-app://\(Constants.widgetAddPersonHost)")!)
+		presenter.open(WidgetLink.addPerson.url)
 		XCTAssertFalse(presenter.isReordering)
 		XCTAssertNotNil(presenter.widgetPeople, "With people, an empty widget's link opens the sheet to choose them")
 	}

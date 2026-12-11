@@ -196,23 +196,20 @@ final class PeoplePresenter {
 	}
 
 	func open(_ url: URL) {
-		if URLComponents(url: url, resolvingAgainstBaseURL: false)?.host == Constants.widgetAddPersonHost {
+		switch WidgetLink(url: url) {
+		case .addPerson:
 			pendingEmptyWidgetLink = true
 			// The library reports loaded a moment before the people reach the mosaic.
 			if hasLoadedPeople { followEmptyWidgetLink() }
 			return
-		}
-		guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
-		if let item = components.queryItems?.first(where: { $0.name == Constants.widgetPersonIDKey }) {
-			guard let value = item.value, let id = UUID(uuidString: value) else { return }
+		case let .person(id):
 			pendingWidgetID = id
 			pendingWidgetIndex = nil
-		} else {
-			guard let value = components.queryItems?.first(where: { $0.name == Constants.widgetPersonIndexKey })?.value,
-				let index = Int(value), index >= 0
-			else { return }
+		case let .personIndex(index):
 			pendingWidgetIndex = index
 			pendingWidgetID = nil
+		case nil:
+			return
 		}
 		configurator.analytics.track(.widgetLinkOpened(target: .person))
 		if library.state == .loaded { selectWidgetPerson() }

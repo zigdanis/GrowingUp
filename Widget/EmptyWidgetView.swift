@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 
 /// Shown when nobody is pinned to the widget.
@@ -24,6 +25,6 @@ struct EmptyWidgetView: View {
 		.minimumScaleFactor(0.7)
 		.padding(16)
 		.frame(maxWidth: .infinity, maxHeight: .infinity)
-		.widgetURL(URL(string: "growingup-app://add-person"))
+		.widgetURL(WidgetLink.addPerson.url)
 	}
 }
