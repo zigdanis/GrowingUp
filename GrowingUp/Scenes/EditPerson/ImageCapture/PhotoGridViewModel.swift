@@ -4,7 +4,7 @@
 //
 //  Owns the PhotoKit state machine for the custom photo grid: authorization,
 //  asset fetching, thumbnail delivery, single-select working-image loading,
-//  and live refresh on library changes (incl. full <-> limited transitions).
+//  and live updates on library changes (incl. full <-> limited transitions).
 //
 
 import Core
@@ -17,7 +17,7 @@ import SwiftUI
 final class PhotoGridViewModel: NSObject {
 
 	private(set) var authState: PhotoAuthState = .notDetermined
-	private(set) var assets: [PhotoAsset] = []
+	private(set) var assets = PhotoAssetList()
 	/// True while a tapped asset's working image is being prepared.
 	private(set) var isPreparingSelection = false
 	/// 0...1 while an iCloud original downloads; drives a determinate bar.
@@ -25,23 +25,36 @@ final class PhotoGridViewModel: NSObject {
 	/// Set when loading the photo fails; drives a retry alert.
 	private(set) var selectionFailed = false
 
-	@ObservationIgnored private let imageManager = PHCachingImageManager()
-	@ObservationIgnored private var fetchResult: PHFetchResult<PHAsset>?
-	@ObservationIgnored private var registered = false
+	@ObservationIgnored let store: PhotoLibraryWarmStore
+	@ObservationIgnored private var changeListenerToken: UUID?
+	@ObservationIgnored private var loadGeneration: UInt64 = 0
 	@ObservationIgnored private var selectionRequestID: PHImageRequestID?
 	@ObservationIgnored private var selectionTask: Task<Void, Never>?
 	@ObservationIgnored private let isPreview: Bool
 
-	override init() {
+	init(store: PhotoLibraryWarmStore = .shared) {
+		self.store = store
 		isPreview = false
 		super.init()
+		if let (warmAuth, warmAssets) = store.cachedSnapshot() {
+			authState = warmAuth
+			assets = warmAssets
+			registerChangeListenerIfNeeded()
+		}
 	}
 
 	init(previewImages: [UIImage]) {
+		store = PhotoLibraryWarmStore()
 		authState = .full
-		assets = previewImages.map(PhotoAsset.init(previewImage:))
+		assets = PhotoAssetList(previewImages: previewImages)
 		isPreview = true
 		super.init()
+	}
+
+	deinit {
+		if let token = changeListenerToken {
+			store.removeChangeListener(token)
+		}
 	}
 
 	// MARK: - Lifecycle
@@ -51,64 +64,40 @@ final class PhotoGridViewModel: NSObject {
 		let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
 		if status == .notDetermined {
 			let granted = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-			apply(granted)
+			await apply(granted)
 		} else {
-			apply(status)
+			await apply(status)
 		}
 	}
 
-	private func apply(_ status: PHAuthorizationStatus) {
-		authState = PhotoAuthState(status)
-		guard authState.showsGrid else {
-			assets = []
+	private func apply(_ status: PHAuthorizationStatus) async {
+		loadGeneration &+= 1
+		let expectedGeneration = loadGeneration
+		let nextAuth = PhotoAuthState(status)
+		authState = nextAuth
+		guard nextAuth.showsGrid else {
+			assets = PhotoAssetList()
 			return
 		}
-		registerObserverIfNeeded()
-		reloadFetch()
+		registerChangeListenerIfNeeded()
+		let snapshot = await store.loadLibrary(for: status)
+		guard loadGeneration == expectedGeneration else { return }
+		showLatest(snapshot)
 	}
 
-	private func reloadFetch() {
-		let options = PHFetchOptions()
-		options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-		let result = PHAsset.fetchAssets(with: .image, options: options)
-		fetchResult = result
-		var items: [PhotoAsset] = []
-		items.reserveCapacity(result.count)
-		result.enumerateObjects { asset, _, _ in items.append(PhotoAsset(asset)) }
-		assets = items
+	/// Shows the store's newest photos rather than the snapshot handed over, which a later library change may have
+	/// already replaced, and never photos fetched for an access level the person has since changed.
+	private func showLatest(_ delivered: PhotoLibraryWarmStore.Snapshot) {
+		let latest = store.cachedSnapshot() ?? delivered
+		guard latest.authState == PhotoAuthState(PHPhotoLibrary.authorizationStatus(for: .readWrite)) else { return }
+		authState = latest.authState
+		assets = latest.assets
 	}
 
-	// MARK: - Thumbnails
-
-	/// Requests a grid thumbnail. Resolves on the first available image so the
-	/// grid paints quickly; PHCachingImageManager dedupes repeated requests.
-	func thumbnail(for asset: PhotoAsset, targetSize: CGSize) async -> UIImage? {
-		if let previewImage = asset.previewImage { return previewImage }
-		guard let photoAsset = asset.asset else { return nil }
-		return await withCheckedContinuation { continuation in
-			let options = PHImageRequestOptions()
-			// High-quality, exactly-sized renditions so the grid never shows a
-			// pixelated degraded placeholder (opportunistic delivers a low-res
-			// image first, which the gate would otherwise resolve on and keep).
-			options.deliveryMode = .highQualityFormat
-			options.resizeMode = .exact
-			options.isNetworkAccessAllowed = true
-			// The result handler can fire off the main thread for iCloud assets.
-			// The gate is a @MainActor box so the single-resume invariant is
-			// enforced under actor isolation rather than an unsynchronized flag.
-			let gate = ContinuationGate()
-			imageManager.requestImage(
-				for: photoAsset,
-				targetSize: targetSize,
-				contentMode: .aspectFill,
-				options: options
-			) { image, info in
-				let isFinal = !((info?[PHImageResultIsDegradedKey] as? Bool) ?? false)
-				Task { @MainActor in
-					guard gate.finish(when: image != nil || isFinal) else { return }
-					continuation.resume(returning: image)
-				}
-			}
+	private func registerChangeListenerIfNeeded() {
+		guard changeListenerToken == nil else { return }
+		changeListenerToken = store.addChangeListener { [weak self] snapshot in
+			self?.showLatest(snapshot)
 		}
 	}
 
@@ -132,7 +121,10 @@ final class PhotoGridViewModel: NSObject {
 				let takenDay =
 					PhotoCaptureDate.extractDay(from: data, now: now)
 					?? PhotoCaptureDate.fallbackDay(
-						assetCreationDate: photoAsset.creationDate, isScreenshot: photoAsset.mediaSubtypes.contains(.photoScreenshot), now: now)
+						assetCreationDate: photoAsset.creationDate,
+						isScreenshot: photoAsset.mediaSubtypes.contains(.photoScreenshot),
+						now: now
+					)
 				try Task.checkCancellation()
 				resetSelection()
 				completion(PickedPhoto(image: image, takenDay: takenDay, dateSource: .exif))
@@ -155,9 +147,10 @@ final class PhotoGridViewModel: NSObject {
 				self.selectionProgress = progress
 			}
 		}
+		let manager = store.imageManager
 		// PhotoKit calls the handler exactly once, also when the request is cancelled.
 		return try await withCheckedThrowingContinuation { continuation in
-			selectionRequestID = imageManager.requestImageDataAndOrientation(for: asset, options: options) { data, _, orientation, info in
+			selectionRequestID = manager.requestImageDataAndOrientation(for: asset, options: options) { data, _, orientation, info in
 				if let data {
 					continuation.resume(returning: (data, orientation))
 				} else if (info?[PHImageCancelledKey] as? Bool) ?? false {
@@ -173,7 +166,7 @@ final class PhotoGridViewModel: NSObject {
 	func cancelSelection() {
 		selectionTask?.cancel()
 		if let id = selectionRequestID {
-			imageManager.cancelImageRequest(id)
+			store.imageManager.cancelImageRequest(id)
 		}
 		resetSelection()
 	}
@@ -198,29 +191,5 @@ final class PhotoGridViewModel: NSObject {
 
 	func presentLimitedPicker(from viewController: UIViewController) {
 		PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: viewController)
-	}
-
-	// MARK: - Change observation
-
-	private func registerObserverIfNeeded() {
-		guard !registered else { return }
-		PHPhotoLibrary.shared().register(self)
-		registered = true
-	}
-
-	deinit {
-		if registered {
-			PHPhotoLibrary.shared().unregisterChangeObserver(self)
-		}
-	}
-}
-
-extension PhotoGridViewModel: PHPhotoLibraryChangeObserver {
-	nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
-		Task { @MainActor in
-			// Authorization may have flipped (full <-> limited) and/or the
-			// permitted asset set may have changed — re-read both.
-			apply(PHPhotoLibrary.authorizationStatus(for: .readWrite))
-		}
 	}
 }

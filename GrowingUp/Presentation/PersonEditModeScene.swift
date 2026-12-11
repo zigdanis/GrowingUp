@@ -18,6 +18,8 @@ struct PersonEditModeScene: View {
 	@FocusState private var isNameFocused: Bool
 	@Environment(\.haptics)
 	private var haptics
+	@Environment(\.displayScale)
+	private var displayScale
 
 	var body: some View {
 		@Bindable var editor = mode.editor
@@ -57,7 +59,13 @@ struct PersonEditModeScene: View {
 		.ignoresSafeArea(.container)
 		.animation(.easeOut(duration: 0.2), value: mode.popover)
 		.animation(.easeOut(duration: 0.2), value: mode.isImportingPhotos)
-		.task { await editor.load() }
+		.task {
+			if editor.photoFixtures == nil {
+				let pixels = PhotoGridMetrics.thumbnailPixels(forWidth: window.width, scale: displayScale)
+				PhotoLibraryWarmStore.shared.warmIfAuthorized(thumbnailPixels: pixels)
+			}
+			await editor.load()
+		}
 		// A new person is named first, as soon as the loaded fields take input; the photo can follow.
 		.onChange(of: editor.isLoading) { _, isLoading in
 			if !isLoading, mode.isNewPerson { isNameFocused = true }
