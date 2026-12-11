@@ -3584,7 +3584,7 @@
 			repositoryURL = "https://github.com/PostHog/posthog-ios";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 4.1.1;
+				minimumVersion = 4.2.9;
 			};
 		};
 		A7A100000000000000000036 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
