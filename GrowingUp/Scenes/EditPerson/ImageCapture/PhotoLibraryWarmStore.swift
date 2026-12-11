@@ -19,7 +19,7 @@ final class PhotoLibraryWarmStore: NSObject, @unchecked Sendable {
 	)
 	private let materializeQueue = DispatchQueue(
 		label: "pro.ziganshin.GrowingUp.photoMaterialize",
-		qos: .background
+		qos: .utility
 	)
 	private let stateLock = NSLock()
 	private var cachedAuthState: PhotoAuthState?
@@ -299,18 +299,23 @@ extension PhotoLibraryWarmStore {
 
 	/// Builds the photos' values in the background, skipping a snapshot that a newer library change already replaced.
 	private func scheduleMaterialize(_ list: PhotoAssetList) {
-		materializeQueue.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-			guard let self, withStateLock({ self.cachedAssets?.isSameSnapshot(as: list) ?? false }) else { return }
-			list.materializeInBackground()
+		materializeQueue.async { [weak self] in
+			list.materializeInBackground {
+				guard let self else { return false }
+				return self.withStateLock { self.cachedAssets?.isSameSnapshot(as: list) ?? false }
+			}
 		}
 	}
 
-	/// Under memory pressure a closed picker's photos are let go; the next opening fetches them again off the main thread.
-	/// An open picker keeps them, since its library changes arrive through this snapshot.
+	/// Under memory pressure a closed picker's photos are let go, and a prewarm fetch still running is dropped when it
+	/// lands; the next opening fetches them again off the main thread. An open or opening picker keeps them, since its
+	/// library changes arrive through this snapshot.
 	private func releaseSnapshotIfUnused() {
 		withStateLock {
-			guard changeListeners.isEmpty, inFlightGeneration == nil else { return }
+			guard changeListeners.isEmpty, pendingContinuations.isEmpty else { return }
 			generation &+= 1
+			inFlightGeneration = nil
+			inFlightAuthState = nil
 			cachedAuthState = nil
 			cachedAssets = nil
 		}

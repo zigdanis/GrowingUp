@@ -160,7 +160,7 @@ final class PhotoThumbnailLoader: @unchecked Sendable {
 					self?.decodeQueue.addOperation { [weak self] in
 						guard let self, self.currentEpoch() == epoch else { return }
 						let decoded = image.preparingForDisplay() ?? image
-						self.store(decoded, for: item, pixels: pixels, isSharp: true, from: (epoch, nil))
+						self.storePrewarmed(decoded, for: item, pixels: pixels, epoch: epoch)
 					}
 				}
 			}
@@ -175,6 +175,15 @@ final class PhotoThumbnailLoader: @unchecked Sendable {
 		return cacheEpoch
 	}
 
+	/// A prewarmed thumbnail fills only the sharp cache, keyed by revision. It has no request a cell could cancel, so it
+	/// never touches the per-photo stand-in, which a newer revision of an edited photo may already hold.
+	private func storePrewarmed(_ image: UIImage, for asset: PhotoAsset, pixels: CGFloat, epoch: UInt64) {
+		epochLock.lock()
+		defer { epochLock.unlock() }
+		guard cacheEpoch == epoch else { return }
+		sharpThumbnails.setObject(image, forKey: Self.sharpKey(asset, pixels), cost: Self.cost(of: image))
+	}
+
 	/// Caches a thumbnail unless the caches were cleared after its request started or that request was cancelled, which
 	/// also keeps a cancelled request for an older revision of an edited photo from replacing the newer one's stand-in.
 	private func store(
@@ -185,11 +194,15 @@ final class PhotoThumbnailLoader: @unchecked Sendable {
 		epochLock.lock()
 		defer { epochLock.unlock() }
 		guard cacheEpoch == request.epoch, request.token?.isCancelled != true else { return }
-		let cost = max(1, (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0))
+		let cost = Self.cost(of: image)
 		fallbackThumbnails.setObject(image, forKey: asset.id as NSString, cost: cost)
 		if isSharp {
 			sharpThumbnails.setObject(image, forKey: Self.sharpKey(asset, pixels), cost: cost)
 		}
+	}
+
+	private static func cost(of image: UIImage) -> Int {
+		max(1, (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0))
 	}
 
 	/// Exact resizing hands back images at the cell's pixel size, so nothing larger is decoded or scaled per frame.

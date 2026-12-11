@@ -60,20 +60,22 @@ struct PhotoAssetList: RandomAccessCollection, @unchecked Sendable {
 		return PhotoAsset(fetchResult.object(at: position))
 	}
 
-	/// Materializes all `PhotoAsset` values (including pre-computed `thumbnailKey`) off the main thread in one batch
-	/// so later `subscript` reads during scrolling are O(1) Swift array lookups with zero PhotoKit batch faulting.
-	func materializeInBackground() {
+	/// Builds every `PhotoAsset` value, revision key included, off the main thread so that scrolling later reads a Swift
+	/// array instead of faulting PhotoKit batches. It works in chunks and stops as soon as `shouldContinue` says a newer
+	/// snapshot replaced this one or the photos were let go.
+	func materializeInBackground(while shouldContinue: () -> Bool = { true }) {
 		guard let fetchResult, let materialized, materialized.load() == nil else { return }
 		let total = fetchResult.count
-		guard total > 0 else {
-			materialized.store([])
-			return
-		}
-		let rawAssets = fetchResult.objects(at: IndexSet(integersIn: 0..<total))
 		var built: [PhotoAsset] = []
-		built.reserveCapacity(rawAssets.count)
-		for asset in rawAssets {
-			built.append(PhotoAsset(asset))
+		built.reserveCapacity(total)
+		var start = 0
+		while start < total {
+			guard shouldContinue() else { return }
+			let end = Swift.min(start + 500, total)
+			for asset in fetchResult.objects(at: IndexSet(integersIn: start..<end)) {
+				built.append(PhotoAsset(asset))
+			}
+			start = end
 		}
 		materialized.store(built)
 	}
