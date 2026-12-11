@@ -103,8 +103,8 @@ final class PhotoGridScrollBenchmarkTests: XCTestCase {
 		}
 	}
 
-	/// Repeated fast flings down the library, as someone hunting for an old photo would do, then a pause for the
-	/// thumbnails to settle.
+	/// Bursts of fast flings, as someone hunting for an old photo would do, each followed by a pause for the thumbnails
+	/// to settle. Bursts alternate down and up so the grid never rests against either end of a large library.
 	func testFlingingThroughTheLibrary() {
 		openGrid()
 		// The first swipe up raises the half sheet to full height; the flings then scroll the grid itself.
@@ -113,7 +113,9 @@ final class PhotoGridScrollBenchmarkTests: XCTestCase {
 		attachScreenshot("before-flings")
 		for iteration in 1...5 {
 			mark("S fling \(iteration)")
-			for _ in 0..<6 { fling() }
+			for _ in 0..<6 { fling(upward: iteration.isMultiple(of: 2)) }
+			// What the person sees while the grid is still coasting: cells that are not filled yet show up here.
+			attachScreenshot("during-flings-\(iteration)")
 			sleep(2)
 			mark("E fling \(iteration)")
 			attachScreenshot("after-flings-\(iteration)")
@@ -128,23 +130,32 @@ final class PhotoGridScrollBenchmarkTests: XCTestCase {
 		sleep(1)
 		let options = XCTMeasureOptions()
 		options.iterationCount = 5
+		// Bursts alternate down and up so that no measured burst rests against the end of the library.
+		var burst = 0
+		let flings: () -> Void = {
+			burst += 1
+			for _ in 0..<5 { self.fling(upward: burst.isMultiple(of: 2)) }
+			usleep(600_000)
+		}
 		if #available(iOS 26.0, *) {
-			measure(metrics: [XCTHitchMetric(application: app), XCTClockMetric()], options: options) {
-				for _ in 0..<5 { fling() }
-				usleep(600_000)
-			}
+			measure(metrics: [XCTHitchMetric(application: app), XCTClockMetric()], options: options, block: flings)
 		} else {
-			measure(metrics: [XCTClockMetric()], options: options) {
-				for _ in 0..<5 { fling() }
-				usleep(600_000)
-			}
+			measure(metrics: [XCTClockMetric()], options: options, block: flings)
 		}
 	}
 
-	private func fling() {
-		let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-		let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
-		start.press(forDuration: 0.01, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+	/// A flick as fast as a person hunting for an old photo makes it. XCUITest's `.fast` velocity is far slower than a
+	/// real thumb, so the drag speed in points per second comes from `GU_FLING_VELOCITY`. The default makes the drag
+	/// near-instant, and on an iPhone 16 Pro six such flicks cover about 2,000 photos.
+	private func fling(upward: Bool = false) {
+		let environment = ProcessInfo.processInfo.environment
+		let velocity = environment["GU_FLING_VELOCITY"].flatMap(Double.init) ?? 800_000
+		let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+		let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+		let (start, end) = upward ? (high, low) : (low, high)
+		start.press(
+			forDuration: 0.01, thenDragTo: end, withVelocity: XCUIGestureVelocity(rawValue: velocity),
+			thenHoldForDuration: 0)
 	}
 
 	private func mark(_ label: String) {
