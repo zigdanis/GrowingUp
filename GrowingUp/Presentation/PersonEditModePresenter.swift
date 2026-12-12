@@ -27,9 +27,9 @@ final class PersonEditModePresenter {
 	/// has none, as it gets its own monogram colour only once added.
 	private(set) var showsMonogram: Bool
 	/// Where the photo sits now, rubber-banding while a pinch or drag moves it.
-	private(set) var framing = PhotoFraming.identity
+	var framing: PhotoFraming { gesture.framing }
 	/// Whether a pinch or drag is moving the photo.
-	private(set) var isFraming = false
+	var isFraming: Bool { gesture.isMoving }
 	/// Whether Done is rendering the framing and saving.
 	private(set) var isFinishing = false
 	var isTransitioningPhoto: Bool { activeTransitions > 0 }
@@ -41,8 +41,8 @@ final class PersonEditModePresenter {
 	/// Whether the session ended, as a widget link or a new session ends it: an import under way stops without a
 	/// summary, and none starts.
 	@ObservationIgnored private var isImportAbandoned = false
-	/// Where the photo rests between gestures; a gesture moves it from here.
-	private var restingFraming = PhotoFraming.identity
+	/// The photo the pinches and drags move, and where it rests between them.
+	private var gesture = PhotoFramingGesture()
 	/// Where the photo shows what the saved main picture shows, as the viewer did: Done saves nothing new from here.
 	private(set) var savedFraming = PhotoFraming.identity
 	private var unsavedReframes: Set<UUID> = []
@@ -222,7 +222,7 @@ final class PersonEditModePresenter {
 			unsavedReframes.insert(targetID)
 			guard editor.selectedPhotoID == targetID else { return }
 			savedFraming = committed
-			if !isFraming, framing == committed { restingFraming = committed }
+			if !gesture.isMoving, gesture.framing == committed { gesture.rest(at: committed) }
 		}
 		reframeCommit = task
 		await task.value
@@ -269,7 +269,7 @@ final class PersonEditModePresenter {
 	/// Takes the window's size and safe area. A photo at rest where the saved picture shows it stays there on the new
 	/// canvas; one moved since keeps covering the crop frame.
 	func updateCanvas(_ size: CGSize, safeAreaInsets: EdgeInsets) {
-		let wasReframed = restingFraming != savedFraming
+		let wasReframed = gesture.resting != savedFraming
 		canvas = size
 		self.safeAreaInsets = safeAreaInsets
 		guard isLoadedPhotoCurrent, let geometry = photo.flatMap(geometry(of:)) else { return }
@@ -278,9 +278,7 @@ final class PersonEditModePresenter {
 			restAtSavedFraming()
 			return
 		}
-		let scale = geometry.clampScale(restingFraming.scale)
-		restingFraming = PhotoFraming(scale: scale, offset: geometry.clampOffset(restingFraming.offset, scale: scale))
-		framing = restingFraming
+		gesture.settle(in: geometry)
 	}
 
 	/// Where the photo shows the region of it the saved main picture shows.
@@ -305,38 +303,22 @@ extension PersonEditModePresenter {
 
 	func drag(by translation: CGSize) {
 		guard let geometry = currentGeometry else { return }
-		isFraming = true
-		let proposed = CGSize(
-			width: restingFraming.offset.width + translation.width, height: restingFraming.offset.height + translation.height)
-		framing.offset = geometry.rubberBandOffset(proposed, scale: framing.scale)
+		gesture.drag(by: translation, in: geometry)
 	}
 
 	func endDrag() {
-		guard let geometry = currentGeometry else {
-			isFraming = false
-			return
-		}
-		framing.offset = geometry.clampOffset(framing.offset, scale: framing.scale)
-		restingFraming.offset = framing.offset
-		isFraming = false
+		guard let geometry = currentGeometry else { return gesture.stop() }
+		gesture.endDrag(in: geometry)
 	}
 
 	func magnify(by magnification: CGFloat) {
 		guard let geometry = currentGeometry else { return }
-		isFraming = true
-		framing.scale = geometry.rubberBandedScale(restingFraming.scale * magnification)
-		framing.offset = geometry.rubberBandOffset(framing.offset, scale: framing.scale)
+		gesture.magnify(by: magnification, in: geometry)
 	}
 
 	func endMagnify() {
-		guard let geometry = currentGeometry else {
-			isFraming = false
-			return
-		}
-		let scale = geometry.clampScale(framing.scale)
-		framing = PhotoFraming(scale: scale, offset: geometry.clampOffset(framing.offset, scale: scale))
-		restingFraming = framing
-		isFraming = false
+		guard let geometry = currentGeometry else { return gesture.stop() }
+		gesture.endMagnify(in: geometry)
 	}
 
 	/// Puts the photo back as the viewer showed it.
@@ -346,9 +328,7 @@ extension PersonEditModePresenter {
 	}
 
 	private func restAtSavedFraming() {
-		framing = savedFraming
-		restingFraming = savedFraming
-		isFraming = false
+		gesture.rest(at: savedFraming)
 	}
 }
 
