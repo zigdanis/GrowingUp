@@ -15,6 +15,8 @@ CLI_VERSION = '3.8.2'
 CLI_SHA256 = '2d1b118fa46960ba5e8e0cca9a6e197366905776a0ddc5a89c7d05a3908b77db'
 CLI_URL = f'https://github.com/getsentry/sentry-cli/releases/download/{CLI_VERSION}/sentry-cli-Darwin-universal'
 SETTINGS = ('SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT')
+DOWNLOAD_SECONDS = 300
+UPLOAD_SECONDS = 600  # The cloud step's own timeout is ten minutes.
 
 
 class SymbolsSkipped(Exception):
@@ -26,8 +28,8 @@ def download_cli(directory):
     if platform.system() != 'Darwin':
         raise RuntimeError('sentry-cli ' + CLI_VERSION + ' is pinned for macOS only; upload symbols from a Mac')
     path = Path(directory) / 'sentry-cli'
-    result = subprocess.run(['curl', '-sSL', '--fail', '--retry', '3', '-o', str(path), CLI_URL],
-                            capture_output=True, text=True)
+    result = subprocess.run(['curl', '-sSL', '--fail', '--retry', '3', '--max-time', str(DOWNLOAD_SECONDS),
+                             '-o', str(path), CLI_URL], capture_output=True, text=True)
     if result.returncode:
         raise RuntimeError('Could not download sentry-cli ' + CLI_VERSION + ': ' + result.stderr.strip())
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -50,7 +52,13 @@ def upload(dsyms, settings):
         cli = download_cli(directory)
         # The token travels only in the child's environment, never in arguments or output.
         env = {**os.environ, **{name: settings[name].strip() for name in SETTINGS}}
-        result = subprocess.run([str(cli), 'debug-files', 'upload', '--wait', str(dsyms)], env=env)
+        # An inherited SENTRY_ALLOW_FAILURE would make a failed upload exit 0 and look uploaded.
+        env.pop('SENTRY_ALLOW_FAILURE', None)
+        try:
+            result = subprocess.run([str(cli), 'debug-files', 'upload', '--wait', str(dsyms)], env=env,
+                                    timeout=UPLOAD_SECONDS)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f'sentry-cli debug-files upload did not finish in {UPLOAD_SECONDS} seconds') from None
     if result.returncode:
         raise RuntimeError(f'sentry-cli debug-files upload failed with exit code {result.returncode}')
 
