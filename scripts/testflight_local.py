@@ -8,8 +8,11 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
+
+import sentry_symbols
 
 ROOT = Path(__file__).resolve().parents[1]
 # Release credentials live only in Danis's SOPS vault (zigdanis/secrets), decrypted in memory
@@ -17,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 VAULT = Path.home() / 'workspace/home/secrets'
 ASC_KEY_FILE = VAULT / 'growingup/asc-api-key.json'
 MATCH_PASSWORD_FILE = VAULT / 'growingup/match-password'
+# An organization token of denis-ganshin with org:ci, like the testflight environment's SENTRY_AUTH_TOKEN.
+SENTRY_TOKEN_FILE = VAULT / 'growingup/sentry-auth-token'
 STATE = Path.home() / 'Library/Application Support/GrowingUp/releases'
 BUNDLE_PATH = Path.home() / '.local/share/growingup/bundle'
 
@@ -114,6 +119,36 @@ def release_file_lock(directory):
         yield lock.fileno()
 
 
+def release_dsyms(release_id):
+    return STATE / release_id / 'GrowingUp.xcarchive' / 'dSYMs'
+
+
+def upload_symbols(release_id, api):
+    """Upload a local release's dSYMs to Sentry exactly as the cloud release does; raise on any gap."""
+    if not SENTRY_TOKEN_FILE.exists():
+        raise RuntimeError(f'No Sentry upload token: add an org:ci token of denis-ganshin to the vault as {SENTRY_TOKEN_FILE}')
+    variables = {item['name']: item['value'] for item in api('environments/testflight/variables')['variables']}
+    settings = {'SENTRY_AUTH_TOKEN': vault_read(SENTRY_TOKEN_FILE), 'SENTRY_ORG': variables.get('SENTRY_ORG', ''),
+                'SENTRY_PROJECT': variables.get('SENTRY_PROJECT', '')}
+    try:
+        sentry_symbols.upload(release_dsyms(release_id), settings)
+    except sentry_symbols.SymbolsSkipped as skipped:
+        raise RuntimeError(str(skipped)) from None
+    print(f'Uploaded debug symbols of local release {release_id} to Sentry', flush=True)
+
+
+def upload_release_symbols(release_id, api):
+    """A build that reached Apple keeps its release; a missing upload is loud and says how to finish it."""
+    if not release_dsyms(release_id).is_dir():
+        return
+    try:
+        upload_symbols(release_id, api)
+    except (RuntimeError, OSError, KeyError, ValueError) as error:
+        print(f'\nWARNING: debug symbols were NOT uploaded to Sentry, so crashes from this build stay unsymbolicated.'
+              f'\nReason: {error}\nThe dSYMs are kept in {release_dsyms(release_id)}.'
+              f'\nUpload them with: scripts/testflight symbols {release_id}\n', file=sys.stderr, flush=True)
+
+
 @contextmanager
 def credentials(api):
     if platform.system() != 'Darwin':
@@ -202,6 +237,9 @@ def run_local(operation, source_sha, version, notes, api, release_id=None):
                     finally:
                         if not remembered:
                             remember_recorded_release(directory, release_id, run_id)
+                # Like the cloud release, symbols go up whenever this attempt archived, even if distribution failed.
+                if operation in ('deploy', 'resume'):
+                    upload_release_symbols(release_id, api)
                 if code:
                     followup = f'; resume release {release_id} after fixing the cause' if operation != 'check' else ''
                     raise RuntimeError(f'Local {operation} stopped. Inspect {log_path}{followup}.')

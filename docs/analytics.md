@@ -126,9 +126,16 @@ SHA-256 before running it. It needs, in the `testflight` environment:
 - secret `SENTRY_AUTH_TOKEN`, an organization token of `denis-ganshin` (`org:ci`);
 - variables `SENTRY_ORG` (`denis-ganshin`) and `SENTRY_PROJECT` (`apple-ios`).
 
-Without them it prints a skip notice and the release continues. A build released from a Mac
-(`scripts/testflight deploy local`) does not upload symbols; upload them by hand with
-`sentry-cli debug-files upload --wait PATH/GrowingUp.xcarchive/dSYMs`.
+Without them it prints a skip notice and the release continues.
+
+A build released from a Mac (`scripts/testflight deploy local`, or `resume local`) uploads its dSYMs
+the same way, with the same pinned `sentry-cli` (`scripts/sentry_symbols.py` holds the version and
+checksum for both). It reads `SENTRY_ORG` and `SENTRY_PROJECT` from the `testflight` environment and
+the token from the SOPS vault, `growingup/sentry-auth-token` (an `org:ci` organization token of
+`denis-ganshin`, like the GitHub secret). A failed or impossible upload never fails a release that
+reached Apple, but it ends with a warning naming the cause and the kept dSYMs. Retry it with
+`scripts/testflight symbols RELEASE_ID`, which uploads the dSYMs of a local release's archive in
+`~/Library/Application Support/GrowingUp/releases/RELEASE_ID/`.
 
 ## App Store privacy
 

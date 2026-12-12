@@ -261,7 +261,7 @@ def prepare_notes(source):
 
 def unified_main(argv):
     """Explicit target interface; the old cloud invocations remain compatible below."""
-    from testflight_local import run_local, setup_local, last_local_id
+    from testflight_local import run_local, setup_local, last_local_id, upload_symbols
 
     parser = argparse.ArgumentParser(description='Prepare and deploy GrowingUp to TestFlight locally or in GitHub Actions.')
     sub = parser.add_subparsers(dest='operation', required=True)
@@ -269,6 +269,8 @@ def unified_main(argv):
     generate.add_argument('--source', help='source ref (default: the current branch, pushed)')
     setup = sub.add_parser('setup', help='One-time setup')
     setup.add_argument('target', choices=['local', 'cloud'])
+    symbols = sub.add_parser('symbols', help="Upload a local release's kept dSYMs to Sentry")
+    symbols.add_argument('release_id', nargs='?', help='local release ID (default: the latest local release)')
     for operation in ('check', 'deploy', 'archive', 'status', 'resume', 'update-notes'):
         command = sub.add_parser(operation)
         command.add_argument('target', choices=['local', 'cloud'])
@@ -287,6 +289,12 @@ def unified_main(argv):
             setup_local()
         else:
             readiness()
+        return
+    if args.operation == 'symbols':
+        release_id = args.release_id or last_local_id()
+        if not release_id.isdecimal():
+            raise ValueError('Release ID must be numeric')
+        upload_symbols(release_id, api)
         return
 
     release_id = getattr(args, 'release_id', None)
@@ -344,7 +352,7 @@ def main():
         args = parser.parse_args(argv)
         print(json.dumps(cloud_progress(args.run_id), indent=2))
         return
-    if (not argv or argv[0] in ('--help', '-h', 'setup', 'check', 'archive', 'update-notes')
+    if (not argv or argv[0] in ('--help', '-h', 'setup', 'check', 'archive', 'update-notes', 'symbols')
             or (argv[0] == 'notes' and (len(argv) == 1 or argv[1].startswith('--')))
             or (argv[0] in ('deploy', 'status', 'resume')
                 and (len(argv) == 1 or argv[1] in ('local', 'cloud') or argv[1].startswith('-')))):
