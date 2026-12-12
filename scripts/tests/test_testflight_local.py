@@ -129,6 +129,16 @@ class UnifiedCommandTests(unittest.TestCase):
             generate.assert_called_once_with('new')
 
 
+    def test_symbols_command_uploads_a_named_or_latest_local_release_without_dispatching(self):
+        for argv, expected in ((['symbols', '1796161231979442000'], '1796161231979442000'), (['symbols'], '77')):
+            with (self.subTest(argv=argv), patch.object(sys, 'argv', ['testflight.py', *argv]),
+                  patch.object(local, 'last_local_id', return_value='77'),
+                  patch.object(local, 'upload_symbols') as upload, patch.object(commands, 'gh') as gh):
+                commands.main()
+            self.assertEqual((expected, commands.api), upload.call_args.args)
+            gh.assert_not_called()
+
+
 class LocalExecutorTests(unittest.TestCase):
     def test_failed_attempt_keeps_previous_latest_until_reservation(self):
         for failure in ('credentials', 'bundle', 'source', 'preflight', 'after-reservation'):
@@ -235,6 +245,79 @@ class LocalExecutorTests(unittest.TestCase):
             self.assertNotIn(secret, (result.parent / 'deploy.log').read_text())
             self.assertIn('[REDACTED]', (result.parent / 'deploy.log').read_text())
             self.assertEqual(['git', 'worktree', 'remove', '--force', env['RELEASE_SOURCE_DIR']], calls[-1])
+
+    def run_lane(self, directory, operation, code, archived=True):
+        """Run one local lane whose Fastlane run optionally archives dSYMs, with symbols upload recorded."""
+        class Process:
+            stdout = io.StringIO('Fastlane\n')
+            def wait(self):
+                return code
+
+        def start_process(*args, **kwargs):
+            if archived:
+                (Path(kwargs['env']['RELEASE_TEMP']) / 'GrowingUp.xcarchive/dSYMs/GrowingUp.app.dSYM').mkdir(parents=True)
+            return Process()
+
+        @contextlib.contextmanager
+        def credentials(api):
+            yield {}, []
+
+        with (patch.object(local, 'STATE', Path(directory)), patch.object(local, 'credentials', credentials),
+              patch.object(local.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')),
+              patch.object(local.subprocess, 'Popen', side_effect=start_process),
+              patch.object(local, 'upload_symbols') as upload, contextlib.redirect_stdout(io.StringIO())):
+            try:
+                local.run_local(operation, 'a' * 40, '2.2.0', {}, 'api', release_id='5000')
+            except RuntimeError:
+                pass
+        return upload
+
+    def test_archived_deploy_or_resume_uploads_symbols_even_when_distribution_failed(self):
+        for operation, code, archived, expected in (('deploy', 0, True, True), ('deploy', 1, True, True),
+                                                    ('resume', 0, True, True), ('deploy', 1, False, False),
+                                                    ('archive', 0, True, False), ('status', 0, True, False)):
+            with self.subTest(operation=operation, code=code, archived=archived), tempfile.TemporaryDirectory() as directory:
+                upload = self.run_lane(directory, operation, code, archived)
+                self.assertEqual([(('5000', 'api'),)] if expected else [], [(c.args,) for c in upload.call_args_list])
+
+    def test_missing_symbols_upload_warns_with_the_retry_command_but_keeps_the_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / '42/GrowingUp.xcarchive/dSYMs').mkdir(parents=True)
+            with (patch.object(local, 'STATE', Path(directory)),
+                  patch.object(local, 'SENTRY_TOKEN_FILE', Path(directory) / 'absent-token'),
+                  contextlib.redirect_stderr(io.StringIO()) as error):
+                local.upload_release_symbols('42', None)
+            message = error.getvalue()
+            self.assertIn('NOT uploaded to Sentry', message)
+            self.assertIn('absent-token', message)
+            self.assertIn('scripts/testflight symbols 42', message)
+            self.assertIn(str(Path(directory) / '42/GrowingUp.xcarchive/dSYMs'), message)
+
+    def test_symbols_upload_uses_vault_token_and_testflight_environment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            token_file = Path(directory) / 'sentry-auth-token'
+            token_file.write_text('encrypted')
+            variables = {'variables': [{'name': 'SENTRY_ORG', 'value': 'org'}, {'name': 'SENTRY_PROJECT', 'value': 'proj'}]}
+            paths = []
+
+            def api(path):
+                paths.append(path)
+                return variables
+
+            with (patch.object(local, 'STATE', Path(directory)), patch.object(local, 'SENTRY_TOKEN_FILE', token_file),
+                  patch.object(local, 'vault_read', return_value='token\n') as read,
+                  patch.object(local.sentry_symbols, 'upload') as upload, contextlib.redirect_stdout(io.StringIO())):
+                local.upload_symbols('42', api)
+            read.assert_called_once_with(token_file)
+            self.assertEqual(['environments/testflight/variables'], paths)
+            self.assertEqual((Path(directory) / '42/GrowingUp.xcarchive/dSYMs',
+                              {'SENTRY_AUTH_TOKEN': 'token\n', 'SENTRY_ORG': 'org', 'SENTRY_PROJECT': 'proj'}),
+                             upload.call_args.args)
+            with (patch.object(local, 'STATE', Path(directory)), patch.object(local, 'SENTRY_TOKEN_FILE', token_file),
+                  patch.object(local, 'vault_read', return_value='token'),
+                  patch.object(local.sentry_symbols, 'upload', side_effect=local.sentry_symbols.SymbolsSkipped('no dSYMs'))):
+                with self.assertRaisesRegex(RuntimeError, 'no dSYMs'):
+                    local.upload_symbols('42', api)
 
     def test_non_macos_setup_has_clear_cloud_alternative(self):
         with patch.object(local.platform, 'system', return_value='Linux'):
