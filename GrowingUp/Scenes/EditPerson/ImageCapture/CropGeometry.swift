@@ -137,6 +137,12 @@ struct CropGeometry {
 		min(max(proposed, minScale), Self.maxZoom)
 	}
 
+	/// The nearest framing within the allowed zoom that keeps the frame covered.
+	func clamp(_ framing: PhotoFraming) -> PhotoFraming {
+		let scale = clampScale(framing.scale)
+		return PhotoFraming(scale: scale, offset: clampOffset(framing.offset, scale: scale))
+	}
+
 	/// Like `clampOffset`, but allows overscroll; the spring snaps it back.
 	func rubberBandOffset(_ proposed: CGSize, scale: CGFloat) -> CGSize {
 		let bounds = offsetBounds(scale: scale)
@@ -173,8 +179,7 @@ struct CropGeometry {
 	/// Where the picture opens before anyone frames it: aspect-filling the canvas, centred, as far as the covered frame
 	/// allows.
 	var centredFraming: PhotoFraming {
-		let scale = clampScale(1)
-		return PhotoFraming(scale: scale, offset: clampOffset(.zero, scale: scale))
+		clamp(.identity)
 	}
 
 	/// The source pixels inside the crop frame at `scale` and `offset`, kept within the picture.

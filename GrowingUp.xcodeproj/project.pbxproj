@@ -322,6 +322,7 @@
 		49014C88F47E9291AB258979 /* CameraSourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109650B3B0BDCD1BF9DB420F /* CameraSourceTests.swift */; };
 		2013D3B4B5746AC033831D87 /* WorkingImageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 109645F67F6E710500D9E8DA /* WorkingImageTests.swift */; };
 		CAE3BF5D998385F7E42130E9 /* CropGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13B2472DEDED8AA1F6F1251C /* CropGeometryTests.swift */; };
+		1C49F62D46C218CA6C84DAF2 /* PhotoFramingGestureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A454A9172E3A422C37A4DDE /* PhotoFramingGestureTests.swift */; };
 		D79B1FA4CC4BAF4EFD81052D /* LibraryPhotoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 733345772DBB81791242CE33 /* LibraryPhotoTests.swift */; };
 		ED19DF0909F386F20AD5CAC3 /* PhotoCropTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED19F7990D20FD632466DD45 /* PhotoCropTests.swift */; };
 		4B866129B9E8A09A937A05AB /* GlassButtonChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE08344E54D8D6A00AD87C95 /* GlassButtonChrome.swift */; };
@@ -437,6 +438,7 @@
 		26849D0E39AE485B17B073B5 /* PersonEditModePresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C9A5373C33DD1C7E42F58B /* PersonEditModePresenter.swift */; };
 		0579BC523E214B06803F45C2 /* PersonEditPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A872F082138E548E7CFB42 /* PersonEditPopover.swift */; };
 		13DEE217C1C1F4484954606D /* PhotoFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35D37B08C2A4AE5A4864CA8A /* PhotoFraming.swift */; };
+		73E221003903933FBA93E748 /* PhotoFramingGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB234C4B7583C2BCF643A00B /* PhotoFramingGesture.swift */; };
 		BF47FBDEE87F417E84DC68F1 /* BirthdayStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1303536429A34F2CB9827E7E /* BirthdayStatus.swift */; };
 		B60000000000000000000002 /* LockScreenText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000001 /* LockScreenText.swift */; };
 		B60000000000000000000004 /* LockScreenSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000003 /* LockScreenSchedule.swift */; };
@@ -897,6 +899,7 @@
 		109650B3B0BDCD1BF9DB420F /* CameraSourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSourceTests.swift; sourceTree = "<group>"; };
 		109645F67F6E710500D9E8DA /* WorkingImageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkingImageTests.swift; sourceTree = "<group>"; };
 		13B2472DEDED8AA1F6F1251C /* CropGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropGeometryTests.swift; sourceTree = "<group>"; };
+		8A454A9172E3A422C37A4DDE /* PhotoFramingGestureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFramingGestureTests.swift; sourceTree = "<group>"; };
 		733345772DBB81791242CE33 /* LibraryPhotoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryPhotoTests.swift; sourceTree = "<group>"; };
 		ED19F7990D20FD632466DD45 /* PhotoCropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCropTests.swift; sourceTree = "<group>"; };
 		12E7C3C28D10E4DA16EF2EFC /* AVAuthorizationStatus+ImageCapture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "AVAuthorizationStatus+ImageCapture.swift"; sourceTree = "<group>"; };
@@ -1054,6 +1057,7 @@
 		A4C9A5373C33DD1C7E42F58B /* PersonEditModePresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonEditModePresenter.swift; sourceTree = "<group>"; };
 		D7A872F082138E548E7CFB42 /* PersonEditPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonEditPopover.swift; sourceTree = "<group>"; };
 		35D37B08C2A4AE5A4864CA8A /* PhotoFraming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFraming.swift; sourceTree = "<group>"; };
+		BB234C4B7583C2BCF643A00B /* PhotoFramingGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoFramingGesture.swift; sourceTree = "<group>"; };
 		1303536429A34F2CB9827E7E /* BirthdayStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BirthdayStatus.swift; sourceTree = "<group>"; };
 		B60000000000000000000001 /* LockScreenText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenText.swift; sourceTree = "<group>"; };
 		B60000000000000000000003 /* LockScreenSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenSchedule.swift; sourceTree = "<group>"; };
@@ -2023,6 +2027,7 @@
 				A4C9A5373C33DD1C7E42F58B /* PersonEditModePresenter.swift */,
 				D7A872F082138E548E7CFB42 /* PersonEditPopover.swift */,
 				35D37B08C2A4AE5A4864CA8A /* PhotoFraming.swift */,
+				BB234C4B7583C2BCF643A00B /* PhotoFramingGesture.swift */,
 				898315CCC5CACED1D6D6CB1D /* PhotoRequest.swift */,
 				C06E07DA0B4BE73B535C04EF /* SceneConfigurator.swift */,
 				E29B222597C1FE57A6B87BC8 /* PreservedDataPresenter.swift */,
@@ -2057,6 +2062,7 @@
 				109650B3B0BDCD1BF9DB420F /* CameraSourceTests.swift */,
 				109645F67F6E710500D9E8DA /* WorkingImageTests.swift */,
 				13B2472DEDED8AA1F6F1251C /* CropGeometryTests.swift */,
+				8A454A9172E3A422C37A4DDE /* PhotoFramingGestureTests.swift */,
 				733345772DBB81791242CE33 /* LibraryPhotoTests.swift */,
 				ED19F7990D20FD632466DD45 /* PhotoCropTests.swift */,
 				FCDA430231D9EC3F788EBBF1 /* PhotoCaptureDateTests.swift */,
@@ -2650,6 +2656,7 @@
 				49014C88F47E9291AB258979 /* CameraSourceTests.swift in Sources */,
 				2013D3B4B5746AC033831D87 /* WorkingImageTests.swift in Sources */,
 				CAE3BF5D998385F7E42130E9 /* CropGeometryTests.swift in Sources */,
+				1C49F62D46C218CA6C84DAF2 /* PhotoFramingGestureTests.swift in Sources */,
 				D79B1FA4CC4BAF4EFD81052D /* LibraryPhotoTests.swift in Sources */,
 				ED19DF0909F386F20AD5CAC3 /* PhotoCropTests.swift in Sources */,
 				095DEC46226772FE00E74C13 /* EditPersonUseCaseSpy.swift in Sources */,
@@ -2920,6 +2927,7 @@
 				26849D0E39AE485B17B073B5 /* PersonEditModePresenter.swift in Sources */,
 				0579BC523E214B06803F45C2 /* PersonEditPopover.swift in Sources */,
 				13DEE217C1C1F4484954606D /* PhotoFraming.swift in Sources */,
+				73E221003903933FBA93E748 /* PhotoFramingGesture.swift in Sources */,
 				AD9C29AA3E3817E33857FC69 /* PhotoRequest.swift in Sources */,
 				4D2BEC8DA453018BAC2FE4FA /* SceneConfigurator.swift in Sources */,
 				CD3D3CEECDC2248C4817DBB6 /* PreservedDataPresenter.swift in Sources */,

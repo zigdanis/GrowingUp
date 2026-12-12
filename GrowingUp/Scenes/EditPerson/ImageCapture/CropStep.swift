@@ -24,10 +24,7 @@ struct CropStep: View {
 	/// Source pixel dimensions, used to map the on-screen frame back to pixels.
 	let pixelSize: CGSize
 
-	@State private var scale: CGFloat = 1
-	@State private var lastScale: CGFloat = 1
-	@State private var offset: CGSize = .zero
-	@State private var lastOffset: CGSize = .zero
+	@State private var gesture = PhotoFramingGesture()
 	@State private var containerSize: CGSize = .zero
 	@State private var safeInsets = EdgeInsets()
 	@State private var isGesturing = false
@@ -70,7 +67,7 @@ struct CropStep: View {
 						.simultaneousGesture(zoomGesture)
 						.accessibilityElement(children: .ignore)
 						.accessibilityLabel(Text("Selected photo"))
-						.accessibilityValue(Text(Double(scale), format: .percent.precision(.fractionLength(0))))
+						.accessibilityValue(Text(Double(gesture.framing.scale), format: .percent.precision(.fractionLength(0))))
 						.accessibilityIdentifier("crop.photo")
 						.onAppear { updateContainer(proxy.size, insets: safeArea.safeAreaInsets) }
 						.onChange(of: proxy.size) { _, size in updateContainer(size, insets: safeArea.safeAreaInsets) }
@@ -103,22 +100,16 @@ struct CropStep: View {
 		containerSize = full
 		safeInsets = insets
 		let geometry = geometry(in: full, insets: insets)
+		var framing = gesture.framing
 		// The first layout opens on the region framed before.
 		if !isPlaced, full.width > 0, full.height > 0 {
 			isPlaced = true
 			if let initialCrop {
-				let framing = geometry.framing(showing: initialCrop)
-				scale = framing.scale
-				offset = framing.offset
+				framing = geometry.framing(showing: initialCrop)
 			}
 		}
 		// A resized window (e.g. an iPhone Duo folding) can need more zoom to keep the circular frame covered.
-		let settledScale = geometry.clampScale(scale)
-		let settled = geometry.clampOffset(offset, scale: settledScale)
-		scale = settledScale
-		lastScale = settledScale
-		offset = settled
-		lastOffset = settled
+		gesture.rest(at: geometry.clamp(framing))
 	}
 
 	// MARK: - Layers
@@ -138,8 +129,8 @@ struct CropStep: View {
 		return Image(uiImage: source)
 			.resizable()
 			.frame(width: display.width, height: display.height)
-			.scaleEffect(scale)
-			.offset(offset)
+			.scaleEffect(gesture.framing.scale)
+			.offset(gesture.framing.offset)
 			// Pin the footprint to the screen, clip overflow (offset 0 == aspect-fill, which the clamp assumes).
 			.frame(width: containerSize.width, height: containerSize.height)
 			.clipped()
@@ -225,7 +216,7 @@ struct CropStep: View {
 		haptics.play(.cropConfirmed)
 		isFinishing = true
 		Task {
-			onComplete(await output(container: containerSize, insets: safeInsets, scale: scale, offset: offset))
+			onComplete(await output(container: containerSize, insets: safeInsets, scale: gesture.framing.scale, offset: gesture.framing.offset))
 		}
 	}
 
@@ -245,21 +236,13 @@ struct CropStep: View {
 		DragGesture()
 			.onChanged { value in
 				isGesturing = true
-				let raw = CGSize(
-					width: lastOffset.width + value.translation.width,
-					height: lastOffset.height + value.translation.height
-				)
-				offset = geometry.rubberBandOffset(raw, scale: scale)
-				let clamped = geometry.clampOffset(raw, scale: scale)
-				feelEdge(overshoot: max(abs(raw.width - clamped.width), abs(raw.height - clamped.height)), hitBy: $dragHitEdge)
+				feelEdge(overshoot: gesture.drag(by: value.translation, in: geometry), hitBy: $dragHitEdge)
 			}
 			.onEnded { _ in
 				dragHitEdge = false
-				let settled = geometry.clampOffset(offset, scale: scale)
 				withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-					offset = settled
+					gesture.endDrag(in: geometry)
 				}
-				lastOffset = settled
 				isGesturing = false
 			}
 	}
@@ -268,24 +251,13 @@ struct CropStep: View {
 		MagnifyGesture()
 			.onChanged { value in
 				isGesturing = true
-				let rawScale = lastScale * value.magnification
-				let newScale = geometry.rubberBandedScale(rawScale)
-				scale = newScale
-				offset = geometry.rubberBandOffset(offset, scale: newScale)
-				// A scale past its limit moves the picture's edges by half the size it gains or loses.
-				let display = geometry.displaySize
-				feelEdge(overshoot: abs(rawScale - geometry.clampScale(rawScale)) * max(display.width, display.height) / 2, hitBy: $pinchHitEdge)
+				feelEdge(overshoot: gesture.magnify(by: value.magnification, in: geometry), hitBy: $pinchHitEdge)
 			}
 			.onEnded { _ in
 				pinchHitEdge = false
-				let settledScale = geometry.clampScale(scale)
-				let settledOffset = geometry.clampOffset(offset, scale: settledScale)
 				withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-					scale = settledScale
-					offset = settledOffset
+					gesture.endMagnify(in: geometry)
 				}
-				lastScale = settledScale
-				lastOffset = settledOffset
 				isGesturing = false
 			}
 	}
