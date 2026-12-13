@@ -48,8 +48,8 @@ struct MosaicOrder {
 		return reordered
 	}
 
-	/// `people` with the person `id` moved `offset` places along the mosaic, past the tile of `leavingID`, which keeps its
-	/// place; nil when nothing moves.
+	/// `people` with the person `id` moved `offset` places along the mosaic; the tile of `leavingID` does not count as a
+	/// place, and a leaving person cannot move. Nil when nothing moves.
 	static func shifting(_ id: UUID, by offset: Int, in people: [Person], leavingID: UUID?) -> [Person]? {
 		let staying = people.filter { $0.id != leavingID }
 		guard let index = staying.firstIndex(where: { $0.id == id }) else { return nil }

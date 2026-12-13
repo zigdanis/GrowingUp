@@ -20,7 +20,7 @@ final class MosaicOrderTests: XCTestCase {
 		XCTAssertNil(MosaicOrder.moving(UUID(), to: 0, in: people))
 	}
 
-	func testShiftingMovesPastALeavingTileThatKeepsItsPlace() {
+	func testShiftingSkipsTheLeavingTileAndNeverMovesIt() {
 		XCTAssertEqual(MosaicOrder.shifting(ids[0], by: 1, in: people, leavingID: ids[1])?.map(\.id), [ids[1], ids[2], ids[0], ids[3]])
 		XCTAssertEqual(MosaicOrder.shifting(ids[3], by: -9, in: people, leavingID: nil)?.map(\.id), [ids[3], ids[0], ids[1], ids[2]])
 		XCTAssertNil(MosaicOrder.shifting(ids[3], by: 1, in: people, leavingID: nil))
