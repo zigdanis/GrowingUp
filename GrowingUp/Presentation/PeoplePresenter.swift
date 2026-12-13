@@ -36,8 +36,8 @@ final class PeoplePresenter {
 	var timeTravelDock = TimeTravelDockState.closed
 	/// The latest order being stored; each save waits for the one before, so the store ends in the last order shown.
 	@ObservationIgnored private var orderSave: Task<Void, Error>?
-	/// The `displayOrder` of each person as the store holds it, which a failed save puts the mosaic back to.
-	@ObservationIgnored private var storedOrders: [UUID: Int] = [:]
+	/// The order the store holds, which a failed save puts the mosaic back to.
+	@ObservationIgnored private var storedOrder = MosaicOrder(storedIn: [])
 	private var pendingWidgetID: UUID?
 	private var pendingWidgetIndex: Int?
 	private var pendingEmptyWidgetLink = false
@@ -135,27 +135,15 @@ final class PeoplePresenter {
 	/// Moves the person with `id` to `index` of the mosaic while reordering, such as under a dragged tile; `saveOrder()`
 	/// then stores the new order. A removed person's tile that is still leaving stays where it is.
 	func move(_ id: UUID, to index: Int) {
-		guard isReordering, id != leavingID else { return }
-		place(id, at: index)
+		guard isReordering, id != leavingID, let reordered = MosaicOrder.moving(id, to: index, in: persons) else { return }
+		persons = reordered
 	}
 
 	/// Moves the person with `id` `offset` places along the mosaic, as VoiceOver's "Move earlier" and "Move later" do on
 	/// a tile; unlike a drag it needs no reordering. `saveOrder()` then stores the new order. A removed person's tile that
 	/// is still leaving stays where it is, and the others move past it.
 	func shift(_ id: UUID, by offset: Int) {
-		let staying = persons.filter { $0.id != leavingID }
-		guard let index = staying.firstIndex(where: { $0.id == id }) else { return }
-		let neighbour = staying[min(max(index + offset, 0), staying.count - 1)].id
-		guard let destination = persons.firstIndex(where: { $0.id == neighbour }) else { return }
-		place(id, at: destination)
-	}
-
-	private func place(_ id: UUID, at index: Int) {
-		guard let source = persons.firstIndex(where: { $0.id == id }) else { return }
-		let destination = min(max(index, 0), persons.count - 1)
-		guard source != destination else { return }
-		var reordered = persons
-		reordered.insert(reordered.remove(at: source), at: destination)
+		guard let reordered = MosaicOrder.shifting(id, by: offset, in: persons, leavingID: leavingID) else { return }
 		persons = reordered
 	}
 
@@ -168,15 +156,13 @@ final class PeoplePresenter {
 		let order = staying.map(\.id)
 		guard order != staying.sorted().map(\.id) else { return }
 		// The people take their new places at once, so a change saved meanwhile keeps them where they are shown.
-		for (place, index) in persons.indices.filter({ persons[$0].id != leavingID }).enumerated() {
-			persons[index].displayOrder = place + 1
-		}
+		persons = MosaicOrder.numbering(persons, leavingID: leavingID)
 		let previous = orderSave
 		let save = Task { [weak self, reorderUseCase = configurator.reorderUseCase] in
 			_ = await previous?.result
 			try await reorderUseCase.reorder(order)
 			// Noted as part of the save, so a newer save that fails finds every order stored before it.
-			for (index, id) in order.enumerated() { self?.storedOrders[id] = index + 1 }
+			self?.storedOrder.noteStored(order: order)
 		}
 		orderSave = save
 		do {
@@ -186,10 +172,7 @@ final class PeoplePresenter {
 		} catch {
 			guard orderSave == save else { return }
 			// Saves are all or nothing and run in turn, so the store holds the order of the last one that succeeded.
-			for index in persons.indices {
-				persons[index].displayOrder = storedOrders[persons[index].id] ?? persons[index].displayOrder
-			}
-			persons.sort()
+			persons = storedOrder.restoringStored(persons)
 			self.error = SceneError(error)
 			configurator.analytics.report(AnalyticsFailure(operation: "save_order", error: error))
 		}
@@ -284,7 +267,7 @@ final class PeoplePresenter {
 			if let previous, let session, let opened = session.person, opened.isOnWidget == session.isOnWidget {
 				person.isOnWidget = previous.isOnWidget
 			}
-			storedOrders[person.id] = person.displayOrder
+			storedOrder.noteStored(person)
 			if let index = persons.firstIndex(where: { $0.id == person.id }) {
 				persons[index] = person
 			} else {
@@ -299,7 +282,7 @@ final class PeoplePresenter {
 			if ownsNavigation { selectedID = person.id }
 		case .removed(let person):
 			configurator.noteSetback()
-			storedOrders[person.id] = nil
+			storedOrder.forget(person.id)
 			// Back on the mosaic, where the missing tile shows what was removed; a neighbour's page would hide it. A viewer
 			// a widget link opened on the removed person closes too, as nothing is left to show.
 			if isViewing, ownsNavigation || selectedID == person.id {
@@ -343,7 +326,7 @@ extension PeoplePresenter {
 		case .success(let loaded):
 			hasLoadedPeople = true
 			persons = loaded.sorted()
-			storedOrders = Dictionary(persons.map { ($0.id, $0.displayOrder) }, uniquingKeysWith: { first, _ in first })
+			storedOrder = MosaicOrder(storedIn: persons)
 			configurator.analytics.update(AnalyticsContext(people: persons))
 			selectWidgetPerson()
 			if pendingEmptyWidgetLink { followEmptyWidgetLink() }
@@ -366,7 +349,7 @@ extension PeoplePresenter {
 		guard !added.isEmpty else { return }
 		hasLoadedPeople = true
 		persons = (persons + added).sorted()
-		for person in added { storedOrders[person.id] = person.displayOrder }
+		for person in added { storedOrder.noteStored(person) }
 		configurator.analytics.update(AnalyticsContext(people: storedPersons))
 	}
 }
