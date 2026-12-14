@@ -41,22 +41,6 @@ extension PersonEditModePresenter {
 		TimeTravelFormat.shortPhotoDate(precision: .age, takenDay: nil, ageYears: years, locale: locale, calendar: calendar)
 	}
 
-	var photoAges: ClosedRange<Int> { 0...editor.maximumPhotoAge }
-
-	var earliestPhotoDay: CalendarDay { editor.birthDay.adding(months: -10) }
-
-	var photoYears: ClosedRange<Int> { earliestPhotoDay.year...editor.photoToday.year }
-
-	func startingAge(of draft: PersonPhotoDraft) -> Int {
-		if let years = draft.ageYears { return min(max(years, photoAges.lowerBound), photoAges.upperBound) }
-		let birth = editor.birthDay
-		guard let anchor = draft.photo.anchorDay(birthday: birth), anchor > birth else {
-			return photoAges.lowerBound
-		}
-		let years = calendar.dateComponents([.year], from: editor.birthday, to: anchor.endOfDay(in: calendar)).year ?? 0
-		return min(max(years, photoAges.lowerBound), photoAges.upperBound)
-	}
-
 	func showPhotoDate() {
 		guard let id = editor.selectedPhotoID else { return }
 		show(.photoDate(id))

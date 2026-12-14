@@ -18,12 +18,10 @@ extension PersonEditorPresenter {
 
 	var photoSlotsLeft: Int { max(0, Constants.photosPerPersonLimit - photos.count) }
 
-	var photoToday: CalendarDay { CalendarDay(date: maximumBirthday, calendar: calendar) }
-
 	var birthDay: CalendarDay { CalendarDay(date: birthday, calendar: calendar) }
 
-	var maximumPhotoAge: Int {
-		max(0, calendar.dateComponents([.year], from: birthday, to: photoToday.endOfDay(in: calendar)).year ?? 0)
+	var photoDates: PhotoDateRange {
+		PhotoDateRange(birthday: birthday, today: CalendarDay(date: maximumBirthday, calendar: calendar), calendar: calendar)
 	}
 
 	func addPhoto(_ framed: FramedPhoto, from source: ImageCaptureSource) {

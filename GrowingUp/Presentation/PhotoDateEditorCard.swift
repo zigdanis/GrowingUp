@@ -18,8 +18,9 @@ struct PhotoDateEditorCard: View {
 		let draft = mode.editor.photos.first { $0.id == photoID }
 		let dated = draft?.precision ?? .none
 		_precision = State(initialValue: dated == .none ? .day : dated)
-		_monthGridYear = State(initialValue: Self.clamped(draft?.takenDay?.year ?? mode.editor.photoToday.year, to: mode.photoYears))
-		_selectedAge = State(initialValue: draft.map(mode.startingAge(of:)) ?? mode.photoAges.lowerBound)
+		let dates = mode.editor.photoDates
+		_monthGridYear = State(initialValue: dates.clampedYear(draft?.takenDay?.year ?? dates.today.year))
+		_selectedAge = State(initialValue: draft.map(dates.startingAge(of:)) ?? dates.ages.lowerBound)
 	}
 
 	var body: some View {
@@ -48,7 +49,7 @@ struct PhotoDateEditorCard: View {
 			.accessibilityIdentifier("editor.photoDate.precision")
 			.onChange(of: precision) { _, newValue in
 				guard newValue == .age, draft.precision != .age else { return }
-				selectedAge = mode.startingAge(of: draft)
+				selectedAge = mode.editor.photoDates.startingAge(of: draft)
 			}
 			Group {
 				switch precision {
@@ -83,7 +84,7 @@ struct PhotoDateEditorCard: View {
 					haptics.play(.selectionChanged)
 					mode.editor.setPhotoDate(id: photoID, precision: .day, takenDay: recorded, ageYears: nil)
 					precision = .day
-					monthGridYear = Self.clamped(recorded.year, to: mode.photoYears)
+					monthGridYear = mode.editor.photoDates.clampedYear(recorded.year)
 				}
 				.accessibilityIdentifier("editor.photoDate.useExif")
 			}
@@ -102,15 +103,12 @@ struct PhotoDateEditorCard: View {
 
 	private func days(_ draft: PersonPhotoDraft) -> some View {
 		let calendar = mode.calendar
-		let today = mode.editor.photoToday
-		let earliest = mode.earliestPhotoDay
+		let dates = mode.editor.photoDates
+		let today = dates.today
 		let selection = Binding<Date>(
-			get: {
-				let shown = (draft.precision == .day ? draft.takenDay : nil) ?? draft.exifDay ?? today
-				return min(max(shown, earliest), today).startOfDay(in: calendar)
-			},
+			get: { dates.shownDay(of: draft).startOfDay(in: calendar) },
 			set: { mode.editor.setPhotoDate(id: photoID, precision: .day, takenDay: CalendarDay(date: $0, calendar: calendar), ageYears: nil) })
-		let range = earliest.startOfDay(in: calendar)...today.endOfDay(in: calendar)
+		let range = dates.earliestDay.startOfDay(in: calendar)...today.endOfDay(in: calendar)
 		return VStack(spacing: 8) {
 			DatePicker("Day", selection: selection, in: range, displayedComponents: .date)
 				.datePickerStyle(.graphical)
@@ -129,9 +127,8 @@ struct PhotoDateEditorCard: View {
 	}
 
 	private func months(_ draft: PersonPhotoDraft) -> some View {
-		let today = mode.editor.photoToday
-		let earliest = mode.earliestPhotoDay
-		let years = mode.photoYears
+		let dates = mode.editor.photoDates
+		let years = dates.years
 		let formatter = DateFormatter()
 		formatter.locale = locale
 		let symbols: [String] = formatter.shortStandaloneMonthSymbols
@@ -156,7 +153,7 @@ struct PhotoDateEditorCard: View {
 					choice(symbols[month - 1], isSelected: isSelected) {
 						mode.editor.setPhotoDate(id: photoID, precision: .month, takenDay: day, ageYears: nil)
 					}
-					.disabled(day > today || CalendarDay(year: earliest.year, month: earliest.month, day: 1) > day)
+					.disabled(!dates.allowsMonth(month, of: monthGridYear))
 				}
 			}
 		}
@@ -167,7 +164,7 @@ struct PhotoDateEditorCard: View {
 		ScrollViewReader { proxy in
 			ScrollView {
 				LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-					ForEach(Array(mode.photoYears.reversed()), id: \.self) { year in
+					ForEach(Array(mode.editor.photoDates.years.reversed()), id: \.self) { year in
 						choice(String(year), isSelected: draft.precision == .year && draft.takenDay?.year == year) {
 							mode.editor.setPhotoDate(id: photoID, precision: .year, takenDay: CalendarDay(year: year, month: 1, day: 1), ageYears: nil)
 						}
@@ -186,14 +183,14 @@ struct PhotoDateEditorCard: View {
 
 	private func ages(_ draft: PersonPhotoDraft) -> some View {
 		let selection = Binding<Int>(
-			get: { Self.clamped(draft.precision == .age ? draft.ageYears ?? selectedAge : selectedAge, to: mode.photoAges) },
+			get: { mode.editor.photoDates.clampedAge(draft.precision == .age ? draft.ageYears ?? selectedAge : selectedAge) },
 			set: { years in
 				selectedAge = years
 				mode.editor.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: years)
 			})
 		return VStack(spacing: 8) {
 			Picker("Age", selection: selection) {
-				ForEach(Array(mode.photoAges), id: \.self) { years in
+				ForEach(Array(mode.editor.photoDates.ages), id: \.self) { years in
 					Text(mode.ageChoice(years)).tag(years)
 				}
 			}
@@ -210,10 +207,6 @@ struct PhotoDateEditorCard: View {
 				.accessibilityIdentifier("editor.photoDate.setAge")
 			}
 		}
-	}
-
-	private static func clamped(_ value: Int, to range: ClosedRange<Int>) -> Int {
-		min(max(value, range.lowerBound), range.upperBound)
 	}
 
 	private func choice(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
