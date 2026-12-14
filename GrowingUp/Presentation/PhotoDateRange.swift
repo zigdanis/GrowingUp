@@ -7,10 +7,16 @@ struct PhotoDateRange {
 	let birthday: Date
 	let today: CalendarDay
 	let calendar: Calendar
+	let birthDay: CalendarDay
+	let earliestDay: CalendarDay
 
-	var birthDay: CalendarDay { CalendarDay(date: birthday, calendar: calendar) }
-
-	var earliestDay: CalendarDay { birthDay.adding(months: -10) }
+	init(birthday: Date, today: CalendarDay, calendar: Calendar) {
+		self.birthday = birthday
+		self.today = today
+		self.calendar = calendar
+		birthDay = CalendarDay(date: birthday, calendar: calendar)
+		earliestDay = birthDay.adding(months: -10)
+	}
 
 	var years: ClosedRange<Int> { earliestDay.year...today.year }
 
