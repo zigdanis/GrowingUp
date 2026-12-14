@@ -191,10 +191,10 @@ final class PersonEditModeTimelineTests: XCTestCase {
 	func testTheDateCardReachesBeforeBirthStartsTheAgeWheelAndClearsADate() async throws {
 		let mode = await framedMode()
 		let birth = mode.editor.birthDay
-		XCTAssertEqual(mode.earliestPhotoDay, birth.adding(months: -10), "An ultrasound can be dated")
-		XCTAssertEqual(mode.photoYears.lowerBound, birth.adding(months: -10).year)
+		XCTAssertEqual(mode.editor.photoDates.earliestDay, birth.adding(months: -10), "An ultrasound can be dated")
+		XCTAssertEqual(mode.editor.photoDates.years.lowerBound, birth.adding(months: -10).year)
 		let dated = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
-		XCTAssertEqual(mode.startingAge(of: dated), 3, "Dated June 2021, born March 2018")
+		XCTAssertEqual(mode.editor.photoDates.startingAge(of: dated), 3, "Dated June 2021, born March 2018")
 
 		mode.editor.setPhotoDate(id: earlier.id, precision: .none, takenDay: nil, ageYears: nil)
 
@@ -202,7 +202,7 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		XCTAssertFalse(cleared.isDated)
 		XCTAssertEqual(cleared.source, .unspecified)
 		XCTAssertNil(cleared.takenDay)
-		XCTAssertEqual(mode.startingAge(of: cleared), 0, "An undated photo starts at the youngest age")
+		XCTAssertEqual(mode.editor.photoDates.startingAge(of: cleared), 0, "An undated photo starts at the youngest age")
 	}
 
 	func testTheAgeWheelStopsAtTheCurrentAge() async throws {
@@ -210,7 +210,7 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		person.birthday = Calendar.current.date(byAdding: DateComponents(year: -7, month: -1), to: Date())!
 		let mode = makeMode(person: person)
 		await mode.editor.load()
-		XCTAssertEqual(mode.photoAges, 0...7)
+		XCTAssertEqual(mode.editor.photoDates.ages, 0...7)
 	}
 
 	func testAPhotoDatedByAgeNamesTheAgeOnce() async throws {
@@ -231,9 +231,9 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		person.birthday = Date()
 		let mode = makeMode(person: person)
 		await mode.editor.load()
-		XCTAssertEqual(mode.photoAges, 0...0)
+		XCTAssertEqual(mode.editor.photoDates.ages, 0...0)
 		let undated = try XCTUnwrap(mode.editor.photos.first)
-		XCTAssertEqual(mode.startingAge(of: undated), 0)
+		XCTAssertEqual(mode.editor.photoDates.startingAge(of: undated), 0)
 	}
 
 	private func framedMode(loadOriginal: ((PersonImage) async throws -> UIImage)? = nil) async -> PersonEditModePresenter {
