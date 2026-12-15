@@ -7,3 +7,5 @@
 **Widget link**: the link a widget opens in the app, either to one person (by ID, or by place on older widgets) or to add someone when nobody is pinned.
 
 **Photo date range**: the dates a person's photo can be given: any day from ten months before birth up to today, or an age from under a year up to the person's current age.
+
+**Widget picture**: the round picture of a person on the widgets. It is framed from one photo and stands only while that photo is the person's latest; otherwise the widgets show the latest photo's portrait.

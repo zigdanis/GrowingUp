@@ -87,16 +87,13 @@ extension PersonEditorPresenter {
 	func removePhoto(id: UUID) {
 		timeline.remove(id, birthday: birthDay, calendar: calendar)
 		analytics.track(.photoRemoved)
-		guard photos.isEmpty else { return }
-		widgetImage = nil
-		widgetPhotoID = nil
+		if photos.isEmpty { widgetDraft.clear() }
 	}
 
 	@discardableResult
 	func reframePhoto(id: UUID, framed: FramedPhoto) -> Bool {
 		guard let reframed = photos.first(where: { $0.id == id }) else { return false }
-		// A widget picture that is just this photo's portrait follows its new framing.
-		if widgetImage?.id == reframed.appImage.id { widgetPhotoID = nil }
+		widgetDraft.portraitWillChange(of: reframed)
 		timeline.update(id) { draft in
 			draft.keepAppImageAsOriginal()
 			draft.appImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
@@ -105,10 +102,7 @@ extension PersonEditorPresenter {
 	}
 
 	func widgetCropStart(photoSize: CGSize) -> PhotoCrop? {
-		guard let primary = primaryPhoto else { return nil }
-		if widgetPhotoID == primary.id, let crop = widgetImage?.crop { return crop }
-		let main = primary.originalImage == nil ? PhotoCrop.whole : primary.appImage.crop ?? .whole
-		return WidgetPictureDeriver.crop(centredIn: main, ofPhotoSized: photoSize)
+		primaryPhoto.map { widgetDraft.cropStart(primary: $0, photoSize: photoSize) }
 	}
 
 	func loadPrimaryFramingSource() async -> UIImage? {
@@ -135,8 +129,7 @@ extension PersonEditorPresenter {
 			removePhoto(id: selected.id)
 		} else {
 			analytics.track(.photoRemoved)
-			widgetImage = nil
-			widgetPhotoID = nil
+			widgetDraft.clear()
 		}
 	}
 
@@ -144,8 +137,7 @@ extension PersonEditorPresenter {
 		if let primary = primaryPhoto {
 			timeline.update(primary.id) { $0.keepAppImageAsOriginal() }
 		}
-		widgetImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
-		widgetPhotoID = primaryPhotoID
+		widgetDraft.frame(framed, from: primaryPhotoID)
 	}
 
 	/// The photo both pictures are framed from at its full size, loaded from storage when it was saved earlier; `nil`

@@ -20,8 +20,9 @@ final class PersonEditorPresenter {
 	var celebratesBirthdays: Bool
 	var timeline: PhotoTimelineDraft
 	var appImage: PersonImage? { timeline.selected?.appImage }
-	var widgetImage: PersonImage?
-	var widgetPhotoID: UUID?
+	var widgetDraft: WidgetPictureDraft
+	/// The widget picture as stored or framed; `widgetPicture` is the one that gets saved.
+	var widgetImage: PersonImage? { widgetDraft.image }
 	/// The photo as it was picked; nil for a photo picked before originals were kept, until it is first framed again.
 	var originalImage: PersonImage? { timeline.selected?.originalImage }
 	/// The alert the edit mode shows; every one also tells `onError`, as no moment after one is a good one to ask for a
@@ -64,8 +65,7 @@ final class PersonEditorPresenter {
 		isOnWidget = person?.isOnWidget ?? false
 		celebratesBirthdays = person?.celebratesBirthdays ?? true
 		timeline = PhotoTimelineDraft(person: person)
-		widgetImage = PersonImage(id: person?.widgetPicId, crop: person?.widgetPicCrop)
-		widgetPhotoID = person?.photo(on: nil)?.id
+		widgetDraft = WidgetPictureDraft(person: person)
 		self.addUseCase = addUseCase
 		self.editUseCase = editUseCase
 		self.removeUseCase = removeUseCase
@@ -128,11 +128,7 @@ final class PersonEditorPresenter {
 			celebratesBirthdays: celebratesBirthdays, photos: timeline.photos)
 	}
 
-	var widgetPicture: PersonImage? {
-		guard let primary = primaryPhoto else { return widgetPhotoID == nil ? widgetImage : nil }
-		guard primary.id != widgetPhotoID else { return widgetImage }
-		return PersonImage(id: primary.appImage.id, uiImage: primary.appImage.uiImage)
-	}
+	var widgetPicture: PersonImage? { widgetDraft.picture(primary: primaryPhoto) }
 
 	private func updateBirthday(day: Date, hour: Int, minute: Int, second: Int) {
 		guard let date = calendar.date(bySettingHour: hour, minute: minute, second: second, of: day) else { return }
