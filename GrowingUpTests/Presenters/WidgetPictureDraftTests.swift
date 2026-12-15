@@ -56,10 +56,13 @@ final class WidgetPictureDraftTests: XCTestCase {
 	}
 
 	func testClearingLeavesNoPictureAndNoPhoto() {
-		var draft = WidgetPictureDraft(person: .createPerson())
+		let person = Person.createPerson()
+		let primary = PersonPhotoDraft(person.photos[0])
+		var draft = WidgetPictureDraft(person: person)
 		draft.clear()
 		XCTAssertNil(draft.image)
 		XCTAssertNil(draft.picture(primary: nil))
+		XCTAssertEqual(draft.picture(primary: primary)?.id, primary.appImage.id, "The photo's portrait takes over")
 	}
 
 	private func photo() -> PersonPhotoDraft {
