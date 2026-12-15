@@ -27,15 +27,12 @@ struct LightweightPhotoPreviewView: View {
 	}
 
 	var body: some View {
-		NavigationStack {
-			PhotoGridView(viewModel: photoModel, onPicked: onPicked)
-				.background(Color(.secondarySystemBackground))
-				.overlay(alignment: .bottom) {
-					PhotoPreviewControls(onBack: onBack, onAllPhotos: onAllPhotos)
-						.background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
-				}
-				.toolbar(.hidden, for: .navigationBar)
-		}
+		PhotoGridView(viewModel: photoModel, onPicked: onPicked)
+			.background(Color(.secondarySystemBackground))
+			.overlay(alignment: .bottom) {
+				PhotoPreviewControls(onBack: onBack, onAllPhotos: onAllPhotos)
+					.background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
+			}
 	}
 }
 
