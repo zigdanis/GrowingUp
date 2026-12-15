@@ -372,6 +372,7 @@
 		BC25D01BED8E56ED655941C6 /* PeoplePresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449ED61637164BFF288A6770 /* PeoplePresenter.swift */; };
 		A7C0FFEE0000000000000012 /* MosaicOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000011 /* MosaicOrder.swift */; };
 		A7C0FFEE0000000000000022 /* PhotoDateRange.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000021 /* PhotoDateRange.swift */; };
+		A7C0FFEE0000000000000032 /* WidgetPictureDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000031 /* WidgetPictureDraft.swift */; };
 		BE3F519DD38840924A4AED64 /* AgeWidgetProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 137D448D5CF902A194D9AA4E /* AgeWidgetProvider.swift */; };
 		C164EA21CBC065FBBD387762 /* GrowingUpWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7018955E31694F6F80D6537D /* GrowingUpWidget.swift */; };
 		C2901A135EC494E10D02145E /* SwiftUIPresenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C321C8BA47F991AF815F47 /* SwiftUIPresenterTests.swift */; };
@@ -468,6 +469,7 @@
 		ED1844113AB9605B329116D0 /* PeopleReorderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED181AF0FF489C49F6BD2E3E /* PeopleReorderingTests.swift */; };
 		A7C0FFEE0000000000000014 /* MosaicOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000013 /* MosaicOrderTests.swift */; };
 		A7C0FFEE0000000000000024 /* PhotoDateRangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000023 /* PhotoDateRangeTests.swift */; };
+		A7C0FFEE0000000000000034 /* WidgetPictureDraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000033 /* WidgetPictureDraftTests.swift */; };
 		956346B8A61F7E3E21A65559 /* WidgetPeoplePresenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C44780334BF7A2ECAFE6CE0D /* WidgetPeoplePresenterTests.swift */; };
 		0C4CF8D641DA6DD20936D7EC /* AgeTicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0015B5F413251C88922327A /* AgeTicker.swift */; };
 		143A6954D1AF60E981AF5572 /* BirthdayCountdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C792696F087ADD48137C6CD /* BirthdayCountdown.swift */; };
@@ -924,6 +926,7 @@
 		449ED61637164BFF288A6770 /* PeoplePresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PeoplePresenter.swift; sourceTree = "<group>"; };
 		A7C0FFEE0000000000000011 /* MosaicOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MosaicOrder.swift; sourceTree = "<group>"; };
 		A7C0FFEE0000000000000021 /* PhotoDateRange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDateRange.swift; sourceTree = "<group>"; };
+		A7C0FFEE0000000000000031 /* WidgetPictureDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPictureDraft.swift; sourceTree = "<group>"; };
 		44CBA49908C60651E19B76C4 /* WidgetPerson.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPerson.swift; sourceTree = "<group>"; };
 		B60000000000000000000005 /* WidgetPersonLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPersonLoader.swift; sourceTree = "<group>"; };
 		B60000000000000000000008 /* LockScreenEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenEntry.swift; sourceTree = "<group>"; };
@@ -1091,6 +1094,7 @@
 		ED181AF0FF489C49F6BD2E3E /* PeopleReorderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleReorderingTests.swift; sourceTree = "<group>"; };
 		A7C0FFEE0000000000000013 /* MosaicOrderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MosaicOrderTests.swift; sourceTree = "<group>"; };
 		A7C0FFEE0000000000000023 /* PhotoDateRangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDateRangeTests.swift; sourceTree = "<group>"; };
+		A7C0FFEE0000000000000033 /* WidgetPictureDraftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPictureDraftTests.swift; sourceTree = "<group>"; };
 		C44780334BF7A2ECAFE6CE0D /* WidgetPeoplePresenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPeoplePresenterTests.swift; sourceTree = "<group>"; };
 		A0015B5F413251C88922327A /* AgeTicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgeTicker.swift; sourceTree = "<group>"; };
 		6C792696F087ADD48137C6CD /* BirthdayCountdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BirthdayCountdown.swift; sourceTree = "<group>"; };
@@ -1820,6 +1824,7 @@
 				ED181AF0FF489C49F6BD2E3E /* PeopleReorderingTests.swift */,
 				A7C0FFEE0000000000000013 /* MosaicOrderTests.swift */,
 				A7C0FFEE0000000000000023 /* PhotoDateRangeTests.swift */,
+				A7C0FFEE0000000000000033 /* WidgetPictureDraftTests.swift */,
 				C44780334BF7A2ECAFE6CE0D /* WidgetPeoplePresenterTests.swift */,
 				D9E9E7278C11D3886028F995 /* AmbientPaletteTests.swift */,
 				EA5A27707E689AF159A2DDBE /* MosaicGridLayoutTests.swift */,
@@ -1940,6 +1945,7 @@
 				449ED61637164BFF288A6770 /* PeoplePresenter.swift */,
 				A7C0FFEE0000000000000011 /* MosaicOrder.swift */,
 				A7C0FFEE0000000000000021 /* PhotoDateRange.swift */,
+				A7C0FFEE0000000000000031 /* WidgetPictureDraft.swift */,
 				7800E32C26A4A7FD4B7434ED /* PeopleScene.swift */,
 				EFBD821034AEA36F94E33220 /* HomeCornerButton.swift */,
 				2C63CD3D4F67C842AD0FF357 /* PreservedDataView.swift */,
@@ -2704,6 +2710,7 @@
 				ED1844113AB9605B329116D0 /* PeopleReorderingTests.swift in Sources */,
 				A7C0FFEE0000000000000014 /* MosaicOrderTests.swift in Sources */,
 				A7C0FFEE0000000000000024 /* PhotoDateRangeTests.swift in Sources */,
+				A7C0FFEE0000000000000034 /* WidgetPictureDraftTests.swift in Sources */,
 				956346B8A61F7E3E21A65559 /* WidgetPeoplePresenterTests.swift in Sources */,
 				8030B1ABAA016F36DEB899FE /* AmbientPaletteTests.swift in Sources */,
 				20CC3A6582FFD5AA6C0D0C14 /* MosaicGridLayoutTests.swift in Sources */,
@@ -2836,6 +2843,7 @@
 				BC25D01BED8E56ED655941C6 /* PeoplePresenter.swift in Sources */,
 				A7C0FFEE0000000000000012 /* MosaicOrder.swift in Sources */,
 				A7C0FFEE0000000000000022 /* PhotoDateRange.swift in Sources */,
+				A7C0FFEE0000000000000032 /* WidgetPictureDraft.swift in Sources */,
 				C87931BC22CD54809B6D8A06 /* PeopleScene.swift in Sources */,
 				26851528EB15B0530A3A53AF /* HomeCornerButton.swift in Sources */,
 				FFBC268A358F522BB8367C99 /* PreservedDataView.swift in Sources */,
