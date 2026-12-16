@@ -17,8 +17,7 @@ extension PersonEditModePresenter {
 		let birth = editor.birthDay
 		guard let anchor = draft.photo.anchorDay(birthday: birth) else { return nil }
 		guard anchor >= birth else { return String(localized: "Before birth", locale: locale) }
-		let age = AgeSummary(birthday: editor.birthday, now: anchor.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
-		return age.primary.localizedString(locale: locale)
+		return TimeTravelFormat.age(of: editor.birthday, on: anchor, calendar: calendar).primary.localizedString(locale: locale)
 	}
 
 	func isPrimary(_ draft: PersonPhotoDraft) -> Bool {
