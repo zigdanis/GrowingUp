@@ -37,6 +37,11 @@ enum TimeTravelFormat {
 		AgeSummary(birthday: start.startOfDay(in: calendar), now: end.startOfDay(in: calendar), finestUnit: .days, calendar: calendar)
 	}
 
+	/// The age reached by the end of `day`, in whole days, so a birthday counts from its start whatever the time of birth.
+	static func age(of birthday: Date, on day: CalendarDay, calendar: Calendar) -> AgeSummary {
+		AgeSummary(birthday: birthday, now: day.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
+	}
+
 	static func photoDate(
 		precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?, locale: Locale, calendar: Calendar
 	) -> String? {
@@ -77,8 +82,7 @@ enum TimeTravelFormat {
 				precision: photo.precision, takenDay: photo.takenDay, ageYears: photo.ageYears, locale: locale, calendar: calendar)
 		case .day:
 			guard let day = photo.takenDay else { return nil }
-			let age = AgeSummary(birthday: person.birthday, now: day.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
-			return age.primary.localizedString(locale: locale)
+			return age(of: person.birthday, on: day, calendar: calendar).primary.localizedString(locale: locale)
 		}
 	}
 
