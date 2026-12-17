@@ -42,15 +42,14 @@ enum TimeTravelFormat {
 		AgeSummary(birthday: birthday, now: day.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
 	}
 
-	static func photoDate(
-		precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?, locale: Locale, calendar: Calendar
-	) -> String? {
-		switch precision {
+	static func photoDate(_ photoDate: PhotoDate, locale: Locale, calendar: Calendar) -> String? {
+		let takenDay = photoDate.takenDay
+		switch photoDate.precision {
 		case .day: return takenDay.map { date($0, locale: locale, calendar: calendar) }
 		case .month: return takenDay.map { monthYear($0, locale: locale, calendar: calendar) }
 		case .year: return takenDay.map { String($0.year) }
 		case .age:
-			return ageYears.map { years in
+			return photoDate.ageYears.map { years in
 				guard years > 0 else { return String(localized: "under a year old", locale: locale) }
 				return String(localized: "at \(AgeUnitValue(value: years, unit: .years).localizedString(locale: locale))", locale: locale)
 			}
@@ -58,10 +57,8 @@ enum TimeTravelFormat {
 		}
 	}
 
-	static func shortPhotoDate(
-		precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?, locale: Locale, calendar: Calendar
-	) -> String {
-		switch (precision, takenDay, ageYears) {
+	static func shortPhotoDate(_ photoDate: PhotoDate, locale: Locale, calendar: Calendar) -> String {
+		switch (photoDate.precision, photoDate.takenDay, photoDate.ageYears) {
 		case (.day, let day?, _), (.month, let day?, _): return shortMonthYear(day, locale: locale, calendar: calendar)
 		case (.year, let day?, _): return String(day.year)
 		case (.age, _, let years?) where years > 0: return AgeUnitValue(value: years, unit: .years).localizedString(locale: locale)
@@ -78,8 +75,7 @@ enum TimeTravelFormat {
 		case .none:
 			return nil
 		case .month, .year, .age:
-			return shortPhotoDate(
-				precision: photo.precision, takenDay: photo.takenDay, ageYears: photo.ageYears, locale: locale, calendar: calendar)
+			return shortPhotoDate(photo.date, locale: locale, calendar: calendar)
 		case .day:
 			guard let day = photo.takenDay else { return nil }
 			return age(of: person.birthday, on: day, calendar: calendar).primary.localizedString(locale: locale)

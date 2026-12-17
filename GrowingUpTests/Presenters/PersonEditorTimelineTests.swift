@@ -33,7 +33,7 @@ final class PersonEditorTimelineTests: XCTestCase {
 		XCTAssertEqual(editor.primaryPhotoID, latest.id, "An earlier photo never takes the latest one's place")
 		XCTAssertEqual(editor.orderedPhotos.map(\.id), [earlier, latest.id])
 
-		editor.setPhotoDate(id: earlier, precision: .year, takenDay: day(2025, 1, 1), ageYears: nil)
+		editor.setPhotoDate(id: earlier, to: .year(2025))
 		XCTAssertEqual(editor.primaryPhotoID, earlier, "Dated later by hand, it becomes the latest")
 		XCTAssertEqual(editor.widgetPicture?.id, editor.primaryPhoto?.appImage.id, "and the widget picture follows it")
 		XCTAssertEqual(editor.photos.first { $0.id == earlier }?.source, .manual)
@@ -115,7 +115,7 @@ final class PersonEditorTimelineTests: XCTestCase {
 		let editor = await newPersonEditor()
 		editor.addPhoto(framed(), from: .photos)
 		let id = try XCTUnwrap(editor.selectedPhotoID)
-		editor.setPhotoDate(id: id, precision: .age, takenDay: nil, ageYears: 3)
+		editor.setPhotoDate(id: id, to: .age(3))
 		let dated = editor.photos.first { $0.id == id }
 		XCTAssertEqual(dated?.precision, .age)
 		XCTAssertEqual(dated?.ageYears, 3)

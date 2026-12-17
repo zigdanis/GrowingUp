@@ -36,21 +36,10 @@ public struct PersonPhoto: Codable, Equatable, Hashable, Sendable, Identifiable 
 		self.addedAt = addedAt
 	}
 
+	public var date: PhotoDate { PhotoDate(precision: precision, takenDay: takenDay, ageYears: ageYears) }
+
 	public func anchorDay(birthday: CalendarDay) -> CalendarDay? {
-		switch precision {
-		case .day:
-			return takenDay
-		case .month:
-			return takenDay.map { taken in
-				taken.year == birthday.year && taken.month == birthday.month ? birthday : CalendarDay(year: taken.year, month: taken.month, day: 1)
-			}
-		case .year:
-			return takenDay.map { taken in taken.year == birthday.year ? birthday : CalendarDay(year: taken.year, month: 1, day: 1) }
-		case .age:
-			return ageYears.map { birthday.adding(years: $0) }
-		case .none:
-			return nil
-		}
+		date.anchorDay(birthday: birthday)
 	}
 
 	public func effectiveDay(birthday: CalendarDay, calendar: Calendar = .current) -> CalendarDay {

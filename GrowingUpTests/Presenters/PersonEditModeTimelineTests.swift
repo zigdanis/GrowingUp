@@ -121,7 +121,7 @@ final class PersonEditModeTimelineTests: XCTestCase {
 			return self.image()
 		})
 		await mode.selectPhoto(earlier.id)
-		mode.editor.setPhotoDate(id: earlier.id, precision: .day, takenDay: CalendarDay(year: 2025, month: 1, day: 1), ageYears: nil)
+		mode.editor.setPhotoDate(id: earlier.id, to: .day(CalendarDay(year: 2025, month: 1, day: 1)))
 		XCTAssertEqual(mode.editor.primaryPhotoID, earlier.id)
 		let shown = try XCTUnwrap(mode.photo)
 		loads = []
@@ -196,7 +196,7 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		let dated = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
 		XCTAssertEqual(mode.editor.photoDates.startingAge(of: dated), 3, "Dated June 2021, born March 2018")
 
-		mode.editor.setPhotoDate(id: earlier.id, precision: .none, takenDay: nil, ageYears: nil)
+		mode.editor.setPhotoDate(id: earlier.id, to: .undated)
 
 		let cleared = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
 		XCTAssertFalse(cleared.isDated)
@@ -215,13 +215,13 @@ final class PersonEditModeTimelineTests: XCTestCase {
 
 	func testAPhotoDatedByAgeNamesTheAgeOnce() async throws {
 		let mode = await framedMode()
-		mode.editor.setPhotoDate(id: earlier.id, precision: .age, takenDay: nil, ageYears: 0)
+		mode.editor.setPhotoDate(id: earlier.id, to: .age(0))
 		let baby = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
 		XCTAssertEqual(mode.dateText(of: baby), "under a year old")
 		XCTAssertEqual(mode.summaryText(of: baby), "under a year old", "The age is the date, not said twice")
 		XCTAssertEqual(mode.ageChoice(0), "Under 1")
 		XCTAssertEqual(mode.ageChoice(3), "3 years")
-		mode.editor.setPhotoDate(id: earlier.id, precision: .age, takenDay: nil, ageYears: 3)
+		mode.editor.setPhotoDate(id: earlier.id, to: .age(3))
 		let atThree = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
 		XCTAssertEqual(mode.summaryText(of: atThree), "at 3 years")
 	}
