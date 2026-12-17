@@ -44,7 +44,7 @@ struct PhotoDateRange {
 	/// when it is undated or dated before birth.
 	func startingAge(of draft: PersonPhotoDraft) -> Int {
 		if let years = draft.ageYears { return clampedAge(years) }
-		guard let anchor = draft.photo.anchorDay(birthday: birthDay), anchor > birthDay else { return ages.lowerBound }
+		guard let anchor = draft.date.anchorDay(birthday: birthDay), anchor > birthDay else { return ages.lowerBound }
 		return clampedAge(completedYears(on: anchor))
 	}
 

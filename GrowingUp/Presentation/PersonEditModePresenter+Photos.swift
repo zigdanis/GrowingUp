@@ -3,19 +3,17 @@ import Foundation
 
 extension PersonEditModePresenter {
 	func dateText(of draft: PersonPhotoDraft) -> String? {
-		TimeTravelFormat.photoDate(
-			precision: draft.precision, takenDay: draft.takenDay, ageYears: draft.ageYears, locale: locale, calendar: calendar)
+		TimeTravelFormat.photoDate(draft.date, locale: locale, calendar: calendar)
 	}
 
 	func caption(of draft: PersonPhotoDraft) -> String {
-		TimeTravelFormat.shortPhotoDate(
-			precision: draft.precision, takenDay: draft.takenDay, ageYears: draft.ageYears, locale: locale, calendar: calendar)
+		TimeTravelFormat.shortPhotoDate(draft.date, locale: locale, calendar: calendar)
 	}
 
 	func ageText(of draft: PersonPhotoDraft) -> String? {
 		guard draft.precision != .age else { return nil }
 		let birth = editor.birthDay
-		guard let anchor = draft.photo.anchorDay(birthday: birth) else { return nil }
+		guard let anchor = draft.date.anchorDay(birthday: birth) else { return nil }
 		guard anchor >= birth else { return String(localized: "Before birth", locale: locale) }
 		return TimeTravelFormat.age(of: editor.birthday, on: anchor, calendar: calendar).primary.localizedString(locale: locale)
 	}
@@ -37,7 +35,7 @@ extension PersonEditModePresenter {
 	}
 
 	func ageChoice(_ years: Int) -> String {
-		TimeTravelFormat.shortPhotoDate(precision: .age, takenDay: nil, ageYears: years, locale: locale, calendar: calendar)
+		TimeTravelFormat.shortPhotoDate(.age(years), locale: locale, calendar: calendar)
 	}
 
 	func showPhotoDate() {

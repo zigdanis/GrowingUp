@@ -188,8 +188,7 @@ final class OverviewPresenter {
 	private func photoCaption(person: Person) -> String {
 		if let laterPhotoLabel { return String(localized: "Photo · \(laterPhotoLabel)", locale: locale) }
 		guard let photo = person.photo(withPicture: activePhotoID),
-			let taken = TimeTravelFormat.photoDate(
-				precision: photo.precision, takenDay: photo.takenDay, ageYears: photo.ageYears, locale: locale, calendar: calendar)
+			let taken = TimeTravelFormat.photoDate(photo.date, locale: locale, calendar: calendar)
 		else { return "" }
 		return String(localized: "Photo · \(taken)", locale: locale)
 	}

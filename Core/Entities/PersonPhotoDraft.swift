@@ -46,7 +46,16 @@ public struct PersonPhotoDraft: Equatable, Sendable, Identifiable {
 			takenDay: takenDay, ageYears: ageYears, source: source, exifDay: exifDay, addedAt: addedAt)
 	}
 
-	public var isDated: Bool { precision != .none }
+	public var date: PhotoDate {
+		get { PhotoDate(precision: precision, takenDay: takenDay, ageYears: ageYears) }
+		set {
+			precision = newValue.precision
+			takenDay = newValue.takenDay
+			ageYears = newValue.ageYears
+		}
+	}
+
+	public var isDated: Bool { date.isDated }
 
 	public mutating func keepAppImageAsOriginal() {
 		guard originalImage == nil else { return }

@@ -79,10 +79,10 @@ struct PhotoDateEditorCard: View {
 
 	private func dateActions(_ draft: PersonPhotoDraft) -> some View {
 		HStack(spacing: 16) {
-			if let recorded = draft.exifDay, !(draft.precision == .day && draft.takenDay == recorded) {
+			if let recorded = draft.exifDay, !draft.date.isDay(recorded) {
 				Button("Use photo date") {
 					haptics.play(.selectionChanged)
-					mode.editor.setPhotoDate(id: photoID, precision: .day, takenDay: recorded, ageYears: nil)
+					mode.editor.setPhotoDate(id: photoID, to: .day(recorded))
 					precision = .day
 					monthGridYear = mode.editor.photoDates.clampedYear(recorded.year)
 				}
@@ -91,7 +91,7 @@ struct PhotoDateEditorCard: View {
 			if draft.isDated {
 				Button("Clear date") {
 					haptics.play(.selectionChanged)
-					mode.editor.setPhotoDate(id: photoID, precision: .none, takenDay: nil, ageYears: nil)
+					mode.editor.setPhotoDate(id: photoID, to: .undated)
 					if precision == .age { precision = .day }
 				}
 				.foregroundStyle(.secondary)
@@ -107,17 +107,17 @@ struct PhotoDateEditorCard: View {
 		let today = dates.today
 		let selection = Binding<Date>(
 			get: { dates.shownDay(of: draft).startOfDay(in: calendar) },
-			set: { mode.editor.setPhotoDate(id: photoID, precision: .day, takenDay: CalendarDay(date: $0, calendar: calendar), ageYears: nil) })
+			set: { mode.editor.setPhotoDate(id: photoID, to: .day(CalendarDay(date: $0, calendar: calendar))) })
 		let range = dates.earliestDay.startOfDay(in: calendar)...today.endOfDay(in: calendar)
 		return VStack(spacing: 8) {
 			DatePicker("Day", selection: selection, in: range, displayedComponents: .date)
 				.datePickerStyle(.graphical)
 				.labelsHidden()
 				.accessibilityIdentifier("editor.photoDate.day")
-			if !(draft.precision == .day && draft.takenDay == today) {
+			if !draft.date.isDay(today) {
 				Button("Today") {
 					haptics.play(.selectionChanged)
-					mode.editor.setPhotoDate(id: photoID, precision: .day, takenDay: today, ageYears: nil)
+					mode.editor.setPhotoDate(id: photoID, to: .day(today))
 				}
 				.buttonStyle(.bordered)
 				.buttonBorderShape(.capsule)
@@ -148,10 +148,8 @@ struct PhotoDateEditorCard: View {
 			.padding(.horizontal, 8)
 			LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
 				ForEach(1...12, id: \.self) { month in
-					let day = CalendarDay(year: monthGridYear, month: month, day: 1)
-					let isSelected = draft.precision == .month && draft.takenDay?.year == monthGridYear && draft.takenDay?.month == month
-					choice(symbols[month - 1], isSelected: isSelected) {
-						mode.editor.setPhotoDate(id: photoID, precision: .month, takenDay: day, ageYears: nil)
+					choice(symbols[month - 1], isSelected: draft.date.isMonth(month, of: monthGridYear)) {
+						mode.editor.setPhotoDate(id: photoID, to: .month(month, of: monthGridYear))
 					}
 					.disabled(!dates.allowsMonth(month, of: monthGridYear))
 				}
@@ -165,8 +163,8 @@ struct PhotoDateEditorCard: View {
 			ScrollView {
 				LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
 					ForEach(Array(mode.editor.photoDates.years.reversed()), id: \.self) { year in
-						choice(String(year), isSelected: draft.precision == .year && draft.takenDay?.year == year) {
-							mode.editor.setPhotoDate(id: photoID, precision: .year, takenDay: CalendarDay(year: year, month: 1, day: 1), ageYears: nil)
+						choice(String(year), isSelected: draft.date.isYear(year)) {
+							mode.editor.setPhotoDate(id: photoID, to: .year(year))
 						}
 						.id(year)
 					}
@@ -186,7 +184,7 @@ struct PhotoDateEditorCard: View {
 			get: { mode.editor.photoDates.clampedAge(draft.precision == .age ? draft.ageYears ?? selectedAge : selectedAge) },
 			set: { years in
 				selectedAge = years
-				mode.editor.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: years)
+				mode.editor.setPhotoDate(id: photoID, to: .age(years))
 			})
 		return VStack(spacing: 8) {
 			Picker("Age", selection: selection) {
@@ -200,7 +198,7 @@ struct PhotoDateEditorCard: View {
 			if draft.precision != .age {
 				Button("Set age") {
 					haptics.play(.selectionChanged)
-					mode.editor.setPhotoDate(id: photoID, precision: .age, takenDay: nil, ageYears: selectedAge)
+					mode.editor.setPhotoDate(id: photoID, to: .age(selectedAge))
 				}
 				.buttonStyle(.bordered)
 				.buttonBorderShape(.capsule)

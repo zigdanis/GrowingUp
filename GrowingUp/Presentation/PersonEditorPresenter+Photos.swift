@@ -70,17 +70,11 @@ extension PersonEditorPresenter {
 		timeline.select(id)
 	}
 
-	func setPhotoDate(id: UUID, precision: PhotoDatePrecision, takenDay: CalendarDay?, ageYears: Int?) {
+	func setPhotoDate(id: UUID, to date: PhotoDate) {
 		timeline.update(id) { draft in
-			draft.precision = precision
-			draft.takenDay = takenDay
-			draft.ageYears = ageYears
-			draft.source =
-				switch precision {
-				case .none: .unspecified
-				case .day where takenDay != nil && takenDay == draft.exifDay: .exif
-				default: .manual
-				}
+			draft.date = date
+			let isRecorded = draft.exifDay.map(date.isDay) ?? false
+			draft.source = !date.isDated ? .unspecified : isRecorded ? .exif : .manual
 		}
 	}
 

@@ -110,9 +110,7 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
 		XCTAssertEqual(
 			presenter.laterPhotoLabel,
-			TimeTravelFormat.shortPhotoDate(
-				precision: .month, takenDay: CalendarDay(year: 2021, month: 6, day: 1), ageYears: nil, locale: Locale(identifier: "en"),
-				calendar: calendar),
+			TimeTravelFormat.shortPhotoDate(.month(6, of: 2021), locale: Locale(identifier: "en"), calendar: calendar),
 			"A month is shown as such: an age from it could be a year off")
 		person.photos = [photo(precision: .day, takenDay: CalendarDay(year: 2021, month: 5, day: 20))]
 		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
@@ -238,7 +236,7 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		XCTAssertEqual(presenter.footerText, "Photo · under a year old")
 		let english = Locale(identifier: "en")
 		func short(_ years: Int, _ locale: Locale) -> String {
-			TimeTravelFormat.shortPhotoDate(precision: .age, takenDay: nil, ageYears: years, locale: locale, calendar: calendar)
+			TimeTravelFormat.shortPhotoDate(.age(years), locale: locale, calendar: calendar)
 		}
 		XCTAssertEqual(short(0, english), "Under 1")
 		XCTAssertEqual(short(1, english), "1 year")
