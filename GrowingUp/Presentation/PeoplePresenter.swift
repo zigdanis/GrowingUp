@@ -38,9 +38,7 @@ final class PeoplePresenter {
 	@ObservationIgnored private var orderSave: Task<Void, Error>?
 	/// The order the store holds, which a failed save puts the mosaic back to.
 	@ObservationIgnored private var storedOrder = MosaicOrder(storedIn: [])
-	private var pendingWidgetID: UUID?
-	private var pendingWidgetIndex: Int?
-	private var pendingEmptyWidgetLink = false
+	private var pendingWidgetLink = PendingWidgetLink()
 	/// The "On widget" sheet while it is open.
 	private(set) var widgetPeople: WidgetPeoplePresenter?
 	private var opensWidgetPeopleAfterCover = false
@@ -179,19 +177,11 @@ final class PeoplePresenter {
 	}
 
 	func open(_ url: URL) {
-		switch WidgetLink(url: url) {
-		case .addPerson:
-			pendingEmptyWidgetLink = true
+		guard let link = WidgetLink(url: url) else { return }
+		pendingWidgetLink.hold(link)
+		if link == .addPerson {
 			// The library reports loaded a moment before the people reach the mosaic.
-			if hasLoadedPeople { followEmptyWidgetLink() }
-			return
-		case let .person(id):
-			pendingWidgetID = id
-			pendingWidgetIndex = nil
-		case let .personIndex(index):
-			pendingWidgetIndex = index
-			pendingWidgetID = nil
-		case nil:
+			if hasLoadedPeople, pendingWidgetLink.takeAddPerson() { followEmptyWidgetLink() }
 			return
 		}
 		configurator.analytics.track(.widgetLinkOpened(target: .person))
@@ -199,20 +189,7 @@ final class PeoplePresenter {
 	}
 
 	private func selectWidgetPerson() {
-		let id = pendingWidgetID
-		let index = pendingWidgetIndex
-		pendingWidgetID = nil
-		pendingWidgetIndex = nil
-		let target: UUID?
-		if let id {
-			target = persons.contains(where: { $0.id == id }) ? id : nil
-		} else if let index {
-			let pinned = persons.filter(\.isOnWidget).sorted()
-			target = pinned.indices.contains(index) ? pinned[index].id : nil
-		} else {
-			target = nil
-		}
-		guard let target else { return }
+		guard let target = pendingWidgetLink.takePerson(in: persons) else { return }
 		// The person opens over the mosaic, so closing the viewer lands on the mosaic like a tile tap would.
 		closeWidgetPeople()
 		opensWidgetPeopleAfterCover = false
@@ -329,14 +306,12 @@ extension PeoplePresenter {
 			storedOrder = MosaicOrder(storedIn: persons)
 			configurator.analytics.update(AnalyticsContext(people: persons))
 			selectWidgetPerson()
-			if pendingEmptyWidgetLink { followEmptyWidgetLink() }
+			if pendingWidgetLink.takeAddPerson() { followEmptyWidgetLink() }
 		case .failure:
 			// The mosaic shows the people as unavailable, with Retry, instead of an alert over an empty library.
 			configurator.noteSetback()
 			// A link that came before a failed read must not open the editor or a person after a later successful one.
-			pendingEmptyWidgetLink = false
-			pendingWidgetIndex = nil
-			pendingWidgetID = nil
+			pendingWidgetLink.drop()
 		}
 	}
 
@@ -356,7 +331,6 @@ extension PeoplePresenter {
 
 extension PeoplePresenter {
 	fileprivate func followEmptyWidgetLink() {
-		pendingEmptyWidgetLink = false
 		guard !storedPersons.isEmpty else {
 			configurator.analytics.track(.widgetLinkOpened(target: .addPerson))
 			add(from: .widget)
