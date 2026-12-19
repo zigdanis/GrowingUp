@@ -189,6 +189,10 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.ios_required != 'false' }}
     runs-on: xcode-27
+    # A healthy run takes 6–14 minutes (20 at most since November). A degraded runner stalls instead of failing:
+    # in December such jobs ran 70–90 minutes of the macOS time all of Danis's repositories share. The step limits
+    # below fail a stalled step first; this one stops anything else.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -248,6 +252,8 @@ jobs:
             xcode-cas-27.1-debug-
 
       - name: Build for testing
+        # Usually 1–2.5 minutes; the limit leaves room for a build without the compilation cache.
+        timeout-minutes: 15
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -266,6 +272,8 @@ jobs:
       # A fresh runner's first simulator boot is disk-heavy and stalls any xcodebuild running at the same time,
       # so it runs on its own between the build and the tests.
       - name: Boot simulator
+        # Usually 1–2.5 minutes.
+        timeout-minutes: 8
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -273,6 +281,8 @@ jobs:
           echo "::notice::Simulator booted in ${SECONDS}s"
 
       - name: Unit tests
+        # Usually 2–8 minutes.
+        timeout-minutes: 15
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -287,6 +297,20 @@ jobs:
             -disableAutomaticPackageResolution \
             -enableCodeCoverage NO \
             -collect-test-diagnostics never
+
+      # A failed or timed-out step says nothing about the machine, so record whether the runner was starved and
+      # whether the simulator still existed.
+      - name: Describe runner after failure
+        if: ${{ failure() }}
+        timeout-minutes: 3
+        env:
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          echo "::warning::Build & Test failed. If it timed out or lost the simulator, the runner was most likely degraded; healthy runs take 6–14 minutes."
+          uptime
+          vm_stat | head -n 12
+          top -l 1 -n 8 -o cpu -stats pid,command,cpu,mem | tail -n 12
+          xcrun simctl list devices | grep -F -e "$SIM_UDID" -e Booted || echo "Simulator $SIM_UDID is gone"
 
       - name: Save compilation cache
         if: ${{ success() && github.event_name != 'pull_request' && steps.cas.outputs.cache-hit != 'true' }}
