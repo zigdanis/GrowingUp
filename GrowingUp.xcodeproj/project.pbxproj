@@ -371,6 +371,7 @@
 		C48F051F8A211CD8BB0E652A /* WorkingImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73F351CDD28C9DB271C24108 /* WorkingImage.swift */; };
 		BC25D01BED8E56ED655941C6 /* PeoplePresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449ED61637164BFF288A6770 /* PeoplePresenter.swift */; };
 		A7C0FFEE0000000000000012 /* MosaicOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000011 /* MosaicOrder.swift */; };
+		A7C0FFEE00000000000000C2 /* PendingWidgetLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000C1 /* PendingWidgetLink.swift */; };
 		A7C0FFEE0000000000000022 /* PhotoDateRange.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000021 /* PhotoDateRange.swift */; };
 		A7C0FFEE00000000000000A2 /* PersonOnDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000A1 /* PersonOnDay.swift */; };
 		A7C0FFEE00000000000000A4 /* MosaicTileText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000A3 /* MosaicTileText.swift */; };
@@ -470,6 +471,7 @@
 		C48CDDE11C64FBC11596A1FF /* PeopleNewPersonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B68A56772BBE4114E38BF2A /* PeopleNewPersonTests.swift */; };
 		ED1844113AB9605B329116D0 /* PeopleReorderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED181AF0FF489C49F6BD2E3E /* PeopleReorderingTests.swift */; };
 		A7C0FFEE0000000000000014 /* MosaicOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000013 /* MosaicOrderTests.swift */; };
+		A7C0FFEE00000000000000C4 /* PendingWidgetLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000C3 /* PendingWidgetLinkTests.swift */; };
 		A7C0FFEE0000000000000024 /* PhotoDateRangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000023 /* PhotoDateRangeTests.swift */; };
 		A7C0FFEE00000000000000A6 /* PersonOnDayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000A5 /* PersonOnDayTests.swift */; };
 		A7C0FFEE00000000000000B4 /* PhotoDateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000B3 /* PhotoDateTests.swift */; };
@@ -930,6 +932,7 @@
 		43D7813F4BD212B2A4A194C9 /* PreviewPhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewPhotos.swift; sourceTree = "<group>"; };
 		449ED61637164BFF288A6770 /* PeoplePresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PeoplePresenter.swift; sourceTree = "<group>"; };
 		A7C0FFEE0000000000000011 /* MosaicOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MosaicOrder.swift; sourceTree = "<group>"; };
+		A7C0FFEE00000000000000C1 /* PendingWidgetLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingWidgetLink.swift; sourceTree = "<group>"; };
 		A7C0FFEE0000000000000021 /* PhotoDateRange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDateRange.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000A1 /* PersonOnDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonOnDay.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000A3 /* MosaicTileText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MosaicTileText.swift; sourceTree = "<group>"; };
@@ -1100,6 +1103,7 @@
 		2B68A56772BBE4114E38BF2A /* PeopleNewPersonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleNewPersonTests.swift; sourceTree = "<group>"; };
 		ED181AF0FF489C49F6BD2E3E /* PeopleReorderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleReorderingTests.swift; sourceTree = "<group>"; };
 		A7C0FFEE0000000000000013 /* MosaicOrderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MosaicOrderTests.swift; sourceTree = "<group>"; };
+		A7C0FFEE00000000000000C3 /* PendingWidgetLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingWidgetLinkTests.swift; sourceTree = "<group>"; };
 		A7C0FFEE0000000000000023 /* PhotoDateRangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDateRangeTests.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000A5 /* PersonOnDayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonOnDayTests.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000B3 /* PhotoDateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDateTests.swift; sourceTree = "<group>"; };
@@ -1834,6 +1838,7 @@
 				2B68A56772BBE4114E38BF2A /* PeopleNewPersonTests.swift */,
 				ED181AF0FF489C49F6BD2E3E /* PeopleReorderingTests.swift */,
 				A7C0FFEE0000000000000013 /* MosaicOrderTests.swift */,
+				A7C0FFEE00000000000000C3 /* PendingWidgetLinkTests.swift */,
 				A7C0FFEE0000000000000023 /* PhotoDateRangeTests.swift */,
 				A7C0FFEE00000000000000A5 /* PersonOnDayTests.swift */,
 				A7C0FFEE00000000000000B3 /* PhotoDateTests.swift */,
@@ -1957,6 +1962,7 @@
 				C3C000000000000000000004 /* PeopleLibrary.swift */,
 				449ED61637164BFF288A6770 /* PeoplePresenter.swift */,
 				A7C0FFEE0000000000000011 /* MosaicOrder.swift */,
+				A7C0FFEE00000000000000C1 /* PendingWidgetLink.swift */,
 				A7C0FFEE0000000000000021 /* PhotoDateRange.swift */,
 				A7C0FFEE00000000000000A1 /* PersonOnDay.swift */,
 				A7C0FFEE00000000000000A3 /* MosaicTileText.swift */,
@@ -2725,6 +2731,7 @@
 				C48CDDE11C64FBC11596A1FF /* PeopleNewPersonTests.swift in Sources */,
 				ED1844113AB9605B329116D0 /* PeopleReorderingTests.swift in Sources */,
 				A7C0FFEE0000000000000014 /* MosaicOrderTests.swift in Sources */,
+				A7C0FFEE00000000000000C4 /* PendingWidgetLinkTests.swift in Sources */,
 				A7C0FFEE0000000000000024 /* PhotoDateRangeTests.swift in Sources */,
 				A7C0FFEE00000000000000A6 /* PersonOnDayTests.swift in Sources */,
 				A7C0FFEE00000000000000B4 /* PhotoDateTests.swift in Sources */,
@@ -2860,6 +2867,7 @@
 				C3C000000000000000000003 /* PeopleLibrary.swift in Sources */,
 				BC25D01BED8E56ED655941C6 /* PeoplePresenter.swift in Sources */,
 				A7C0FFEE0000000000000012 /* MosaicOrder.swift in Sources */,
+				A7C0FFEE00000000000000C2 /* PendingWidgetLink.swift in Sources */,
 				A7C0FFEE0000000000000022 /* PhotoDateRange.swift in Sources */,
 				A7C0FFEE00000000000000A2 /* PersonOnDay.swift in Sources */,
 				A7C0FFEE00000000000000A4 /* MosaicTileText.swift in Sources */,
