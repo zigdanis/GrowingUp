@@ -189,10 +189,11 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.ios_required != 'false' }}
     runs-on: xcode-27
-    # A healthy run takes 6–14 minutes (20 at most since November). A degraded runner stalls instead of failing:
-    # in December such jobs ran 70–90 minutes of the macOS time all of Danis's repositories share. The step limits
-    # below fail a stalled step first; this one stops anything else.
-    timeout-minutes: 40
+    # A healthy run takes 6–14 minutes (20 at most since November), plus up to 10 minutes for a simulator's first
+    # boot to settle. A degraded runner stalls instead of failing: in December such jobs ran 70–90 minutes of the
+    # macOS time all of Danis's repositories share. The step limits below fail a stalled step first; this one stops
+    # anything else.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -279,6 +280,29 @@ jobs:
         run: |
           xcrun simctl bootstatus "$SIM_UDID" -b
           echo "::notice::Simulator booted in ${SECONDS}s"
+
+      # After a never-booted simulator reports "booted", its first-boot work keeps the 3-core runner busy for
+      # minutes. Since the runner image changed on Dec 16 there is no booted-once simulator to restore, and tests
+      # started during that work hung until the runner was lost (#209). Wait until the simulator's own processes
+      # use less than half a core for a minute; after 10 minutes run the tests anyway.
+      - name: Let first boot settle
+        if: ${{ steps.sim-data.outputs.cache-hit != 'true' }}
+        timeout-minutes: 12
+        run: |
+          QUIET=0
+          for SAMPLE in $(seq 1 40); do
+            read -r SIM_CPU SIM_PROCESSES < <(ps -A -o %cpu=,command= \
+              | awk '/RuntimeRoot/ && !/awk/ { cpu += $1; count++ } END { printf "%d %d\n", cpu, count }')
+            HOST=$(top -l 2 -s 1 -n 0 | grep -F 'CPU usage' | tail -n 1)
+            echo "${SECONDS}s: ${SIM_PROCESSES} simulator processes at ${SIM_CPU}% CPU; host ${HOST#CPU usage: }; load $(sysctl -n vm.loadavg)"
+            if [ "$SIM_CPU" -lt 50 ]; then QUIET=$((QUIET + 1)); else QUIET=0; fi
+            if [ "$QUIET" -ge 4 ]; then
+              echo "::notice::Simulator first boot settled after ${SECONDS}s"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::Simulator still busy after ${SECONDS}s (${SIM_CPU}% CPU); running the tests anyway"
 
       - name: Unit tests
         # Usually 2–8 minutes.
