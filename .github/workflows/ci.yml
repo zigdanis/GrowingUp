@@ -189,11 +189,11 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.ios_required != 'false' }}
     runs-on: xcode-27
-    # A healthy run takes 6–14 minutes (20 at most since November), plus up to 12 minutes for a simulator's first
-    # boot to settle. A degraded runner stalls instead of failing: in December such jobs ran 70–90 minutes of the
-    # macOS time all of Danis's repositories share. The step limits below fail a stalled step first; this one stops
-    # anything else.
-    timeout-minutes: 45
+    # A healthy run takes 6–14 minutes (20 at most since November). Without a booted-once simulator to restore,
+    # warming one up adds up to 35 minutes. A degraded runner stalls instead of failing: in December such jobs ran
+    # 70–90 minutes of the macOS time all of Danis's repositories share. The step limits below fail a stalled step
+    # first; this one stops anything else.
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7
         with:
@@ -281,34 +281,67 @@ jobs:
           xcrun simctl bootstatus "$SIM_UDID" -b
           echo "::notice::Simulator booted in ${SECONDS}s"
 
-      # After a never-booted simulator reports "booted", its first-boot work keeps the 3-core runner busy for
-      # minutes. Since the runner image changed on Dec 16 there is no booted-once simulator to restore, and tests
-      # started during that work hung until the runner was lost (#209). Wait until the simulator's own processes
-      # use less than half a core for a minute; after 12 minutes run the tests anyway.
+      # After a never-booted simulator reports "booted", its first-boot work keeps the 3-core runner fully busy:
+      # on the Dec 16 runner image it still ran 275 processes at 240% CPU, with load around 200–490, 11 minutes
+      # later, and tests started meanwhile hung until the runner was lost (#209). Without a booted-once simulator
+      # to restore, wait until the simulator's processes use less than half a core for a minute, 30 minutes at most.
       - name: Let first boot settle
+        id: settle
         if: ${{ steps.sim-data.outputs.cache-hit != 'true' }}
-        timeout-minutes: 15
+        timeout-minutes: 33
         run: |
           xcrun simctl list runtimes available
           QUIET=0
           SIM_CPU=0
           # The runner is slow during first boot, so the limit is a time rather than a number of samples.
-          while [ "$SECONDS" -lt 720 ]; do
+          while [ "$SECONDS" -lt 1800 ]; do
             # Total CPU and number of the simulator's processes, then each one above 10% by executable name.
             read -r SIM_CPU SIM_PROCESSES SIM_TOP < <(ps -A -o %cpu=,comm= | awk '/RuntimeRoot/ {
                 n = split($0, part, "/"); cpu[part[n]] += $1; total += $1; count++ }
               END { printf "%d %d", total, count; for (name in cpu) if (cpu[name] >= 10) printf " %s=%d%%", name, cpu[name]; print "" }')
-            HOST=$(top -l 2 -s 1 -n 0 | grep -F 'CPU usage' | tail -n 1)
-            echo "${SECONDS}s: ${SIM_PROCESSES} simulator processes at ${SIM_CPU}% CPU; host ${HOST#CPU usage: }; load $(sysctl -n vm.loadavg)"
+            echo "${SECONDS}s: ${SIM_PROCESSES} simulator processes at ${SIM_CPU}% CPU; load $(sysctl -n vm.loadavg)"
             echo "    ${SIM_TOP:-no simulator process above 10%}"
             if [ "$SIM_CPU" -lt 50 ]; then QUIET=$((QUIET + 1)); else QUIET=0; fi
-            if [ "$QUIET" -ge 4 ]; then
+            if [ "$QUIET" -ge 2 ]; then
               echo "::notice::Simulator first boot settled after ${SECONDS}s"
+              echo "settled=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            sleep 15
+            sleep 30
           done
-          echo "::warning::Simulator still busy after ${SECONDS}s (${SIM_CPU}% CPU); running the tests anyway"
+          echo "::warning::Simulator still busy after ${SECONDS}s (${SIM_CPU}% CPU); running the tests without caching it"
+
+      # Master pushes and manual runs keep the settled simulator before the app is installed, so the warm-up is kept
+      # even when the tests then fail. A simulator that never settled is not cached: later runs would restore it and
+      # skip the wait while its first-boot work still ran.
+      - name: Prepare booted-once simulator for the cache
+        if: ${{ github.event_name != 'pull_request' && steps.settle.outputs.settled == 'true' }}
+        timeout-minutes: 5
+        env:
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+          SIM_DATA: ${{ steps.sim.outputs.data }}
+        run: |
+          xcrun simctl shutdown "$SIM_UDID"
+          rm -rf "$RUNNER_TEMP/simulator-data"
+          # An APFS clone takes no time or space; a plain copy is the fallback.
+          cp -cR "$SIM_DATA" "$RUNNER_TEMP/simulator-data" || { rm -rf "$RUNNER_TEMP/simulator-data"; cp -R "$SIM_DATA" "$RUNNER_TEMP/simulator-data"; }
+          du -sh "$RUNNER_TEMP/simulator-data"
+
+      - name: Save booted-once simulator
+        if: ${{ github.event_name != 'pull_request' && steps.settle.outputs.settled == 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/simulator-data
+          key: simulator-data-${{ steps.sim.outputs.image }}-${{ steps.sim.outputs.udid }}
+
+      - name: Boot warmed simulator
+        if: ${{ github.event_name != 'pull_request' && steps.settle.outputs.settled == 'true' }}
+        timeout-minutes: 8
+        env:
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          echo "::notice::Warmed simulator booted in ${SECONDS}s"
 
       - name: Unit tests
         # Usually 2–8 minutes.
@@ -352,34 +385,6 @@ jobs:
         with:
           path: ~/DerivedData/CompilationCache.noindex
           key: xcode-cas-27.1-debug-${{ github.sha }}
-
-      # Only the system's first-boot state is kept: the app, its data and its App Group container are removed.
-      - name: Prepare booted-once simulator for the cache
-        if: ${{ success() && github.event_name != 'pull_request' && steps.sim-data.outputs.cache-hit != 'true' }}
-        env:
-          SIM_UDID: ${{ steps.sim.outputs.udid }}
-          SIM_DATA: ${{ steps.sim.outputs.data }}
-        shell: bash
-        run: |
-          xcrun simctl uninstall "$SIM_UDID" pro.ziganshin.GrowingUp
-          xcrun simctl shutdown "$SIM_UDID"
-          # Every container's metadata must be readable: an unreadable one fails the step instead of being cached.
-          find "$SIM_DATA/Containers" -name .com.apple.mobile_container_manager.metadata.plist -print0 \
-            > "$RUNNER_TEMP/containers"
-          while IFS= read -r -d '' METADATA; do
-            ID=$(plutil -extract MCMMetadataIdentifier raw -o - "$METADATA")
-            case "$ID" in *pro.ziganshin*) rm -rf "$(dirname "$METADATA")" ;; esac
-          done < "$RUNNER_TEMP/containers"
-          rm -rf "$RUNNER_TEMP/simulator-data"
-          mv "$SIM_DATA" "$RUNNER_TEMP/simulator-data"
-          du -sh "$RUNNER_TEMP/simulator-data"
-
-      - name: Save booted-once simulator
-        if: ${{ success() && github.event_name != 'pull_request' && steps.sim-data.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/simulator-data
-          key: simulator-data-${{ steps.sim.outputs.image }}-${{ steps.sim.outputs.udid }}
 
   ui-tests:
     name: UI Tests — ${{ matrix.name }}
