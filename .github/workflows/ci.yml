@@ -189,7 +189,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.ios_required != 'false' }}
     runs-on: xcode-27
-    # A healthy run takes 6–14 minutes (20 at most since November), plus up to 10 minutes for a simulator's first
+    # A healthy run takes 6–14 minutes (20 at most since November), plus up to 12 minutes for a simulator's first
     # boot to settle. A degraded runner stalls instead of failing: in December such jobs ran 70–90 minutes of the
     # macOS time all of Danis's repositories share. The step limits below fail a stalled step first; this one stops
     # anything else.
@@ -284,17 +284,23 @@ jobs:
       # After a never-booted simulator reports "booted", its first-boot work keeps the 3-core runner busy for
       # minutes. Since the runner image changed on Dec 16 there is no booted-once simulator to restore, and tests
       # started during that work hung until the runner was lost (#209). Wait until the simulator's own processes
-      # use less than half a core for a minute; after 10 minutes run the tests anyway.
+      # use less than half a core for a minute; after 12 minutes run the tests anyway.
       - name: Let first boot settle
         if: ${{ steps.sim-data.outputs.cache-hit != 'true' }}
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: |
+          xcrun simctl list runtimes available
           QUIET=0
-          for SAMPLE in $(seq 1 40); do
-            read -r SIM_CPU SIM_PROCESSES < <(ps -A -o %cpu=,command= \
-              | awk '/RuntimeRoot/ && !/awk/ { cpu += $1; count++ } END { printf "%d %d\n", cpu, count }')
+          SIM_CPU=0
+          # The runner is slow during first boot, so the limit is a time rather than a number of samples.
+          while [ "$SECONDS" -lt 720 ]; do
+            # Total CPU and number of the simulator's processes, then each one above 10% by executable name.
+            read -r SIM_CPU SIM_PROCESSES SIM_TOP < <(ps -A -o %cpu=,comm= | awk '/RuntimeRoot/ {
+                n = split($0, part, "/"); cpu[part[n]] += $1; total += $1; count++ }
+              END { printf "%d %d", total, count; for (name in cpu) if (cpu[name] >= 10) printf " %s=%d%%", name, cpu[name]; print "" }')
             HOST=$(top -l 2 -s 1 -n 0 | grep -F 'CPU usage' | tail -n 1)
             echo "${SECONDS}s: ${SIM_PROCESSES} simulator processes at ${SIM_CPU}% CPU; host ${HOST#CPU usage: }; load $(sysctl -n vm.loadavg)"
+            echo "    ${SIM_TOP:-no simulator process above 10%}"
             if [ "$SIM_CPU" -lt 50 ]; then QUIET=$((QUIET + 1)); else QUIET=0; fi
             if [ "$QUIET" -ge 4 ]; then
               echo "::notice::Simulator first boot settled after ${SECONDS}s"
