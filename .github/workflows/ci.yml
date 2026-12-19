@@ -189,6 +189,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.ios_required != 'false' }}
     runs-on: xcode-27
+    # A healthy job takes about ten minutes. Stop a stalled runner even outside the build and test steps.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -203,36 +205,24 @@ jobs:
           sudo xcode-select -switch /Applications/Xcode_27.1.app
           xcodebuild -version
 
+      # On the December 16 image the first available iPhone uses iOS 27.0 and can stall the runner.
+      # Select the runtime matching Xcode 27.1 and its only supported iPhone explicitly (#209).
       - name: Pick iOS Simulator
         id: sim
+        shell: bash
         run: |
-          DEVICE=$(xcrun simctl list devices available --json \
-            | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.isAvailable and (.name | startswith("iPhone")))] | .[0] // empty')
-          test -n "$DEVICE" || { echo "No available iPhone simulator on runner"; exit 1; }
-          UDID=$(jq -r '.udid' <<< "$DEVICE")
-          echo "Using $(jq -r '.name' <<< "$DEVICE") ($UDID)"
+          RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-1
+          DEVICE_TYPE=com.apple.CoreSimulator.SimDeviceType.iPhone-Duo
+          UDID=$(xcrun simctl list devices available --json | jq -r \
+            --arg runtime "$RUNTIME" --arg device "$DEVICE_TYPE" \
+            'first(.devices[$runtime][]? | select(.isAvailable and .deviceTypeIdentifier == $device) | .udid) // empty')
+          if [ -z "$UDID" ]; then
+            echo "::error::No $DEVICE_TYPE available for $RUNTIME on $ImageOS-$ImageVersion"
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "Using $DEVICE_TYPE on $RUNTIME ($UDID), image $ImageOS-$ImageVersion"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          echo "data=$(jq -r '.dataPath' <<< "$DEVICE")" >> "$GITHUB_OUTPUT"
-          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
-
-      # A never-booted simulator spends minutes on first-boot setup that starves the 3-core runner, so master saves
-      # the simulator's data after its first boot and later runs on the same runner image restore it before booting.
-      # The cache is extracted next to the device and swapped in only when complete, so a failed extraction
-      # leaves the fresh simulator untouched.
-      - name: Restore booted-once simulator
-        id: sim-data
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ runner.temp }}/simulator-data
-          key: simulator-data-${{ steps.sim.outputs.image }}-${{ steps.sim.outputs.udid }}
-
-      - name: Use booted-once simulator
-        if: ${{ steps.sim-data.outputs.cache-hit == 'true' }}
-        env:
-          SIM_DATA: ${{ steps.sim.outputs.data }}
-        run: |
-          rm -rf "$SIM_DATA"
-          mv "$RUNNER_TEMP/simulator-data" "$SIM_DATA"
 
       - uses: ./.github/actions/swift-packages
 
@@ -248,10 +238,12 @@ jobs:
             xcode-cas-27.1-debug-
 
       - name: Build for testing
+        # Usually 1–2.5 minutes; the limit leaves room for a build without the compilation cache.
+        timeout-minutes: 15
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          xcodebuild build-for-testing \
+          xcodebuild -quiet build-for-testing \
             -project GrowingUp.xcodeproj \
             -scheme GrowingUp \
             -destination "id=$SIM_UDID" \
@@ -263,30 +255,43 @@ jobs:
             COMPILATION_CACHE_ENABLE_CACHING=YES
           du -sh ~/DerivedData/CompilationCache.noindex || true
 
-      # A fresh runner's first simulator boot is disk-heavy and stalls any xcodebuild running at the same time,
-      # so it runs on its own between the build and the tests.
-      - name: Boot simulator
-        env:
-          SIM_UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          xcrun simctl bootstatus "$SIM_UDID" -b
-          echo "::notice::Simulator booted in ${SECONDS}s"
-
+      # Start xcodebuild before the simulator's first-boot load spike. The generated test run
+      # lets it boot one device and run the compiled tests without resolving packages again.
       - name: Unit tests
+        id: unit
+        timeout-minutes: 15
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
+          shopt -s nullglob
+          RUNS=("$HOME"/DerivedData/Build/Products/*.xctestrun)
+          if [ "${#RUNS[@]}" -ne 1 ]; then
+            echo "::error::Expected one test run from build-for-testing, found ${#RUNS[@]}"
+            exit 1
+          fi
           xcodebuild test-without-building \
-            -project GrowingUp.xcodeproj \
-            -scheme GrowingUp \
+            -xctestrun "${RUNS[0]}" \
             -only-testing:GrowingUpTests \
             -destination "id=$SIM_UDID" \
-            -derivedDataPath ~/DerivedData \
-            -clonedSourcePackagesDirPath ~/SourcePackages \
-            -disablePackageRepositoryCache \
-            -disableAutomaticPackageResolution \
-            -enableCodeCoverage NO \
+            -parallel-testing-enabled NO \
             -collect-test-diagnostics never
+
+      - name: Describe runner after failure
+        if: ${{ failure() }}
+        timeout-minutes: 2
+        run: |
+          uptime
+          sysctl hw.ncpu hw.memsize vm.swapusage
+          df -h "$HOME"
+          top -l 2 -s 1 -n 8 -o cpu -stats pid,command,cpu,mem | tail -n 12
+          xcrun simctl list devices booted
+
+      - name: Shut down test simulator
+        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
+        timeout-minutes: 2
+        env:
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+        run: xcrun simctl shutdown "$SIM_UDID" || echo "::warning::Could not shut down $SIM_UDID"
 
       - name: Save compilation cache
         if: ${{ success() && github.event_name != 'pull_request' && steps.cas.outputs.cache-hit != 'true' }}
@@ -294,34 +299,6 @@ jobs:
         with:
           path: ~/DerivedData/CompilationCache.noindex
           key: xcode-cas-27.1-debug-${{ github.sha }}
-
-      # Only the system's first-boot state is kept: the app, its data and its App Group container are removed.
-      - name: Prepare booted-once simulator for the cache
-        if: ${{ success() && github.event_name != 'pull_request' && steps.sim-data.outputs.cache-hit != 'true' }}
-        env:
-          SIM_UDID: ${{ steps.sim.outputs.udid }}
-          SIM_DATA: ${{ steps.sim.outputs.data }}
-        shell: bash
-        run: |
-          xcrun simctl uninstall "$SIM_UDID" pro.ziganshin.GrowingUp
-          xcrun simctl shutdown "$SIM_UDID"
-          # Every container's metadata must be readable: an unreadable one fails the step instead of being cached.
-          find "$SIM_DATA/Containers" -name .com.apple.mobile_container_manager.metadata.plist -print0 \
-            > "$RUNNER_TEMP/containers"
-          while IFS= read -r -d '' METADATA; do
-            ID=$(plutil -extract MCMMetadataIdentifier raw -o - "$METADATA")
-            case "$ID" in *pro.ziganshin*) rm -rf "$(dirname "$METADATA")" ;; esac
-          done < "$RUNNER_TEMP/containers"
-          rm -rf "$RUNNER_TEMP/simulator-data"
-          mv "$SIM_DATA" "$RUNNER_TEMP/simulator-data"
-          du -sh "$RUNNER_TEMP/simulator-data"
-
-      - name: Save booted-once simulator
-        if: ${{ success() && github.event_name != 'pull_request' && steps.sim-data.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/simulator-data
-          key: simulator-data-${{ steps.sim.outputs.image }}-${{ steps.sim.outputs.udid }}
 
   ui-tests:
     name: UI Tests — ${{ matrix.name }}
