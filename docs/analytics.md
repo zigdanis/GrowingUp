@@ -109,7 +109,7 @@ Release, exposed through `GrowingUp/Supporting Files/Info.plist`:
 |---------------|----------------|-------|
 | `POSTHOG_API_KEY` | `PostHogAPIKey` | Project API key (`phc_…`) of the GrowingUp project, in its own free PostHog organization (EU Cloud) |
 | `POSTHOG_HOST` | `PostHogHost` | `https://eu.i.posthog.com`; empty also means EU |
-| `SENTRY_DSN` | `SentryDSN` | DSN of the `apple-ios` project in the `denis-ganshin` Sentry organization (EU, Frankfurt) |
+| `SENTRY_DSN` | `SentryDSN` | DSN of the `growingup` project (renamed from `apple-ios` on 2026-12-19; the DSN did not change) in the `denis-ganshin` Sentry organization (EU, Frankfurt) |
 
 The packages (`posthog-ios`, `sentry-cocoa`) are pinned to "up to next major" ranges and resolved
 through the tracked `Package.resolved`, so release builds use the same versions.
@@ -124,7 +124,7 @@ that reached Apple. It downloads the pinned `sentry-cli` release binary and chec
 SHA-256 before running it. It needs, in the `testflight` environment:
 
 - secret `SENTRY_AUTH_TOKEN`, an organization token of `denis-ganshin` (`org:ci`);
-- variables `SENTRY_ORG` (`denis-ganshin`) and `SENTRY_PROJECT` (`apple-ios`).
+- variables `SENTRY_ORG` (`denis-ganshin`) and `SENTRY_PROJECT` (`growingup`).
 
 Without them it prints a skip notice and the release continues.
 
