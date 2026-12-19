@@ -306,11 +306,15 @@ jobs:
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          echo "::warning::Build & Test failed. If it timed out or lost the simulator, the runner was most likely degraded; healthy runs take 6–14 minutes."
+          echo "::warning::Build & Test failed. A timed-out step or a missing simulator usually means a degraded runner; healthy runs take 6–14 minutes."
           uptime
           vm_stat | head -n 12
-          top -l 1 -n 8 -o cpu -stats pid,command,cpu,mem | tail -n 12
-          xcrun simctl list devices | grep -F -e "$SIM_UDID" -e Booted || echo "Simulator $SIM_UDID is gone"
+          # The first sample has no per-process CPU figures.
+          top -l 2 -s 1 -n 8 -o cpu -stats pid,command,cpu,mem | tail -n 12
+          if [ -n "$SIM_UDID" ]; then
+            xcrun simctl list devices | grep -F "$SIM_UDID" || echo "::warning::Simulator $SIM_UDID is gone"
+          fi
+          xcrun simctl list devices booted
 
       - name: Save compilation cache
         if: ${{ success() && github.event_name != 'pull_request' && steps.cas.outputs.cache-hit != 'true' }}
