@@ -189,6 +189,11 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.ios_required != 'false' }}
     runs-on: xcode-27
+    # A healthy run takes 6–14 minutes (20 at most since November), plus up to 12 minutes for a simulator's first
+    # boot to settle. A degraded runner stalls instead of failing: in December such jobs ran 70–90 minutes of the
+    # macOS time all of Danis's repositories share. The step limits below fail a stalled step first; this one stops
+    # anything else.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -248,6 +253,8 @@ jobs:
             xcode-cas-27.1-debug-
 
       - name: Build for testing
+        # Usually 1–2.5 minutes; the limit leaves room for a build without the compilation cache.
+        timeout-minutes: 15
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -266,13 +273,46 @@ jobs:
       # A fresh runner's first simulator boot is disk-heavy and stalls any xcodebuild running at the same time,
       # so it runs on its own between the build and the tests.
       - name: Boot simulator
+        # Usually 1–2.5 minutes.
+        timeout-minutes: 8
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
           xcrun simctl bootstatus "$SIM_UDID" -b
           echo "::notice::Simulator booted in ${SECONDS}s"
 
+      # After a never-booted simulator reports "booted", its first-boot work keeps the 3-core runner busy for
+      # minutes. Since the runner image changed on Dec 16 there is no booted-once simulator to restore, and tests
+      # started during that work hung until the runner was lost (#209). Wait until the simulator's own processes
+      # use less than half a core for a minute; after 12 minutes run the tests anyway.
+      - name: Let first boot settle
+        if: ${{ steps.sim-data.outputs.cache-hit != 'true' }}
+        timeout-minutes: 15
+        run: |
+          xcrun simctl list runtimes available
+          QUIET=0
+          SIM_CPU=0
+          # The runner is slow during first boot, so the limit is a time rather than a number of samples.
+          while [ "$SECONDS" -lt 720 ]; do
+            # Total CPU and number of the simulator's processes, then each one above 10% by executable name.
+            read -r SIM_CPU SIM_PROCESSES SIM_TOP < <(ps -A -o %cpu=,comm= | awk '/RuntimeRoot/ {
+                n = split($0, part, "/"); cpu[part[n]] += $1; total += $1; count++ }
+              END { printf "%d %d", total, count; for (name in cpu) if (cpu[name] >= 10) printf " %s=%d%%", name, cpu[name]; print "" }')
+            HOST=$(top -l 2 -s 1 -n 0 | grep -F 'CPU usage' | tail -n 1)
+            echo "${SECONDS}s: ${SIM_PROCESSES} simulator processes at ${SIM_CPU}% CPU; host ${HOST#CPU usage: }; load $(sysctl -n vm.loadavg)"
+            echo "    ${SIM_TOP:-no simulator process above 10%}"
+            if [ "$SIM_CPU" -lt 50 ]; then QUIET=$((QUIET + 1)); else QUIET=0; fi
+            if [ "$QUIET" -ge 4 ]; then
+              echo "::notice::Simulator first boot settled after ${SECONDS}s"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::Simulator still busy after ${SECONDS}s (${SIM_CPU}% CPU); running the tests anyway"
+
       - name: Unit tests
+        # Usually 2–8 minutes.
+        timeout-minutes: 15
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -287,6 +327,24 @@ jobs:
             -disableAutomaticPackageResolution \
             -enableCodeCoverage NO \
             -collect-test-diagnostics never
+
+      # A failed or timed-out step says nothing about the machine, so record whether the runner was starved and
+      # whether the simulator still existed.
+      - name: Describe runner after failure
+        if: ${{ failure() }}
+        timeout-minutes: 3
+        env:
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          echo "::warning::Build & Test failed. A timed-out step or a missing simulator usually means a degraded runner; healthy runs take 6–14 minutes."
+          uptime
+          vm_stat | head -n 12
+          # The first sample has no per-process CPU figures.
+          top -l 2 -s 1 -n 8 -o cpu -stats pid,command,cpu,mem | tail -n 12
+          if [ -n "$SIM_UDID" ]; then
+            xcrun simctl list devices | grep -F "$SIM_UDID" || echo "::warning::Simulator $SIM_UDID is gone"
+          fi
+          xcrun simctl list devices booted
 
       - name: Save compilation cache
         if: ${{ success() && github.event_name != 'pull_request' && steps.cas.outputs.cache-hit != 'true' }}
