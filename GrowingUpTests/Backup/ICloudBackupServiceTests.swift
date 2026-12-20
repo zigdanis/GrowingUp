@@ -1,4 +1,5 @@
 import Core
+import Observation
 import XCTest
 
 @testable import GrowingUp
@@ -57,12 +58,26 @@ final class ICloudBackupServiceTests: XCTestCase {
 		}
 	}
 
+	// A cold simulator can delay the background file write well beyond the debounce interval.
+	// Observe the first completed backup so the test only waits while the write is pending.
+	private func waitForFirstBackup(_ service: ICloudBackupService) async {
+		guard service.lastBackupAt == nil else { return }
+		let written = expectation(description: "The scheduled backup was written")
+		withObservationTracking {
+			_ = service.lastBackupAt
+		} onChange: {
+			written.fulfill()
+		}
+		await fulfillment(of: [written], timeout: 60)
+		XCTAssertNotNil(service.lastBackupAt)
+	}
+
 	func testChangesInQuickSuccessionMakeOneBackup() async throws {
 		try addPerson("Mia")
 		let service = await makeService(debounce: .milliseconds(200))
 		service.libraryChanged()
 		service.libraryChanged()
-		try await waitUntil { service.lastBackupAt != nil }
+		await waitForFirstBackup(service)
 		try await Task.sleep(for: .milliseconds(400))
 		XCTAssertEqual(gateway.snapshotCount, 1)
 		XCTAssertEqual(try folder.document().people.map(\.name), ["Mia"])
@@ -233,7 +248,7 @@ final class ICloudBackupServiceTests: XCTestCase {
 		isReady = true
 		service.libraryChanged()
 
-		try await waitUntil { service.lastBackupAt != nil }
+		await waitForFirstBackup(service)
 		XCTAssertEqual(service.availability, .available)
 		XCTAssertTrue(folder.isIntact)
 	}
@@ -259,7 +274,7 @@ final class ICloudBackupServiceTests: XCTestCase {
 		try addPerson("Mia")
 		let service = await makeService(debounce: .milliseconds(10))
 		service.libraryChanged()
-		try await waitUntil { service.lastBackupAt != nil }
+		await waitForFirstBackup(service)
 		// A folder on the device is no iCloud file; the check after the write says so.
 		try await waitUntil { service.uploadState == .notInICloud }
 	}

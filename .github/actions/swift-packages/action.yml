@@ -1,8 +1,8 @@
 name: Swift packages
 description: Restore the pinned Swift package checkouts from cache and resolve them into ~/SourcePackages.
 
-# Pass `-clonedSourcePackagesDirPath ~/SourcePackages -disablePackageRepositoryCache` to every later xcodebuild call
-# so it uses these checkouts instead of fetching again. The global SwiftPM cache is disabled because it duplicated
+# Pass `-clonedSourcePackagesDirPath ~/SourcePackages -disablePackageRepositoryCache` to later xcodebuild calls
+# that load the project so they reuse these checkouts. The global SwiftPM cache is disabled because it duplicated
 # every repository and doubled the cache size.
 runs:
   using: composite
