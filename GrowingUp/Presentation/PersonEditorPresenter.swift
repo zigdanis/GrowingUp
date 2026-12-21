@@ -15,7 +15,8 @@ final class PersonEditorPresenter {
 	let calendar: Calendar
 	@ObservationIgnored let stagedOriginals = StagedOriginalStore()
 	var name: String
-	private(set) var birthday: Date
+	/// The birthday as it is saved; see `BirthDate`.
+	var birthday: Date { birth.date }
 	var isOnWidget: Bool
 	var celebratesBirthdays: Bool
 	var timeline: PhotoTimelineDraft
@@ -32,7 +33,7 @@ final class PersonEditorPresenter {
 	}
 	private(set) var isBusy = false
 	private(set) var isLoading = true
-	private var birthTimeIsKnown: Bool
+	private var birth: BirthDate
 	/// The persisted fields as they were when `load()` finished; `isDirty` compares against it.
 	private var baseline: AddPersonParameters?
 	private let addUseCase: AddPersonUseCase
@@ -52,7 +53,6 @@ final class PersonEditorPresenter {
 		onError: @escaping () -> Void = {}, onMutation: @escaping (PersonMutation) -> Void
 	) {
 		self.calendar = calendar
-		let birthday = person?.birthday ?? calendar.startOfDay(for: now)
 		self.person = person
 		maximumBirthday = now
 		self.loadImage = loadImage
@@ -60,8 +60,7 @@ final class PersonEditorPresenter {
 		self.photoFixtures = photoFixtures
 		self.analytics = analytics
 		name = person?.name ?? ""
-		self.birthday = birthday
-		birthTimeIsKnown = birthday != calendar.startOfDay(for: birthday)
+		birth = BirthDate(person?.birthday ?? calendar.startOfDay(for: now), latest: now, calendar: calendar)
 		isOnWidget = person?.isOnWidget ?? false
 		celebratesBirthdays = person?.celebratesBirthdays ?? true
 		timeline = PhotoTimelineDraft(person: person)
@@ -74,35 +73,19 @@ final class PersonEditorPresenter {
 		self.onError = onError
 	}
 
-	/// Whether the time of birth is known.
-	///
-	/// `CoreDataPerson.birthdate` is a single date without a "has time" flag, so an unknown time is stored as
-	/// local midnight (00:00:00), which the time capsule shows. The time counts as known only when the stored time
-	/// of day is not exactly midnight, or once a time is picked; a picked time stores its hour and minute with zero
-	/// seconds. A birth time explicitly picked as 00:00 therefore reopens as unknown.
-	var hasBirthTime: Bool { birthTimeIsKnown }
+	/// Whether the time of birth is known; see `BirthDate`.
+	var hasBirthTime: Bool { birth.hasTime }
 
 	/// The calendar day of birth; setting it keeps the time of birth.
 	var dayOfBirth: Date {
 		get { birthday }
-		set {
-			guard birthTimeIsKnown else {
-				birthday = clamped(calendar.startOfDay(for: newValue))
-				return
-			}
-			let time = calendar.dateComponents([.hour, .minute, .second], from: birthday)
-			updateBirthday(day: newValue, hour: time.hour ?? 0, minute: time.minute ?? 0, second: time.second ?? 0)
-		}
+		set { birth.setDay(newValue) }
 	}
 
 	/// The time of birth; setting it keeps the day and marks the time as known.
 	var timeOfBirth: Date {
 		get { birthday }
-		set {
-			birthTimeIsKnown = true
-			let time = calendar.dateComponents([.hour, .minute], from: newValue)
-			updateBirthday(day: birthday, hour: time.hour ?? 0, minute: time.minute ?? 0, second: 0)
-		}
+		set { birth.setTime(newValue) }
 	}
 
 	/// Whether any persisted field differs from its state when loading finished.
@@ -129,16 +112,6 @@ final class PersonEditorPresenter {
 	}
 
 	var widgetPicture: PersonImage? { widgetDraft.picture(primary: primaryPhoto) }
-
-	private func updateBirthday(day: Date, hour: Int, minute: Int, second: Int) {
-		guard let date = calendar.date(bySettingHour: hour, minute: minute, second: second, of: day) else { return }
-		birthday = clamped(date)
-	}
-
-	/// Keeps the birthday in the past; an unknown time stays at midnight.
-	private func clamped(_ date: Date) -> Date {
-		min(date, birthTimeIsKnown ? maximumBirthday : calendar.startOfDay(for: maximumBirthday))
-	}
 
 	func load() async {
 		guard isLoading else { return }

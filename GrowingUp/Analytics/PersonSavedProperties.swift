@@ -19,8 +19,7 @@ struct PersonSavedProperties: Equatable {
 		isNewPerson = previous == nil
 		hasPhoto = saved.hasPhoto
 		photoChanged = saved.appPicId != previous?.appPicId || saved.widgetPicId != previous?.widgetPicId
-		// An unknown time of birth is stored as local midnight; see `PersonEditorPresenter.hasBirthTime`.
-		hasBirthTime = saved.birthday != calendar.startOfDay(for: saved.birthday)
+		hasBirthTime = BirthDate.hasTime(saved.birthday, calendar: calendar)
 		isOnWidget = saved.isOnWidget
 		celebratesBirthdays = saved.celebratesBirthdays
 		peopleCount = people.count
