@@ -6,7 +6,7 @@
 
 **Widget link**: the link a widget opens in the app, either to one person (by ID, or by place on older widgets) or to add someone when nobody is pinned.
 
-**Birth date**: a person's day of birth, and the time of day once it is known; never later than the moment the editing started. An unknown time is stored as midnight, so a stored midnight reads as unknown.
+**Birth date**: a person's day of birth, and the time of day once it is known; never later than the moment the editing started.
 
 **Photo date**: when a photo was taken, as exactly as it is known: a day, a month, a year, the person's age then, or not dated. A month or a year counts from its start, or from the birthday when that falls within it.
 
