@@ -25,6 +25,27 @@ struct PersonOnDay: Equatable {
 			: TimeTravelFormat.age(of: person.birthday, on: day, calendar: calendar)
 	}
 
+	/// A day worth naming on its own from birth on: the day of birth itself, or a birthday on which a whole year was
+	/// completed.
+	enum Milestone: Equatable {
+		case dayOfBirth
+		case birthday(years: Int)
+	}
+
+	/// The whole years completed by the end of the day.
+	var completedYears: Int {
+		TimeTravelFormat.completedYears(of: person.birthday, on: day, calendar: calendar)
+	}
+
+	/// The day of birth or a birthday, when the day is one; `nil` before birth and on any other day.
+	var milestone: Milestone? {
+		guard !isUnborn else { return nil }
+		if day == birthDay { return .dayOfBirth }
+		let years = completedYears
+		guard years > 0, birthDay.adding(years: years) == day else { return nil }
+		return .birthday(years: years)
+	}
+
 	/// Whether the photo with this picture is from later than the day. Before birth that includes an undated photo, which
 	/// has no `laterPhotoLabel`.
 	func isLater(_ pictureID: UUID?) -> Bool {

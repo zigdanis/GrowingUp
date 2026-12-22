@@ -42,6 +42,11 @@ enum TimeTravelFormat {
 		AgeSummary(birthday: birthday, now: day.endOfDay(in: calendar), finestUnit: .days, calendar: calendar)
 	}
 
+	/// The whole years someone born at `birthday` has completed by the end of `day`.
+	static func completedYears(of birthday: Date, on day: CalendarDay, calendar: Calendar) -> Int {
+		calendar.dateComponents([.year], from: birthday, to: day.endOfDay(in: calendar)).year ?? 0
+	}
+
 	static func photoDate(_ photoDate: PhotoDate, locale: Locale, calendar: Calendar) -> String? {
 		let takenDay = photoDate.takenDay
 		switch photoDate.precision {
