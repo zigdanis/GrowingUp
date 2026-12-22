@@ -49,7 +49,7 @@ struct PhotoDateRange {
 	}
 
 	private func completedYears(on day: CalendarDay) -> Int {
-		calendar.dateComponents([.year], from: birthday, to: day.endOfDay(in: calendar)).year ?? 0
+		TimeTravelFormat.completedYears(of: birthday, on: day, calendar: calendar)
 	}
 
 	private static func clamped(_ value: Int, to range: ClosedRange<Int>) -> Int {

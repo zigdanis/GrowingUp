@@ -132,7 +132,7 @@ final class OverviewPresenter {
 			secondaryText = turns
 			accessibilityAge = "\(age), \(turns)"
 		} else {
-			let secondary = summary.localizedSecondary(locale: locale).map { String(localized: "and \($0)", locale: locale) }
+			let secondary = andSecondary(summary)
 			secondaryText = secondary
 			accessibilityAge = [age, secondary].compactMap { $0 }.joined(separator: " ")
 			if person.celebratesBirthdays { accessibilityAge += ", \(birthdayText)" }
@@ -142,7 +142,7 @@ final class OverviewPresenter {
 	private func updateBeforeBirth(_ shown: PersonOnDay) {
 		let summary = shown.summary
 		self.summary = summary
-		secondaryText = summary.localizedSecondary(locale: locale).map { String(localized: "and \($0)", locale: locale) }
+		secondaryText = andSecondary(summary)
 		tickerText = TimeTravelFormat.onDate(shown.day, locale: locale, calendar: calendar)
 		birthdayText = ""
 		accessibilityAge = "\(String(localized: "born in \(summary.localizedCompact(locale: locale))", locale: locale)), \(tickerText)"
@@ -150,31 +150,18 @@ final class OverviewPresenter {
 
 	private func updateAge(_ shown: PersonOnDay, today: CalendarDay) {
 		let day = shown.day
-		let birth = shown.birthDay
 		let birthday = shown.person.birthday
 		let end = day.endOfDay(in: calendar)
 		let summary = shown.summary
 		self.summary = summary
 		birthdayText = ""
 		let date = TimeTravelFormat.onDate(day, locale: locale, calendar: calendar)
-		let years = calendar.dateComponents([.year], from: birthday, to: end).year ?? 0
-		let age = AgeUnitValue(value: years, unit: .years).localizedString(locale: locale)
-		let phrase: String? =
-			if day == birth {
-				String(localized: "Day of birth 🎂", locale: locale)
-			} else if years == 0 || birth.adding(years: years) != day {
-				nil
-			} else if day < today {
-				String(localized: "Turned \(age) 🎂", locale: locale)
-			} else {
-				String(localized: "Turns \(age) 🎂", locale: locale)
-			}
-		if let phrase {
+		if let phrase = shown.milestone.map({ milestoneText($0, isPast: day < today) }) {
 			secondaryText = phrase
 			tickerText = date
 			accessibilityAge = "\(phrase), \(date)"
 		} else {
-			secondaryText = summary.localizedSecondary(locale: locale).map { String(localized: "and \($0)", locale: locale) }
+			secondaryText = andSecondary(summary)
 			let finestShown = summary.secondary?.unit ?? summary.primary.unit
 			let remaining = AgeCalculator.ageComponents(from: birthday, to: end, calendar: calendar).day ?? 0
 			let days = finestShown > .days ? AgeUnitValue(value: remaining, unit: .days).localizedString(locale: locale) : nil
@@ -182,6 +169,22 @@ final class OverviewPresenter {
 			let age = [summary.primary.localizedString(locale: locale), secondaryText].compactMap { $0 }.joined(separator: " ")
 			accessibilityAge = "\(age), \(date)"
 		}
+	}
+
+	/// The line naming a day of birth or a birthday, which has passed or is still ahead.
+	private func milestoneText(_ milestone: PersonOnDay.Milestone, isPast: Bool) -> String {
+		switch milestone {
+		case .dayOfBirth:
+			return String(localized: "Day of birth 🎂", locale: locale)
+		case .birthday(let years):
+			let age = AgeUnitValue(value: years, unit: .years).localizedString(locale: locale)
+			return isPast ? String(localized: "Turned \(age) 🎂", locale: locale) : String(localized: "Turns \(age) 🎂", locale: locale)
+		}
+	}
+
+	/// The finer part of an age, such as "and 3 months".
+	private func andSecondary(_ summary: AgeSummary) -> String? {
+		summary.localizedSecondary(locale: locale).map { String(localized: "and \($0)", locale: locale) }
 	}
 
 	/// When the shown photo was taken: its age while it is from later than the shown day, its date otherwise.

@@ -38,6 +38,30 @@ final class PersonOnDayTests: XCTestCase {
 		XCTAssertEqual(shown(2025, 6, 3).summary.localizedCompact(locale: english), "5 years", "The whole birthday counts")
 	}
 
+	func testTheYearsCompletedCountTheWholeBirthday() {
+		XCTAssertEqual(shown(2020, 6, 3).completedYears, 0)
+		XCTAssertEqual(shown(2025, 6, 2).completedYears, 4)
+		XCTAssertEqual(shown(2025, 6, 3).completedYears, 5)
+	}
+
+	func testTheDayOfBirthAndItsAnniversariesAreMilestones() {
+		XCTAssertEqual(shown(2020, 6, 3).milestone, .dayOfBirth)
+		XCTAssertEqual(shown(2021, 6, 3).milestone, .birthday(years: 1))
+		XCTAssertEqual(shown(2025, 6, 3).milestone, .birthday(years: 5))
+		XCTAssertNil(shown(2025, 6, 2).milestone)
+		XCTAssertNil(shown(2020, 6, 4).milestone)
+		XCTAssertNil(shown(2019, 6, 3).milestone, "Before birth")
+	}
+
+	func testALeapDayBirthdayIsMarkedOnTheLastDayOfFebruary() {
+		var person = Person.createPerson()
+		person.birthday = calendar.date(from: DateComponents(year: 2020, month: 2, day: 29, hour: 8))!
+		let onDay = { (day: CalendarDay) in PersonOnDay(person: person, day: day, calendar: self.calendar).milestone }
+		XCTAssertEqual(onDay(CalendarDay(year: 2021, month: 2, day: 28)), .birthday(years: 1))
+		XCTAssertNil(onDay(CalendarDay(year: 2021, month: 3, day: 1)))
+		XCTAssertEqual(onDay(CalendarDay(year: 2024, month: 2, day: 29)), .birthday(years: 4))
+	}
+
 	func testALaterPhotoIsLabelledUntilTheDayItWasTaken() {
 		let adult = photo(.age, ageYears: 18)
 		let child = shown(2025, 9, 15, photos: [adult])
