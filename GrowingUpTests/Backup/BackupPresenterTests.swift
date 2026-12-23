@@ -50,6 +50,27 @@ final class BackupPresenterTests: XCTestCase {
 		XCTAssertEqual(analytics.operations, ["export_data"])
 	}
 
+	func testAnExportStillBeingWrittenWhenTheSheetClosesGoesOnceItIsDone() async {
+		let gate = DispatchSemaphore(value: 0)
+		var archive = BackupArchive(directory: directory)
+		archive.freeSpace = { _ in
+			gate.wait()
+			return 1_000_000_000
+		}
+		let presenter = BackupPresenter(
+			gateway: gateway, archive: archive, analytics: analytics, isLibraryLoaded: { true }, libraryRestored: {})
+		let export = Task { await presenter.startExport() }
+		while presenter.export != .preparing { await Task.yield() }
+		presenter.abandon()
+		XCTAssertEqual(presenter.export, .preparing, "No new export starts into the folder cleanup empties")
+		gate.signal()
+		await export.value
+		XCTAssertEqual(presenter.export, .idle)
+		XCTAssertNil(presenter.alert)
+		XCTAssertEqual(analytics.events, [])
+		XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("Export").path))
+	}
+
 	func testNoRoomForTheBackupFileSaysSo() async {
 		var archive = BackupArchive(directory: directory)
 		archive.freeSpace = { _ in 1 }
