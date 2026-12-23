@@ -11,7 +11,6 @@ import Observation
 final class PreservedDataPresenter {
 	/// Every preserved store, newest first; empty when nothing was ever set aside.
 	private(set) var stores: [PreservedStore] = []
-	private(set) var export: FileExport = .idle
 	/// Whether a confirmed deletion is under way.
 	private(set) var isDeleting = false
 	/// What the sheet's alert explains: an export or a deletion that failed.
@@ -21,15 +20,17 @@ final class PreservedDataPresenter {
 	/// The latest refresh or deletion; each waits for the one before, so a refresh never republishes a deleted copy and
 	/// none reports a store twice.
 	@ObservationIgnored private var lastStep: Task<Void, Never>?
-	/// Counts exports, so one the sheet abandoned while it was written cleans up instead of opening the share sheet.
-	@ObservationIgnored private var exportGeneration = 0
+	/// The export of a preserved store, from the tap to the archive's removal.
+	@ObservationIgnored private let exportSession: FileExportSession
 
 	init(gateway: PreservedStoreGateway?, analytics: AnalyticsGateway) {
 		self.gateway = gateway
+		exportSession = FileExportSession { gateway?.removeExports() }
 		self.analytics = analytics
 	}
 
 	var newest: PreservedStore? { stores.first }
+	var export: FileExport { exportSession.state }
 
 	/// Reads the preserved stores again, keeps the photos of one an earlier version set aside with it, and reports each
 	/// new recovery once, with only its cause's category. A failed read keeps the stores already shown.
@@ -90,26 +91,17 @@ final class PreservedDataPresenter {
 	func startExport(_ store: PreservedStore) async {
 		guard let gateway, export != .preparing else { return }
 		gateway.removeExports()
-		export = .preparing
-		exportGeneration += 1
-		let generation = exportGeneration
-		let result = await Task.detached(priority: .userInitiated) {
-			Result { try gateway.export(store, now: Date()) }
-		}.value
-		guard generation == exportGeneration else {
-			// The sheet closed meanwhile: nothing opens the archive, so it goes.
-			gateway.removeExports()
-			export = .idle
-			return
+		let result = await exportSession.run {
+			try await Task.detached(priority: .userInitiated) { try gateway.export(store, now: Date()) }.value
 		}
 		switch result {
-		case .success(let archive):
-			export = .ready(archive)
+		case .success:
 			analytics.track(.preservedDataExported)
 		case .failure(let error):
-			export = .idle
 			failure = .export
 			analytics.report(AnalyticsFailure(operation: "export_preserved_data", error: error))
+		case nil:
+			break
 		}
 	}
 
@@ -135,17 +127,11 @@ final class PreservedDataPresenter {
 
 	/// Forgets the archive once the share sheet closed, and removes it from the device's temporary files.
 	func finishExport() {
-		guard export != .preparing else { return }
-		export = .idle
-		gateway?.removeExports()
+		exportSession.finish()
 	}
 
 	/// Drops the export when its sheet closes: a finished archive goes now, one still being written as soon as it is done.
-	/// Until then the export stays preparing, so a new one cannot start into the folder that cleanup empties.
 	func abandonExport() {
-		exportGeneration += 1
-		guard export != .preparing else { return }
-		export = .idle
-		gateway?.removeExports()
+		exportSession.abandon()
 	}
 }

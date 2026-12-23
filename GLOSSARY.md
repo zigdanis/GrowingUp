@@ -15,3 +15,5 @@
 **Person on a day**: a person as the app shows them on a day chosen by time travel: before birth, the wait until it; from then on, the age by the end of that day, and whether the day is their day of birth or a birthday. A photo taken after the day is from later and is marked so.
 
 **Widget picture**: the round picture of a person on the widgets. It is framed from one photo and stands only while that photo is the person's latest; otherwise the widgets show the latest photo's portrait.
+
+**File export**: a file the app writes so the person can share or save it, either all their data or a preserved library. It belongs to the sheet that offers it and goes when that sheet closes.

@@ -9,7 +9,6 @@ import UIKit
 @MainActor
 @Observable
 final class BackupPresenter {
-	private(set) var export: FileExport = .idle
 	/// Whether a picked file is being read.
 	private(set) var isReading = false
 	/// A backup read and checked, waiting for the person's confirmation.
@@ -28,9 +27,9 @@ final class BackupPresenter {
 	/// Shows the people a restore added.
 	@ObservationIgnored private let libraryRestored: () async -> Void
 	@ObservationIgnored private let now: () -> Date
-	/// Counts exports, so one the sheet abandoned while it was written cleans up instead of opening the share sheet.
-	@ObservationIgnored private var exportGeneration = 0
-	/// Counts imports the same way, so a file read for a closed sheet never asks to be restored later.
+	/// "Export all data", from the tap to the file's removal.
+	@ObservationIgnored private let exportSession: FileExportSession
+	/// Counts imports, so a file read for a closed sheet never asks to be restored later.
 	@ObservationIgnored private var importGeneration = 0
 	/// The restore under way, which tests wait for.
 	@ObservationIgnored private(set) var restoreTask: Task<Void, Never>?
@@ -43,12 +42,14 @@ final class BackupPresenter {
 		self.gateway = gateway
 		self.iCloud = iCloud
 		self.archive = archive
+		exportSession = FileExportSession(removeFiles: archive.removeExports)
 		self.analytics = analytics
 		self.isLibraryLoaded = isLibraryLoaded
 		self.libraryRestored = libraryRestored
 		self.now = now
 	}
 
+	var export: FileExport { exportSession.state }
 	var isAvailable: Bool { gateway != nil && isLibraryLoaded() }
 	var isBusy: Bool { export == .preparing || isReading || isRestoring || loadingCandidateID != nil }
 
@@ -57,43 +58,29 @@ final class BackupPresenter {
 	/// Writes the whole library as one file for the share sheet.
 	func startExport() async {
 		guard let gateway, isLibraryLoaded(), !isBusy else { return }
-		export = .preparing
-		exportGeneration += 1
-		let generation = exportGeneration
 		let createdAt = now()
 		let archive = archive
-		let result: Result<(URL, Int), Error>
-		do {
+		var peopleCount = 0
+		let result = await exportSession.run {
 			let snapshot = try await gateway.snapshot(createdAt: createdAt, appVersion: Self.appVersion, deviceModel: Self.deviceModel)
-			result = await Task.detached(priority: .userInitiated) {
-				Result { (try archive.export(snapshot), snapshot.document.people.count) }
-			}.value
-		} catch {
-			result = .failure(error)
-		}
-		guard generation == exportGeneration else {
-			// The sheet closed meanwhile: nothing opens the file, so it goes.
-			archive.removeExports()
-			export = .idle
-			return
+			peopleCount = snapshot.document.people.count
+			return try await Task.detached(priority: .userInitiated) { try archive.export(snapshot) }.value
 		}
 		switch result {
-		case .success(let (url, peopleCount)):
-			export = .ready(url)
+		case .success:
 			analytics.track(.dataExported(peopleCount: peopleCount))
 		case .failure(let error):
-			export = .idle
 			let isTooLarge = (error as? BackupError) == .tooLarge
 			alert = isTooLarge ? .exportTooLarge : .exportFailed
 			if !isTooLarge { analytics.report(AnalyticsFailure(operation: "export_data", error: error)) }
+		case nil:
+			break
 		}
 	}
 
 	/// Forgets the file once the share sheet closed, and removes it from the device's temporary files.
 	func finishExport() {
-		guard export != .preparing else { return }
-		export = .idle
-		archive.removeExports()
+		exportSession.finish()
 	}
 
 	// MARK: - Import
@@ -240,13 +227,9 @@ final class BackupPresenter {
 	/// done; a file still being read is never offered, and a backup waiting for confirmation is not restored. A restore
 	/// under way finishes.
 	func abandon() {
-		exportGeneration += 1
 		importGeneration += 1
 		pendingRestore = nil
-		if export != .preparing {
-			export = .idle
-			archive.removeExports()
-		}
+		exportSession.abandon()
 		if !isReading, !isRestoring { archive.removeImports() }
 	}
 
