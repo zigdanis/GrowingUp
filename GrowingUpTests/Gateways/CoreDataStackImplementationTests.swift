@@ -237,9 +237,14 @@ final class CoreDataStackImplementationTests: XCTestCase {
 		} catch {
 			XCTAssertEqual(error as? CoreError, .missingValue)
 		}
-		// Would wait forever if a failure kept the lock.
-		let value = try await stack.perform(holding: lock) { _ in 1 }
-		XCTAssertEqual(value, 1)
+		XCTAssertTrue(becomesFree(lock), "A failure must not keep the lock")
+	}
+
+	/// Waits a little, as the caller may hear of the result a moment before the lock is released.
+	private func becomesFree(_ lock: NSLock) -> Bool {
+		guard lock.lock(before: Date(timeIntervalSinceNow: 5)) else { return false }
+		lock.unlock()
+		return true
 	}
 
 	/// Saves one person, named `name`, in a store of the earlier `model`, filling every required attribute it has.
