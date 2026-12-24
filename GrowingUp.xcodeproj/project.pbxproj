@@ -241,6 +241,7 @@
 		094DF9CC223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094DF9CB223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift */; };
 		4D897853CF7A935D6937F224 /* CoreDataPersonsWidgetMembershipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADA666155F9E9BC1D748959E /* CoreDataPersonsWidgetMembershipTests.swift */; };
 		ED18A3E55B05EF2041B11DA2 /* CoreDataPersonsOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED18EF40553A6D416F5697C0 /* CoreDataPersonsOrderTests.swift */; };
+		ED24A3E55B05EF2041B11DA2 /* CoreDataStackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED24EF40553A6D416F5697C0 /* CoreDataStackTests.swift */; };
 		094DF9D0223ADCF800C331EC /* InMemoryCoreDataStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094DF9CF223ADCF800C331EC /* InMemoryCoreDataStack.swift */; };
 		094DF9D2223ADD6300C331EC /* NSManagedObjectContextSpy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094DF9D1223ADD6300C331EC /* NSManagedObjectContextSpy.swift */; };
 		094DF9D5223ADF9F00C331EC /* AddPersonParameters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 094DF9D4223ADF9F00C331EC /* AddPersonParameters.swift */; };
@@ -872,6 +873,7 @@
 		094DF9CB223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataPersonsGatewayTests.swift; sourceTree = "<group>"; };
 		ADA666155F9E9BC1D748959E /* CoreDataPersonsWidgetMembershipTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataPersonsWidgetMembershipTests.swift; sourceTree = "<group>"; };
 		ED18EF40553A6D416F5697C0 /* CoreDataPersonsOrderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataPersonsOrderTests.swift; sourceTree = "<group>"; };
+		ED24EF40553A6D416F5697C0 /* CoreDataStackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataStackTests.swift; sourceTree = "<group>"; };
 		094DF9CF223ADCF800C331EC /* InMemoryCoreDataStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryCoreDataStack.swift; sourceTree = "<group>"; };
 		094DF9D1223ADD6300C331EC /* NSManagedObjectContextSpy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSManagedObjectContextSpy.swift; sourceTree = "<group>"; };
 		094DF9D4223ADF9F00C331EC /* AddPersonParameters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddPersonParameters.swift; sourceTree = "<group>"; };
@@ -1729,6 +1731,7 @@
 				094DF9CB223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift */,
 				ADA666155F9E9BC1D748959E /* CoreDataPersonsWidgetMembershipTests.swift */,
 				ED18EF40553A6D416F5697C0 /* CoreDataPersonsOrderTests.swift */,
+				ED24EF40553A6D416F5697C0 /* CoreDataStackTests.swift */,
 				0929F1EA2259120300212F29 /* CachePersonsGatewayTests.swift */,
 				F8E7D9F0A52151168A9BA682 /* CachePersonsGatewayLibraryTests.swift */,
 				CA9319E726711F9C5D5FB002 /* ImagesCacheTests.swift */,
@@ -2667,6 +2670,7 @@
 				094DF9CC223ADC6100C331EC /* CoreDataPersonsGatewayTests.swift in Sources */,
 				4D897853CF7A935D6937F224 /* CoreDataPersonsWidgetMembershipTests.swift in Sources */,
 				ED18A3E55B05EF2041B11DA2 /* CoreDataPersonsOrderTests.swift in Sources */,
+				ED24A3E55B05EF2041B11DA2 /* CoreDataStackTests.swift in Sources */,
 				7D9981F821714D0292565094 /* CoreDataStackImplementationTests.swift in Sources */,
 				F1A57E1E0000000000000B05 /* FirstReleaseStoreUpgradeTests.swift in Sources */,
 				05BD967EC0DA4F56A725D6BC /* SQLiteStoreBackupTests.swift in Sources */,
