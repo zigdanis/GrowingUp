@@ -11,7 +11,7 @@ Captured on MacPro with Xcode 27.1. Production app source matches master `217843
 
 Apple requires Dynamic Island medium. When Dynamic Island large is omitted, Face ID large is also required. Home Button medium and Duo outer are the additional sets requested by Danis. [Apple screenshot requirements](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/).
 
-The installed iOS 27.1 runtime supports only Duo. All three other models, including SE 3, use their newest compatible installed runtime, iOS 27.0. No iOS 18 tests or captures were run. The four simulators remain installed and are the shared pool for all projects. The screenshot skill and Fleet instructions now allow creating a missing required pool device and keeping it.
+The installed iOS 27.1 runtime supports only Duo. All three other models, including SE 3, use their newest compatible installed runtime, iOS 27.0. No iOS 18 tests or captures were run. The four simulators remain installed and are the shared pool for all projects.
 
 Each locale has six cards: mosaic, child age, birthday fireworks, in-place editor, pets and Home Screen widgets. Every native app screen came from its corresponding simulator through the real UI. The widget card arranges genuine production widget element captures on an illustrative Home Screen. All 48 final PNGs were visually inspected; all are RGB at the family's native output size.
 
