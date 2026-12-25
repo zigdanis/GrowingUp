@@ -49,7 +49,7 @@ jobs:
           sparse-checkout: |
             /*
             !/marketing/
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with:
           ruby-version: '3.3'
           bundler-cache: true
