@@ -69,6 +69,7 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 					let summary = try self.restore(backup, in: context, written: &written)
 					continuation.resume(returning: summary)
 				} catch {
+					// Not `CoreDataStack.perform`, which would wrap a `BackupError`.
 					context.rollback()
 					for url in written { try? FileManager.default.removeItem(at: url) }
 					continuation.resume(throwing: error as? BackupError ?? CoreError(error: error))
@@ -169,18 +170,10 @@ public final class CoreDataPeopleBackupGateway: PeopleBackupGateway, @unchecked 
 	}
 
 	private func fetchPeople() async throws -> [Person] {
-		try Task.checkCancellation()
-		let container = try coreDataStack.persistentContainer
-		return try await withCheckedThrowingContinuation { continuation in
-			container.performBackgroundTask { context in
-				let request: NSFetchRequest<CoreDataPerson> = CoreDataPerson.fetchRequest()
-				request.sortDescriptors = CoreDataPersonsGateway.mosaicOrder
-				do {
-					continuation.resume(returning: try context.fetch(request).map(\.person))
-				} catch {
-					continuation.resume(throwing: CoreError(error: error))
-				}
-			}
+		try await coreDataStack.perform { context in
+			let request: NSFetchRequest<CoreDataPerson> = CoreDataPerson.fetchRequest()
+			request.sortDescriptors = CoreDataPersonsGateway.mosaicOrder
+			return try context.fetch(request).map(\.person)
 		}
 	}
 
