@@ -55,7 +55,7 @@ jobs:
       - name: Save device
         env: {SIM_UDID: "${{ steps.sim.outputs.udid }}"}
         run: |
-          xcrun simctl uninstall $SIM_UDID pro.ziganshin.GrowingUp; xcrun simctl shutdown $SIM_UDID; D=~/Library/Developer/CoreSimulator/Devices
+          for A in 1 2 3 4; do xcrun simctl uninstall $SIM_UDID pro.ziganshin.GrowingUp && break; echo "RESULT uninstall failed $A"; sleep 15; done; xcrun simctl shutdown $SIM_UDID || true; D=~/Library/Developer/CoreSimulator/Devices
           time tar -C $D --exclude '*/data/private/var/MobileAsset' -cf - $SIM_UDID | zstd -T0 -3 -q -o "$RUNNER_TEMP/device.tzst"; ls -la "$RUNNER_TEMP/device.tzst"
       - name: Restored without assets
         env: {SIM_UDID: "${{ steps.sim.outputs.udid }}"}
@@ -81,5 +81,5 @@ jobs:
       - name: Build alone
         env: {SIM_UDID: "${{ steps.sim.outputs.udid }}"}
         run: |
-          xcrun simctl shutdown $SIM_UDID; mv ~/DerivedData/Build "$RUNNER_TEMP/build2"; T=$(date +%s)
+          xcrun simctl shutdown $SIM_UDID || true; mv ~/DerivedData/Build "$RUNNER_TEMP/build2"; T=$(date +%s)
           xcodebuild -quiet build-for-testing -project GrowingUp.xcodeproj -scheme GrowingUp -destination "id=$SIM_UDID" -derivedDataPath ~/DerivedData -clonedSourcePackagesDirPath ~/SourcePackages -disablePackageRepositoryCache -disableAutomaticPackageResolution -enableCodeCoverage NO COMPILATION_CACHE_ENABLE_CACHING=YES > "$RUNNER_TEMP/build.log" 2>&1; echo "RESULT build-alone $(( $(date +%s) - T ))"
