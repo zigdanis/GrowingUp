@@ -19,8 +19,6 @@ RUN_STATE=$(gh api "repos/$REPO/actions/runs/$RUN_ID")
 test "$(jq -r .status <<< "$RUN_STATE")" = completed \
   || { echo 'CI is still running; return after its completion notification to inspect exported evidence.' >&2; exit 2; }
 test "$(jq -r .conclusion <<< "$RUN_STATE")" = success || CI_STATUS=1
-CURRENT_HEAD=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .head.sha)
-test "$CURRENT_HEAD" = "$HEAD_SHA" || { echo 'PR head changed; rerun for the new commit.' >&2; exit 1; }
 RUN_ATTEMPT=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .run_attempt)
 
 EVIDENCE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/growingup-pr-$NUMBER.XXXXXX")

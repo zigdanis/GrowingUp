@@ -255,11 +255,7 @@ def inventory(api, receipt):
     versions = api.collection(f"/v1/apps/{app_id}/appStoreVersions", **{"filter[platform]": "IOS"})
     receipt.update(app_id=app_id, versions=[{"id": v["id"], **{k: v["attributes"][k] for k in ("versionString", "appStoreState")}} for v in versions])
     library = api.resource(f"/v1/apps/{app_id}/assetLibrary")
-    reference = api.collection("/v1/appAssetLibraryRefData")
-    if len(reference) != 1:
-        raise ValueError("Expected the Apple asset specification catalog")
     receipt["asset_library_id"] = library["id"]
-    receipt["catalog_id"] = reference[0]["id"]
     receipt["localizations"] = {}
     for version in versions:
         localizations = api.collection(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")
