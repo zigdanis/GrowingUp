@@ -224,6 +224,26 @@ jobs:
           fi
           echo "Using $DEVICE_TYPE on $RUNTIME ($UDID), image $ImageOS-$ImageVersion"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      # The first boot of a simulator takes most of the job: its setup needs about 250 s of CPU more than a later boot.
+      # Master saves the data of a simulator that has run the tests once, without the app; later jobs on the same
+      # runner image start from it. Without a saved one the job boots the image's own simulator, only slower.
+      - name: Restore booted-once simulator
+        id: booted
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/booted-simulator
+          key: booted-simulator-v1-${{ steps.sim.outputs.image }}-${{ steps.sim.outputs.udid }}
+
+      - name: Use booted-once simulator
+        if: ${{ steps.booted.outputs.cache-hit == 'true' }}
+        env:
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          DEVICE="$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID"
+          mv "$DEVICE/data" "$RUNNER_TEMP/unused-simulator"
+          mv "$RUNNER_TEMP/booted-simulator" "$DEVICE/data"
 
       - uses: ./.github/actions/swift-packages
 
@@ -300,6 +320,40 @@ jobs:
         with:
           path: ~/DerivedData/CompilationCache.noindex
           key: xcode-cas-27.1-debug-${{ github.sha }}
+
+      # Not worth failing a green job: without the cache the next one is only slower.
+      - name: Prepare booted-once simulator for the cache
+        id: prepare
+        if: ${{ success() && github.event_name != 'pull_request' && steps.booted.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          SIM_UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          if xcrun simctl list devices booted | grep -F "$SIM_UDID"; then exit 1; fi
+          DATA="$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data"
+          # simctl uninstall loses its connection on a runner that has just run the tests, so the containers of the
+          # app, its data and its group are left out by the identifier in their metadata.
+          mkdir "$RUNNER_TEMP/app-containers"
+          find "$DATA/Containers" -maxdepth 4 -name .com.apple.mobile_container_manager.metadata.plist -print0 |
+            while IFS= read -r -d '' METADATA; do
+              case "$(plutil -extract MCMMetadataIdentifier raw -o - "$METADATA")" in
+                *pro.ziganshin.*) mv "$(dirname "$METADATA")" "$RUNNER_TEMP/app-containers/" ;;
+              esac
+            done
+          ls "$RUNNER_TEMP/app-containers"
+          # System assets are 0.9 of the 1.3 GB, and the tests never use them.
+          mv "$DATA/private/var/MobileAsset" "$RUNNER_TEMP/unused-assets"
+          mv "$DATA" "$RUNNER_TEMP/booted-simulator"
+          du -sh "$RUNNER_TEMP/booted-simulator"
+
+      - name: Save booted-once simulator
+        if: ${{ success() && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/booted-simulator
+          key: booted-simulator-v1-${{ steps.sim.outputs.image }}-${{ steps.sim.outputs.udid }}
 
   ui-tests:
     name: UI Tests — ${{ matrix.name }}

@@ -132,7 +132,7 @@ class StandardCardTests(unittest.TestCase):
             native = self.inputs(size, 2 if family == 'home-button' else 3)
             for index, card_name in enumerate(self.base.CARDS):
                 # The locale only changes the copy, so English is checked for its width without a second render.
-                self.base.marketing_copy(Image.new('RGBA', size), 'en', index)
+                self.base.draw_copy(Image.new('RGBA', size), 'en', self.base.COPY['en'][index], self.base.TEXT, (1320, 2868))
                 card = self.base.compose_image(native, 'ru', index)
                 self.assertEqual((card.size, card.mode), (size, 'RGB'))
                 if card_name in ('mosaic', 'editor'):
