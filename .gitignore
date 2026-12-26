@@ -61,7 +61,6 @@ buildServer.json
 !.env.example
 fastlane/.env
 fastlane/.env.*
-!fastlane/.env.example
 *.p8
 *.p12
 *.mobileprovision
