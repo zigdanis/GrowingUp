@@ -140,6 +140,10 @@ class EvidenceTests(unittest.TestCase):
                 path = directory / command
                 path.write_text(STUB)
                 path.chmod(0o755)
+            # The script polls once a second; a shorter tick keeps every bounded wait but finishes sooner.
+            sleep = directory / "sleep"
+            sleep.write_text("#!/bin/sh\nexec /bin/sleep 0.2\n")
+            sleep.chmod(0o755)
             environment = dict(
                 os.environ,
                 PATH=f"{directory}:{os.environ['PATH']}",

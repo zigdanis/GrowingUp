@@ -36,6 +36,8 @@ def section(body, evidence):
 
 
 def media_file(directory, relative, suffix):
+    # macOS temporary directories are symlinks, so both sides of the containment check must be resolved.
+    directory = directory.resolve()
     path = (directory / relative).resolve()
     if not path.is_relative_to(directory) or path.suffix.lower() != suffix:
         raise ValueError(f"Expected a {suffix} file inside the evidence directory: {relative}")
