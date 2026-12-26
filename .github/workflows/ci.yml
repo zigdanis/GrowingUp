@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        v: [control, lean-after, lean-early]
+        v: [control, quiet, quiet-lean]
     runs-on: xcode-27
     timeout-minutes: 25
     steps:
@@ -37,9 +37,14 @@ jobs:
           while :; do date '+== %T'; uptime; ps -Ao time,pcpu,comm -r | head -14; sleep 20; done
           EOF
           ps -Ao time,comm | sort -rn | head -5
-      - name: Early lean boot
-        if: ${{ matrix.v == 'lean-early' }}
-        run: nohup bash "$RUNNER_TEMP/boot.sh" > "$RUNNER_TEMP/boot.log" 2>&1 &
+      - name: Quiet host
+        if: ${{ matrix.v != 'control' }}
+        run: |
+          sudo mdutil -a -i off || true
+          sudo launchctl bootout system/com.apple.softwareupdated || true
+          sudo launchctl bootout system/com.apple.ReportCrash.Root || true
+          for A in com.apple.ReportCrash com.apple.siriactionsd com.apple.photoanalysisd com.apple.mediaanalysisd com.apple.suggestd com.apple.knowledge-agent com.apple.duetexpertd com.apple.chronod com.apple.homed com.apple.Spotlight com.apple.corespotlightd com.apple.triald com.apple.siriknowledged com.apple.assistantd; do launchctl bootout gui/$(id -u)/$A 2>&1 | head -1 || true; done
+          pkill -f 'Siri AI' || true
       - uses: ./.github/actions/swift-packages
       - uses: actions/cache/restore@v6
         with:
@@ -55,18 +60,18 @@ jobs:
             -derivedDataPath ~/DerivedData -clonedSourcePackagesDirPath ~/SourcePackages -disablePackageRepositoryCache \
             -disableAutomaticPackageResolution -enableCodeCoverage NO COMPILATION_CACHE_ENABLE_CACHING=YES > "$RUNNER_TEMP/build.log" 2>&1 || { tail -50 "$RUNNER_TEMP/build.log"; exit 1; }
       - name: Lean boot
-        if: ${{ matrix.v == 'lean-after' }}
-        run: bash "$RUNNER_TEMP/boot.sh"
+        if: ${{ matrix.v == 'quiet-lean' }}
+        run: nohup bash "$RUNNER_TEMP/boot.sh" > "$RUNNER_TEMP/boot.log" 2>&1 & sleep 1
       - name: Unit tests
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          nohup bash "$RUNNER_TEMP/sample.sh" > "$RUNNER_TEMP/sample.log" 2>&1 &
+          nohup python3 scripts/probe-account.py "$RUNNER_TEMP/sample.log" > /dev/null 2>&1 &
           xcodebuild test-without-building -xctestrun ~/DerivedData/Build/Products/*.xctestrun -only-testing:GrowingUpTests \
             -destination "id=$SIM_UDID" -parallel-testing-enabled NO -collect-test-diagnostics never
       - name: Profile
         if: ${{ !cancelled() }}
         run: |
-          cat "$RUNNER_TEMP/boot.log" 2>/dev/null || true
-          echo CUMULATIVE; ps -Ao time,comm | sort -rn | head -60
+          cat "$RUNNER_TEMP/boot.log" 2>/dev/null || true; log show --last 15m --style compact --predicate 'process == "ReportCrash"' 2>/dev/null | grep -oE 'Saved crash report for [^ ]*' | sort | uniq -c | sort -rn | head -20 || true; ls ~/Library/Logs/DiagnosticReports | sed -E 's/-20.*//' | sort | uniq -c | sort -rn | head -20
+          echo ACCOUNT
           cat "$RUNNER_TEMP/sample.log"
