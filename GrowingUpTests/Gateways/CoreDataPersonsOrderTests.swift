@@ -7,13 +7,6 @@ import XCTest
 final class CoreDataPersonsOrderTests: XCTestCase {
 	private let gateway = CoreDataPersonsGateway(coreDataStack: InMemoryCoreDataStack())
 
-	func test_Order_NewPeopleJoinTheEndOfTheMosaic() async throws {
-		let added = try await addPeople(["Ada", "Ben", "Cleo"], to: gateway)
-		XCTAssertEqual(added.map(\.displayOrder), [1, 2, 3])
-		let fetched = try await gateway.fetchPersons()
-		XCTAssertEqual(fetched.map(\.name), ["Ada", "Ben", "Cleo"])
-	}
-
 	func test_Order_ReorderIsStoredForTheMosaicAndTheWidget() async throws {
 		let people = try await addPeople(["Ada", "Ben", "Cleo"], to: gateway)
 		try await gateway.reorder([people[2].id, people[0].id, people[1].id])

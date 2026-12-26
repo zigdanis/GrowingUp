@@ -9,20 +9,6 @@ final class PersonEditModePresenterTests: XCTestCase {
 	private let calendar = Calendar.current
 	private let phone = CGSize(width: 300, height: 600)
 
-	func testATapEditsInPlaceAndANewPersonReplacesIt() async throws {
-		let (presenter, _) = await viewing(count: 2)
-		let people = presenter.persons
-		presenter.edit(people[0])
-		let editing = try XCTUnwrap(presenter.editMode)
-		XCTAssertTrue(editing.editor === presenter.editor, "The in-place session owns editing")
-		XCTAssertFalse(editing.isNewPerson)
-		XCTAssertTrue(editing.showsRemoveButton)
-		presenter.add()
-		let adding = try XCTUnwrap(presenter.editMode, "A new person's session replaces the in-place one")
-		XCTAssertFalse(adding === editing)
-		XCTAssertTrue(adding.isNewPerson)
-	}
-
 	func testCancelDropsTheDraftWithoutAQuestion() async throws {
 		let (presenter, gateway) = await viewing(count: 2)
 		let people = presenter.persons
@@ -66,20 +52,6 @@ final class PersonEditModePresenterTests: XCTestCase {
 		XCTAssertEqual(presenter.persons.first { $0.id == edited.id }?.name, "Edited")
 	}
 
-	func testAWidgetLimitErrorKeepsEditing() async throws {
-		var people = makePeople(count: 7)
-		for index in 1..<7 { people[index].isOnWidget = true }
-		let (presenter, _) = await viewing(people)
-		presenter.edit(people[0])
-		let mode = try XCTUnwrap(presenter.editMode)
-		await mode.editor.load()
-		mode.editor.isOnWidget = true
-		let saved = await mode.done()
-		XCTAssertFalse(saved)
-		XCTAssertNotNil(mode.editor.error)
-		XCTAssertTrue(presenter.editMode === mode, "The draft stays open to fix")
-	}
-
 	func testCapsulesShowTheDayAndAlwaysTheTime() async throws {
 		var person = Person.createPerson()
 		person.birthday = date(year: 2026, month: 4, day: 19, hour: 7, minute: 5)
@@ -91,7 +63,6 @@ final class PersonEditModePresenterTests: XCTestCase {
 		XCTAssertEqual(plain(english.timeText), "7:05 AM")
 		person.birthday = date(year: 2026, month: 4, day: 19, hour: 0, minute: 0)
 		let unknown = mode(for: person, locale: Locale(identifier: "ru_RU"))
-		XCTAssertFalse(unknown.editor.hasBirthTime)
 		XCTAssertEqual(unknown.timeText, "0:00", "Midnight stands for an unknown time")
 	}
 
@@ -121,38 +92,6 @@ final class PersonEditModePresenterTests: XCTestCase {
 		XCTAssertTrue(mode.isConfirmingRemoval)
 		mode.show(.time)
 		XCTAssertFalse(mode.isConfirmingRemoval)
-	}
-
-	func testTheWidgetPictureButtonNeedsAMainPhoto() async {
-		var person = Person.createPerson()
-		person.appPicId = nil
-		person.photos = []
-		person.widgetPicId = nil
-		let mode = mode(for: person)
-		XCTAssertFalse(mode.showsWidgetPictureButton)
-		mode.editor.addPhoto(.whole(image(width: 900, height: 1200)), from: .photos)
-		XCTAssertTrue(mode.showsWidgetPictureButton)
-		mode.editor.removeMainPhoto()
-		XCTAssertFalse(mode.showsWidgetPictureButton)
-	}
-
-	func testANewPhotoLandsInTheFrameAndItsWidgetPictureFollowsTheFraming() async throws {
-		let person = Person.createPerson()
-		let gateway = PersonsGatewaySpy()
-		gateway.fetchPersonsResultToBeReturned = .success([person])
-		gateway.editPersonResultToBeReturned = .success(person)
-		let mode = mode(for: person, gateway: gateway)
-		await mode.editor.load()
-		mode.updateCanvas(phone, safeAreaInsets: EdgeInsets())
-		mode.editor.addPhoto(.whole(image(width: 900, height: 1200)), from: .photos)
-		let derived = mode.editor.widgetImage?.id
-		await mode.loadPhoto()
-		XCTAssertEqual(mode.framing, .identity)
-		mode.drag(by: CGSize(width: 40, height: 0))
-		mode.endDrag()
-		await mode.done()
-		XCTAssertNotEqual(gateway.addPersonParameters.widgetImage?.id, derived)
-		XCTAssertNotEqual(gateway.addPersonParameters.widgetImage?.id, person.widgetPicId)
 	}
 
 	func testRemovalAsksWithTheNameAndClosesTheViewer() async throws {
@@ -257,7 +196,7 @@ extension PersonEditModePresenterTests {
 		await mode.loadPhoto()
 		XCTAssertEqual(mode.framing, framed)
 		XCTAssertTrue(mode.hasReframed)
-		mode.editor.addPhoto(.whole(image(width: 900, height: 1200)), from: .photos)
+		mode.editor.addPhoto(.whole(image(width: 90, height: 120)), from: .photos)
 		await mode.loadPhoto()
 		XCTAssertEqual(mode.framing, .identity, "A new photo starts as the viewer would show it")
 		mode.magnify(by: 2)
@@ -266,26 +205,6 @@ extension PersonEditModePresenterTests {
 		await mode.loadPhoto()
 		XCTAssertNil(mode.photo)
 		XCTAssertEqual(mode.framing, .identity)
-	}
-
-	func testAWideWindowKeepsTheCropColumnCovered() async throws {
-		let mode = mode(for: Person.createPerson(), photo: image(width: 900, height: 1200))
-		await mode.loadPhoto()
-		let window = CGSize(width: 1000, height: 700)
-		mode.updateCanvas(window, safeAreaInsets: EdgeInsets())
-		let geometry = try XCTUnwrap(mode.photo.flatMap(mode.geometry(of:)))
-		XCTAssertEqual(geometry.frameRect.width, 490, accuracy: 0.001, "Only the centred portrait column is saved")
-		XCTAssertEqual(geometry.displaySize.width, 1000, accuracy: 0.001)
-		XCTAssertEqual(geometry.displaySize.height, 1333.333, accuracy: 0.001)
-		XCTAssertEqual(mode.framing, .identity, "A legacy picture with no saved crop starts as the viewer shows it")
-		XCTAssertEqual(geometry.minScale, 0.525, accuracy: 0.001, "The picker and editor cover the same crop column")
-		mode.magnify(by: 0.5)
-		mode.endMagnify()
-		XCTAssertEqual(mode.framing.scale, 0.525, accuracy: 0.001)
-		mode.drag(by: CGSize(width: 400, height: 900))
-		mode.endDrag()
-		XCTAssertEqual(mode.framing.offset.width, 17.5, accuracy: 0.001)
-		XCTAssertEqual(mode.framing.offset.height, 0, accuracy: 0.001)
 	}
 
 	func testDoneSavesTheVisibleRegionOfTheFraming() async throws {

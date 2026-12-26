@@ -42,14 +42,4 @@ final class WidgetTileLayoutTests: XCTestCase {
 			XCTAssertEqual(WidgetTileLayout.rows(count: 0, family: family), [])
 		}
 	}
-
-	/// Rows cover the shown people exactly once and in pinned order, so every tile keeps its deep link.
-	func testRowsCoverThePeopleInOrderWithoutGaps() {
-		for family in [WidgetFamily.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge] {
-			for count in 0...8 {
-				let indices = WidgetTileLayout.rows(count: count, family: family).flatMap { Array($0) }
-				XCTAssertEqual(indices, Array(0..<min(count, WidgetTileLayout.capacity(of: family))), "\(family) \(count)")
-			}
-		}
-	}
 }

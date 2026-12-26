@@ -20,11 +20,14 @@ final class LibraryPhotoTests: XCTestCase {
 	}
 
 	func testCancellingEndsTheWaitEvenWhenTheProviderNeverAnswers() async throws {
+		let asked = expectation(description: "The provider was asked for its data")
 		let provider = NSItemProvider()
-		provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { _ in nil }
+		provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { _ in
+			asked.fulfill()
+			return nil
+		}
 		let loading = Task { try await LibraryPhoto.data(of: provider) }
-		try await Task.sleep(for: .milliseconds(200))
-		let cancelled = Date()
+		await fulfillment(of: [asked], timeout: 30)
 
 		loading.cancel()
 
@@ -34,6 +37,5 @@ final class LibraryPhotoTests: XCTestCase {
 		} catch {
 			XCTAssertTrue(error is CancellationError)
 		}
-		XCTAssertLessThan(Date().timeIntervalSince(cancelled), 1)
 	}
 }

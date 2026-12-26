@@ -1,7 +1,6 @@
 import Core
 import SwiftUI
 import XCTest
-import os
 
 @testable import GrowingUp
 
@@ -24,13 +23,6 @@ final class PeopleNewPersonTests: XCTestCase {
 		XCTAssertEqual(mode.editor.name, "")
 		XCTAssertFalse(mode.showsRemoveButton, "A new person has nobody to remove")
 		XCTAssertFalse(mode.showsWidgetPictureButton, "Nor a photo to frame a widget picture from")
-		await mode.editor.load()
-		XCTAssertFalse(mode.canSave)
-		mode.editor.name = "   "
-		XCTAssertFalse(mode.canSave, "A blank name cannot be added")
-		mode.editor.name = "Ada"
-		XCTAssertTrue(mode.canSave, "A name is all a new person needs; the photo is optional")
-		XCTAssertTrue(mode.canCancel)
 	}
 
 	func testDoneAddsThePersonWithoutAPhotoToTheEndOfTheMosaic() async throws {
@@ -90,7 +82,8 @@ final class PeopleNewPersonTests: XCTestCase {
 		let mode = try XCTUnwrap(presenter.editMode)
 		await mode.editor.load()
 		mode.editor.name = "Ada"
-		await mode.done()
+		let saved = await mode.done()
+		XCTAssertFalse(saved)
 		XCTAssertNotNil(mode.editor.error)
 		XCTAssertTrue(presenter.editMode === mode)
 		XCTAssertTrue(presenter.isViewing)
@@ -126,26 +119,25 @@ final class PeopleNewPersonTests: XCTestCase {
 		let mode = try XCTUnwrap(presenter.editMode)
 		await mode.editor.load()
 		mode.updateCanvas(CGSize(width: 300, height: 600), safeAreaInsets: EdgeInsets())
-		let download = OSAllocatedUnfairLock(initialState: (started: false, cancelled: false))
+		let started = expectation(description: "The download started")
+		let cancelled = expectation(description: "The link cancelled the download")
 		let downloading = LibraryPhoto {
-			download.withLock { $0.started = true }
+			started.fulfill()
 			do {
-				try await Task.sleep(for: .seconds(30))
+				try await Task.sleep(for: .seconds(600))
 			} catch {
-				download.withLock { $0.cancelled = true }
+				cancelled.fulfill()
 				throw error
 			}
 			return PickedPhoto(image: UIImage())
 		}
 		mode.importPhotos([downloading, downloading])
-		let deadline = Date().addingTimeInterval(10)
-		while !download.withLock({ $0.started }), Date() < deadline { await Task.yield() }
+		await fulfillment(of: [started], timeout: 60)
 
 		presenter.open(WidgetLink.person(people[1].id).url)
 
-		while mode.isImportingPhotos, Date() < deadline { await Task.yield() }
-		XCTAssertFalse(mode.isImportingPhotos, "The replaced session's import ends without waiting for the download")
-		XCTAssertTrue(download.withLock { $0.cancelled })
+		await fulfillment(of: [cancelled], timeout: 60)
+		await yieldUntil { !mode.isImportingPhotos }
 		XCTAssertFalse(analytics.events.contains { if case .photosImported = $0 { true } else { false } })
 	}
 

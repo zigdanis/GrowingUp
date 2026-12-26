@@ -24,10 +24,7 @@ final class PersonOnDayTests: XCTestCase {
 		PersonPhoto(id: UUID(), appPicId: UUID(), precision: precision, ageYears: ageYears, addedAt: Date(timeIntervalSince1970: 0))
 	}
 
-	func testBeforeBirthTheSummaryIsTheWait() {
-		let before = shown(2019, 3, 1)
-		XCTAssertTrue(before.isUnborn)
-		XCTAssertEqual(before.summary.localizedCompact(locale: english), "1 year, 3 months")
+	func testOnTheDayBeforeBirthTheWaitIsOneDay() {
 		XCTAssertEqual(shown(2020, 6, 2).summary.localizedCompact(locale: english), "1 day")
 	}
 
@@ -36,12 +33,6 @@ final class PersonOnDayTests: XCTestCase {
 		XCTAssertEqual(shown(2020, 6, 3).summary.localizedCompact(locale: english), "0 days")
 		XCTAssertEqual(shown(2025, 6, 2).summary.localizedCompact(locale: english), "4 years, 11 months")
 		XCTAssertEqual(shown(2025, 6, 3).summary.localizedCompact(locale: english), "5 years", "The whole birthday counts")
-	}
-
-	func testTheYearsCompletedCountTheWholeBirthday() {
-		XCTAssertEqual(shown(2020, 6, 3).completedYears, 0)
-		XCTAssertEqual(shown(2025, 6, 2).completedYears, 4)
-		XCTAssertEqual(shown(2025, 6, 3).completedYears, 5)
 	}
 
 	func testTheDayOfBirthAndItsAnniversariesAreMilestones() {

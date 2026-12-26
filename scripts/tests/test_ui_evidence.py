@@ -150,6 +150,8 @@ class EvidenceTests(unittest.TestCase):
                 MOCK_RECORD_STATUS=str(record_status),
                 UI_RECORD_VIDEO="1" if video else "0",
             )
+            if record_status == 2:  # Only the recorder that never stops; a healthy one keeps the full budget.
+                environment["RECORDER_STOP_SECONDS"] = "1"
             result = subprocess.run(
                 ["bash", str(SCRIPTS / "run-ui-journeys.sh")],
                 env=environment, capture_output=True, timeout=20,

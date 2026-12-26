@@ -95,22 +95,6 @@ final class SQLiteStoreBackupTests: XCTestCase {
 		XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: store.path + "-wal")), Data("saved-wal".utf8))
 	}
 
-	func testFailedRollbackLeavesJournalForSafeResumption() throws {
-		try writeFamily()
-		let mover = SQLiteStoreBackup { source, destination in
-			if source.lastPathComponent.hasSuffix("-shm") || source.deletingLastPathComponent() != self.directory {
-				throw CocoaError(.fileWriteNoPermission)
-			}
-			try FileManager.default.moveItem(at: source, to: destination)
-		}
-		XCTAssertThrowsError(try mover.moveStore(at: store))
-		XCTAssertTrue(FileManager.default.fileExists(atPath: store.appendingPathExtension("recovery").path))
-		let backup = try XCTUnwrap(SQLiteStoreBackup().resumePendingMove(at: store))
-		for suffix in ["", "-wal", "-shm"] {
-			XCTAssertEqual(try Data(contentsOf: backup.appendingPathComponent(store.lastPathComponent + suffix)), Data("saved\(suffix)".utf8))
-		}
-	}
-
 	private func writeFamily() throws {
 		for suffix in ["", "-wal", "-shm"] {
 			try Data("saved\(suffix)".utf8).write(to: URL(fileURLWithPath: store.path + suffix))

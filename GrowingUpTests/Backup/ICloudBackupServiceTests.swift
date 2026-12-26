@@ -50,31 +50,12 @@ final class ICloudBackupServiceTests: XCTestCase {
 		try library.addPerson(name: name, appPic: picture, files: ["\(picture.uuidString).png": "picture of \(name)"])
 	}
 
-	private func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) async throws {
-		let deadline = Date().addingTimeInterval(timeout)
-		while !condition() {
-			guard Date() < deadline else { return XCTFail("Timed out") }
-			try await Task.sleep(for: .milliseconds(20))
-		}
-	}
-
-	// A cold simulator can delay the background file write well beyond the debounce interval.
-	// Observe the first completed backup so the test only waits while the write is pending.
-	private func waitForFirstBackup(_ service: ICloudBackupService) async {
-		guard service.lastBackupAt == nil else { return }
-		let written = expectation(description: "The scheduled backup was written")
-		withObservationTracking {
-			_ = service.lastBackupAt
-		} onChange: {
-			written.fulfill()
-		}
-		await fulfillment(of: [written], timeout: 60)
-		XCTAssertNotNil(service.lastBackupAt)
-	}
-
 	func testChangesInQuickSuccessionMakeOneBackup() async throws {
 		try addPerson("Mia")
+		settings.isEnabled = false
 		let service = await makeService(debounce: .milliseconds(200))
+		// Turned on together with the changes: on a slow machine the launch's own pass could run before them.
+		service.setEnabled(true)
 		service.libraryChanged()
 		service.libraryChanged()
 		await waitForFirstBackup(service)
@@ -87,13 +68,23 @@ final class ICloudBackupServiceTests: XCTestCase {
 	func testAChangeDuringAWriteGetsOneMorePass() async throws {
 		try addPerson("Mia")
 		let service = await makeService()
-		gateway.snapshotDelay = .milliseconds(200)
+		let held = holdNextSnapshot()
 		let first = Task { await service.backUpNow() }
-		try await waitUntil { gateway.snapshotCount == 1 }
+		await fulfillment(of: [held.begun], timeout: 60)
 		try addPerson("Leo")
-		async let second: Void = service.backUpNow()
-		async let third: Void = service.backUpNow()
-		_ = await (first.value, second, third)
+		// A call joins the pass before it first suspends, so both have joined once this is fulfilled.
+		let joined = expectation(description: "Two more calls came")
+		joined.expectedFulfillmentCount = 2
+		let later = (0..<2).map { _ in
+			Task { @MainActor in
+				joined.fulfill()
+				await service.backUpNow()
+			}
+		}
+		await fulfillment(of: [joined], timeout: 60)
+		held.release()
+		await first.value
+		for call in later { await call.value }
 		XCTAssertEqual(gateway.snapshotCount, 2, "Calls during a pass share one more pass")
 		XCTAssertEqual(try folder.document().people.count, 2)
 	}
@@ -159,16 +150,17 @@ final class ICloudBackupServiceTests: XCTestCase {
 	func testAWriteThatBeganBeforeAnAccountChangeIsDiscarded() async throws {
 		try addPerson("Mia")
 		let service = await makeService()
-		gateway.snapshotDelay = .milliseconds(300)
+		let held = holdNextSnapshot()
 		let write = Task { await service.backUpNow() }
-		try await waitUntil { gateway.snapshotCount == 1 }
+		await fulfillment(of: [held.begun], timeout: 60)
 		service.accountChanged()
+		held.release()
 		await write.value
 
 		XCTAssertFalse(folder.hasDocument)
 		XCTAssertNil(service.lastBackupAt)
 		XCTAssertNil(settings.lastContentHash)
-		try await waitUntil { service.availability == .available }
+		await waitUntil("The new account's iCloud is found") { service.availability == .available }
 	}
 
 	func testTurningTheBackupOffStopsWritesAndIsCounted() async throws {
@@ -201,14 +193,6 @@ final class ICloudBackupServiceTests: XCTestCase {
 		await service.backUpNow()
 		XCTAssertTrue(service.lastWriteFailed)
 		XCTAssertEqual(analytics.operations, ["read_backup", "write_backup"])
-	}
-
-	func testWithoutICloudTheBackupIsUnavailable() async {
-		let service = ICloudBackupService(settings: settings, gateway: gateway, analytics: analytics, locateStore: { nil })
-		await service.start(isLibraryLoaded: { true }).value
-		XCTAssertEqual(service.availability, .unavailable)
-		await service.refreshCandidates()
-		XCTAssertTrue(service.candidates.isEmpty)
 	}
 
 	func testTheOfferIsAnotherInstallsNewestBackupWithPeopleUntilDismissed() async throws {
@@ -261,7 +245,7 @@ final class ICloudBackupServiceTests: XCTestCase {
 		let chosen = try XCTUnwrap(service.candidates.first)
 		// The same install folder may exist in the new account: it is another backup.
 		service.accountChanged()
-		try await waitUntil { service.availability == .available }
+		await waitUntil("The new account's iCloud is found") { service.availability == .available }
 
 		do {
 			try await service.deleteBackup(chosen)
@@ -276,7 +260,7 @@ final class ICloudBackupServiceTests: XCTestCase {
 		service.libraryChanged()
 		await waitForFirstBackup(service)
 		// A folder on the device is no iCloud file; the check after the write says so.
-		try await waitUntil { service.uploadState == .notInICloud }
+		await waitUntil("The upload is checked") { service.uploadState == .notInICloud }
 	}
 
 	func testDeletingThisDevicesBackupWritesItAgainOnTheNextChange() async throws {
@@ -293,5 +277,41 @@ final class ICloudBackupServiceTests: XCTestCase {
 		XCTAssertNil(settings.lastContentHash)
 		await service.backUpNow()
 		XCTAssertTrue(folder.isIntact)
+	}
+}
+
+/// Waiting for the service without guessing how long its work takes.
+extension ICloudBackupServiceTests {
+	/// Observes the service until `condition` holds. It waits only while the work is pending, so the limit can allow for a
+	/// cold simulator, which delays background file work well beyond the debounce.
+	private func waitUntil(_ description: String, file: StaticString = #filePath, line: UInt = #line, _ condition: () -> Bool) async {
+		let deadline = Date(timeIntervalSinceNow: 60)
+		while !condition() {
+			let changed = XCTestExpectation(description: description)
+			withObservationTracking {
+				_ = condition()
+			} onChange: {
+				changed.fulfill()
+			}
+			guard await XCTWaiter.fulfillment(of: [changed], timeout: max(0, deadline.timeIntervalSinceNow)) == .completed else {
+				return XCTFail("Timed out: \(description)", file: file, line: line)
+			}
+		}
+	}
+
+	private func waitForFirstBackup(_ service: ICloudBackupService) async {
+		await waitUntil("The scheduled backup is written") { service.lastBackupAt != nil }
+	}
+
+	/// Holds the next snapshot, once it has read the library, until `release` is called.
+	private func holdNextSnapshot() -> (begun: XCTestExpectation, release: () -> Void) {
+		let begun = expectation(description: "The library was read")
+		let (stream, continuation) = AsyncStream<Void>.makeStream()
+		gateway.onSnapshot = { [gateway] in
+			gateway.onSnapshot = nil
+			begun.fulfill()
+			for await _ in stream {}
+		}
+		return (begun, { continuation.finish() })
 	}
 }

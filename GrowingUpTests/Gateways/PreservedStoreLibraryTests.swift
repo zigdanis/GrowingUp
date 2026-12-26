@@ -42,19 +42,6 @@ final class PreservedStoreLibraryTests: XCTestCase {
 		XCTAssertEqual(manifest.process, "app")
 	}
 
-	func testStoreRecoveryThroughTheStackIsListedWithItsCause() throws {
-		try fixture.writeFamily()
-		var attempts = 0
-		let stack = CoreDataStackImplementation(makeContainer: makeContainer) { candidate in
-			attempts += 1
-			if attempts == 1 { throw NSError(domain: NSCocoaErrorDomain, code: NSMigrationMissingSourceModelError) }
-			try CoreDataStackImplementation.loadPersistentStores(candidate)
-		}
-		let container = try stack.persistentContainer
-		defer { container.persistentStoreCoordinator.persistentStores.forEach { try? container.persistentStoreCoordinator.remove($0) } }
-		XCTAssertEqual(try library.stores().map(\.cause), [.incompatibleModel(code: NSMigrationMissingSourceModelError)])
-	}
-
 	func testFolderFromAnEarlierVersionIsListedWithTheDateInItsName() throws {
 		let folder = try fixture.legacyFolder(named: "GrowingUp.sqlite.backup-2026-10-21T08-15-30Z-\(UUID().uuidString)")
 		let stores = try library.stores()
@@ -135,6 +122,7 @@ final class PreservedStoreLibraryTests: XCTestCase {
 		let container = try stack.persistentContainer
 		defer { container.persistentStoreCoordinator.persistentStores.forEach { try? container.persistentStoreCoordinator.remove($0) } }
 		let preserved = try XCTUnwrap(library.stores().first)
+		XCTAssertEqual(preserved.cause, .incompatibleModel(code: NSPersistentStoreIncompatibleVersionHashError))
 		XCTAssertTrue(preserved.hasPreservedPhotos, "Kept before the app, which may hold the old people in memory, refreshes")
 		let folder = storeFolder.appendingPathComponent(preserved.id)
 		XCTAssertEqual(try PreservedStoreManifest.read(in: folder)?.photoFileNames, ["\(photo.uuidString).heic"])

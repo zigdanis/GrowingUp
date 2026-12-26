@@ -9,7 +9,11 @@ import XCTest
 final class PeopleReviewPromptTests: XCTestCase {
 	private var now = Date(timeIntervalSince1970: 1_800_000_000)
 	/// A new, empty suite for every test.
-	private let defaults = UserDefaults(suiteName: "PeopleReviewPromptTests.\(UUID().uuidString)")!
+	private lazy var defaults: UserDefaults = {
+		let suite = "PeopleReviewPromptTests.\(UUID().uuidString)"
+		addTeardownBlock { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+		return UserDefaults(suiteName: suite)!
+	}()
 
 	func testAClosedViewerAsksOnceTheMosaicShowsAgain() async throws {
 		let people = makePeople()
@@ -88,18 +92,6 @@ final class PeopleReviewPromptTests: XCTestCase {
 		presenter.coverDidClose()
 		XCTAssertNil(prompter.pendingRequest)
 		XCTAssertEqual(ReviewPromptStore(defaults: defaults).state.viewerVisits, 4)
-	}
-
-	func testWithoutAPrompterTheAppNeverAsks() async {
-		let people = makePeople()
-		let gateway = PersonsGatewaySpy()
-		gateway.fetchPersonsResultToBeReturned = .success(people)
-		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		await presenter.load()
-		presenter.view(people[0].id)
-		presenter.closeViewer()
-		presenter.coverDidClose()
-		XCTAssertFalse(presenter.takeReviewRequest(UUID()))
 	}
 
 	/// Shows `person` for five seconds and returns to the mosaic, which starts a request.

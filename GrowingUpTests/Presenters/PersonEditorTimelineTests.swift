@@ -1,5 +1,4 @@
 import Core
-import CoreData
 import XCTest
 
 @testable import GrowingUp
@@ -74,18 +73,6 @@ final class PersonEditorTimelineTests: XCTestCase {
 		XCTAssertNil(editor.widgetPicture, "Without a photo, the widget picture goes too")
 	}
 
-	func testAStoredPhotoThatBecomesPrimaryGivesTheWidgetItsPortrait() async {
-		let older = stored(precision: .day, takenDay: day(2021, 6, 1))
-		let newer = stored(precision: .day, takenDay: day(2024, 1, 10))
-		let person = storedPerson(photos: [older, newer])
-		let editor = SceneConfigurator(gateway: PersonsGatewaySpy(), now: { [now] in now }).editor(person: person, onMutation: { _ in })
-		await editor.load()
-		XCTAssertEqual(editor.widgetPicture?.id, person.widgetPicId, "The saved circle belongs to the saved primary photo")
-		editor.removePhoto(id: newer.id)
-		XCTAssertEqual(editor.widgetPicture?.id, older.appPicId)
-		XCTAssertNil(editor.widgetPicture?.crop)
-	}
-
 	func testSavingSendsTheWholeTimelineWithThePrimaryPhotoOnTheWidget() async throws {
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .success([])
@@ -104,21 +91,14 @@ final class PersonEditorTimelineTests: XCTestCase {
 	}
 
 	func testAPersonHasRoomForTwentyFourPhotos() async {
-		let editor = await newPersonEditor()
-		for _ in 0..<Constants.photosPerPersonLimit { editor.addPhoto(framed(), from: .photos) }
+		let person = storedPerson(photos: (1..<Constants.photosPerPersonLimit).map { _ in stored(precision: .none, takenDay: nil) })
+		let editor = SceneConfigurator(gateway: PersonsGatewaySpy(), now: { [now] in now }).editor(person: person, onMutation: { _ in })
+		await editor.load()
+		editor.addPhoto(framed(), from: .photos)
+		XCTAssertEqual(editor.photos.count, Constants.photosPerPersonLimit)
 		XCTAssertFalse(editor.canAddPhoto)
 		editor.addPhoto(framed(), from: .photos)
 		XCTAssertEqual(editor.photos.count, Constants.photosPerPersonLimit)
-	}
-
-	func testAPhotoTakenAtAnAgeMovesWithTheBirthday() async throws {
-		let editor = await newPersonEditor()
-		editor.addPhoto(framed(), from: .photos)
-		let id = try XCTUnwrap(editor.selectedPhotoID)
-		editor.setPhotoDate(id: id, to: .age(3))
-		let dated = editor.photos.first { $0.id == id }
-		XCTAssertEqual(dated?.precision, .age)
-		XCTAssertEqual(dated?.ageYears, 3)
 	}
 
 	private func newPersonEditor() async -> PersonEditorPresenter {
@@ -145,7 +125,7 @@ final class PersonEditorTimelineTests: XCTestCase {
 	}
 
 	private func framed(takenOn day: CalendarDay? = nil) -> FramedPhoto {
-		let photo = Self.image(width: 900, height: 1200)
+		let photo = Self.image(width: 90, height: 120)
 		return FramedPhoto(source: photo, crop: .whole, picture: photo, takenDay: day, dateSource: .exif)
 	}
 

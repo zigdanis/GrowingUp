@@ -10,16 +10,21 @@ final class PeopleBackupGatewaySpy: PeopleBackupGateway, @unchecked Sendable {
 		RestoreSummary(peopleAdded: 1, peopleAlreadyPresent: 0, intoEmptyLibrary: true))
 	/// A real library whose snapshots this one returns instead of `snapshotResult`.
 	var base: PeopleBackupGateway?
-	/// How long each snapshot takes, so a test can act while one is under way.
-	var snapshotDelay: Duration?
+	/// Runs inside `snapshot` once the library is read, such as to hold the snapshot while a test acts.
+	var onSnapshot: (@MainActor () async -> Void)?
 	private(set) var snapshotCount = 0
 	private(set) var restored: [BackupDocument] = []
 
 	func snapshot(createdAt: Date, appVersion: String, deviceModel: String) async throws -> LibrarySnapshot {
 		snapshotCount += 1
-		if let snapshotDelay { try await Task.sleep(for: snapshotDelay) }
-		if let base { return try await base.snapshot(createdAt: createdAt, appVersion: appVersion, deviceModel: deviceModel) }
-		return try snapshotResult.get()
+		let snapshot =
+			if let base {
+				try await base.snapshot(createdAt: createdAt, appVersion: appVersion, deviceModel: deviceModel)
+			} else {
+				try snapshotResult.get()
+			}
+		await onSnapshot?()
+		return snapshot
 	}
 
 	func restore(_ backup: LoadedBackup) async throws -> RestoreSummary {

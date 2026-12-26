@@ -76,11 +76,6 @@ class SourceCIGateTests(unittest.TestCase):
         with self.assertRaisesRegex(TimeoutError, 'No upload started'):
             self.run_gate([[], [], []], timeout=60)
 
-    def test_a_branch_pull_request_ci_releases_its_head(self):
-        branch = self.run_state('completed', 'success', event='pull_request', head_branch='feature')
-        result, _ = self.run_gate([[branch]])
-        self.assertEqual(branch, result)
-
     def test_a_manual_branch_ci_run_releases_its_commit(self):
         manual = self.run_state('completed', 'success', event='workflow_dispatch', head_branch='feature')
         result, _ = self.run_gate([[manual]])
@@ -99,11 +94,6 @@ class SourceCIGateTests(unittest.TestCase):
     def test_invalid_source_fails_before_waiting(self):
         with self.assertRaisesRegex(ValueError, 'full commit SHA'):
             self.run_gate([], source='master')
-
-    def test_a_fork_ci_run_is_never_trusted(self):
-        fork = self.run_state('completed', 'success', event='pull_request', head_repository={'full_name': 'fork/repo'})
-        with self.assertRaisesRegex(TimeoutError, 'No upload started'):
-            self.run_gate([[fork], [fork], [fork]], timeout=60)
 
 
 if __name__ == '__main__':

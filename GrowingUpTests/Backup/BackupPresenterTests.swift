@@ -60,7 +60,7 @@ final class BackupPresenterTests: XCTestCase {
 		let presenter = BackupPresenter(
 			gateway: gateway, archive: archive, analytics: analytics, isLibraryLoaded: { true }, libraryRestored: {})
 		let export = Task { await presenter.startExport() }
-		while presenter.export != .preparing { await Task.yield() }
+		await yieldUntil { presenter.export == .preparing }
 		presenter.abandon()
 		XCTAssertEqual(presenter.export, .preparing, "No new export starts into the folder cleanup empties")
 		gate.signal()
@@ -163,7 +163,7 @@ final class BackupPresenterTests: XCTestCase {
 			.export(try await source.gateway.snapshot(createdAt: Date(), appVersion: "1", deviceModel: "iPhone"))
 		let presenter = makePresenter()
 		let reading = Task { await presenter.open(pickedFile: zip) }
-		while !presenter.isReading { await Task.yield() }
+		await yieldUntil { presenter.isReading }
 		presenter.abandon()
 		await reading.value
 		XCTAssertNil(presenter.pendingRestore)

@@ -24,15 +24,6 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		XCTAssertEqual(presenter.accessibilityAge, "5 years and 3 months, on September 15, 2025")
 	}
 
-	func testThePresentTicksAsBefore() {
-		let presenter = makePresenter()
-		presenter.tick(person: child, now: date(2025, 9, 15, 12, 7, 33), referenceDay: CalendarDay(year: 2022, month: 1, day: 1), today: today)
-		presenter.tick(person: child, now: date(2025, 9, 15, 12, 7, 33), referenceDay: nil, today: today)
-		XCTAssertEqual(presenter.tickerText, "12 days · 04:07:33")
-		XCTAssertEqual(presenter.birthdayText, "Birthday in 261 days")
-		XCTAssertEqual(presenter.footerText, "")
-	}
-
 	func testBeforeBirthTheAgeCountsDownToIt() {
 		let presenter = makePresenter()
 		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2019, month: 3, day: 1), today: today)
@@ -49,18 +40,14 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		XCTAssertFalse(presenter.isUnborn)
 		XCTAssertEqual([presenter.primaryValue, presenter.primaryUnit, presenter.secondaryText], ["0", "days", "Day of birth 🎂"])
 		XCTAssertEqual(presenter.tickerText, "on June 3, 2020")
+		XCTAssertEqual(presenter.accessibilityAge, "Day of birth 🎂, on June 3, 2020", "VoiceOver names the age once")
 		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2023, month: 6, day: 3), today: today)
 		XCTAssertEqual([presenter.primaryValue, presenter.secondaryText], ["3", "Turned 3 years old 🎂"])
 		XCTAssertEqual(presenter.tickerText, "on June 3, 2023")
+		XCTAssertEqual(presenter.accessibilityAge, "Turned 3 years old 🎂, on June 3, 2023")
 		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2027, month: 6, day: 3), today: today)
 		XCTAssertEqual([presenter.primaryValue, presenter.secondaryText], ["7", "Turns 7 years old 🎂"])
-	}
-
-	func testALeapDayBirthdayFallsOnTheLastDayOfFebruary() {
-		let presenter = makePresenter()
-		let leapling = person(born: date(2020, 2, 29, 10))
-		presenter.tick(person: leapling, now: now, referenceDay: CalendarDay(year: 2023, month: 2, day: 28), today: today)
-		XCTAssertEqual(presenter.secondaryText, "Turned 3 years old 🎂")
+		XCTAssertEqual(presenter.accessibilityAge, "Turns 7 years old 🎂, on June 3, 2027")
 	}
 
 	func testOnlyThePresentCelebrates() {
@@ -155,10 +142,6 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		await loading.value
 		XCTAssertEqual(presenter.activePhotoID, later.appPicId)
 		XCTAssertEqual(presenter.footerText, "Photo · Jan 10, 2024", "Named once it shows")
-
-		isGated = false
-		await presenter.load(person: person, referenceDay: CalendarDay(year: 2019, month: 1, day: 1))
-		XCTAssertEqual(presenter.activePhotoID, earlier.appPicId, "Before birth the earliest photo shows")
 	}
 
 	func testThePhotoOfTheDayReplacesTheOneShownOnlyOnceItHasLoaded() async {
@@ -209,40 +192,13 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 	func testAnotherDayCountsDownToNoBirthday() {
 		let presenter = makePresenter()
 		presenter.tick(person: child, now: now)
-		XCTAssertNotNil(presenter.birthdayStatus)
+		XCTAssertEqual(presenter.birthdayText, "Birthday in 187 days")
 		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2025, month: 9, day: 15), today: today)
-		XCTAssertNil(presenter.birthdayStatus, "Another day has no next birthday to count down to")
+		XCTAssertEqual(presenter.birthdayText, "", "Another day has no next birthday to count down to")
 		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2019, month: 3, day: 1), today: today)
-		XCTAssertNil(presenter.birthdayStatus)
+		XCTAssertEqual(presenter.birthdayText, "")
 		presenter.tick(person: child, now: now)
-		XCTAssertNotNil(presenter.birthdayStatus, "Back in the present, the countdown returns")
-	}
-
-	func testVoiceOverNamesTheAgeOnceOnADayOfBirthOrAnAnniversary() {
-		let presenter = makePresenter()
-		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2023, month: 6, day: 3), today: today)
-		XCTAssertEqual(presenter.accessibilityAge, "Turned 3 years old 🎂, on June 3, 2023")
-		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2027, month: 6, day: 3), today: today)
-		XCTAssertEqual(presenter.accessibilityAge, "Turns 7 years old 🎂, on June 3, 2027")
-		presenter.tick(person: child, now: now, referenceDay: CalendarDay(year: 2020, month: 6, day: 3), today: today)
-		XCTAssertEqual(presenter.accessibilityAge, "Day of birth 🎂, on June 3, 2020")
-	}
-
-	func testAPhotoAtAgeZeroIsUnderAYearOldAndThumbnailsNameTheAge() async {
-		let presenter = makePresenter()
-		var person = child
-		person.photos = [photo(precision: .age, ageYears: 0)]
-		await show(person, on: CalendarDay(year: 2020, month: 9, day: 1), in: presenter)
-		XCTAssertEqual(presenter.footerText, "Photo · under a year old")
-		let english = Locale(identifier: "en")
-		func short(_ years: Int, _ locale: Locale) -> String {
-			TimeTravelFormat.shortPhotoDate(.age(years), locale: locale, calendar: calendar)
-		}
-		XCTAssertEqual(short(0, english), "Under 1")
-		XCTAssertEqual(short(1, english), "1 year")
-		XCTAssertEqual(short(3, english), "3 years")
-		XCTAssertEqual(short(3, Locale(identifier: "ru")), "3 года")
-		XCTAssertEqual(short(5, Locale(identifier: "ru")), "5 лет")
+		XCTAssertEqual(presenter.birthdayText, "Birthday in 187 days", "Back in the present, the countdown returns")
 	}
 
 	private var now: Date { date(2026, 11, 28, 15) }

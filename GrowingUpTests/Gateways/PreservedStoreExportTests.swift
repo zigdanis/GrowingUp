@@ -42,7 +42,9 @@ final class PreservedStoreExportTests: XCTestCase {
 
 	func testExportIsOneArchiveAndLeavesThePreservedFilesAsTheyWere() throws {
 		try fixture.writeFamily()
-		let backup = try SQLiteStoreBackup().moveStore(at: store, cause: .incompatibleModel(code: 134_100), date: Date(timeIntervalSince1970: 0))
+		// The archive is named by the local day: noon UTC is the same day in almost every time zone.
+		let noon = Date(timeIntervalSince1970: 43_200)
+		let backup = try SQLiteStoreBackup().moveStore(at: store, cause: .incompatibleModel(code: 134_100), date: noon)
 		let photo = UUID()
 		try Data("photo".utf8).write(to: root.appendingPathComponent("\(photo.uuidString).png"))
 		let kept = try library.preservePhotos(of: try XCTUnwrap(library.stores().first))

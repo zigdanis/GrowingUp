@@ -5,13 +5,6 @@ import XCTest
 final class HapticThrottleTests: XCTestCase {
 	private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
-	func testASecondSwapInsideTheIntervalIsDropped() {
-		var throttle = HapticThrottle()
-		XCTAssertTrue(throttle.allows(.slotSwapped, at: start))
-		XCTAssertFalse(throttle.allows(.slotSwapped, at: start.addingTimeInterval(0.05)))
-		XCTAssertFalse(throttle.allows(.slotSwapped, at: start.addingTimeInterval(0.11)))
-	}
-
 	func testASwapAfterTheIntervalPlays() {
 		var throttle = HapticThrottle()
 		XCTAssertTrue(throttle.allows(.slotSwapped, at: start))
@@ -22,7 +15,7 @@ final class HapticThrottleTests: XCTestCase {
 	func testEventsAreThrottledApart() {
 		var throttle = HapticThrottle()
 		XCTAssertTrue(throttle.allows(.slotSwapped, at: start))
-		XCTAssertTrue(throttle.allows(.dropped, at: start.addingTimeInterval(0.01)))
+		XCTAssertTrue(throttle.allows(.timeRulerStep, at: start.addingTimeInterval(0.01)))
 		XCTAssertFalse(throttle.allows(.slotSwapped, at: start.addingTimeInterval(0.02)))
 	}
 

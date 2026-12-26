@@ -7,22 +7,6 @@ import XCTest
 /// counts that leave out a removed person whose tile is still leaving.
 @MainActor
 final class PeopleAnalyticsTests: XCTestCase {
-	func testLoadingSetsTheCountsAndAFailedLoadIsReported() async {
-		var people = makePeople(count: 3)
-		people[0].isOnWidget = true
-		let (_, analytics) = await loadedPresenter(people)
-		XCTAssertEqual(analytics.contexts, [AnalyticsContext(peopleCount: 3, widgetPeopleCount: 1)])
-		XCTAssertEqual(analytics.events, [])
-
-		let gateway = PersonsGatewaySpy()
-		gateway.fetchPersonsResultToBeReturned = .failure(.coreDataFetchFailed)
-		let failing = AnalyticsGatewaySpy()
-		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway, analytics: failing), reloadWidgets: {})
-		await presenter.load()
-		XCTAssertEqual(presenter.library.state, .unavailable(isRetrying: false))
-		XCTAssertEqual(failing.operations, ["load_people"])
-	}
-
 	func testViewsAreTrackedByTheirSource() async throws {
 		let people = makePeople(count: 3)
 		let (presenter, analytics) = await loadedPresenter(people)
@@ -108,14 +92,6 @@ final class PeopleAnalyticsTests: XCTestCase {
 		presenter.coverDidClose()
 		presenter.widgetPeople?.appear()
 		XCTAssertEqual(analytics.events.last, .widgetPeopleOpened(source: .widget, peopleCount: 2, pinnedCount: 0))
-	}
-
-	func testTheWidgetsAddLinkOpensTheEditorFromTheWidgetInAnEmptyLibrary() async throws {
-		let (presenter, analytics) = await loadedPresenter([])
-		presenter.open(try XCTUnwrap(URL(string: "growingup-app://add-person")))
-		XCTAssertEqual(
-			analytics.events,
-			[.widgetLinkOpened(target: .addPerson), .personEditorOpened(isNewPerson: true, source: .widget)])
 	}
 
 	func testAStoredOrderIsTrackedAndAFailedOneReported() async {

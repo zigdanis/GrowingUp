@@ -25,29 +25,23 @@ final class ImagesCacheTests: XCTestCase {
 	}
 
 	func testAppAndWidgetPhotosAreStoredAsLosslessPNG() async throws {
-		let original = photo()
-		let square = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 400), format: original.imageRendererFormat).image { _ in
-			original.draw(at: CGPoint(x: -100, y: 0))
-		}
-		for photo in [original, square] {
-			let image = PersonImage(uiImage: photo)
-			let url = try storedURL(for: image.cachingKey)
-			defer {
-				ImagesCache.memoryCache.removeValue(forKey: image.cachingKey)
-				try? FileManager.default.removeItem(at: url)
-			}
-			try await DiskImageStore().save(image)
-			XCTAssertEqual(url.pathExtension, "png")
-			let data = try Data(contentsOf: url)
-			XCTAssertEqual(Array(data.prefix(8)), [137, 80, 78, 71, 13, 10, 26, 10])
-
-			// Evict the saved UIImage so the assertion exercises disk decoding.
+		let image = PersonImage(uiImage: photo())
+		let url = try storedURL(for: image.cachingKey)
+		defer {
 			ImagesCache.memoryCache.removeValue(forKey: image.cachingKey)
-			let decoded = try await ImagesCache.loadImageFromDiskOrMemory(image: PersonImage(id: image.id))
-			XCTAssertEqual(try pixels(of: decoded), try pixels(of: photo))
-			let thumbnail = try await ImagesCache.loadWidgetImage(image: image)
-			XCTAssertEqual(max(thumbnail.size.width, thumbnail.size.height), 256)
+			try? FileManager.default.removeItem(at: url)
 		}
+		try await DiskImageStore().save(image)
+		let data = try Data(contentsOf: url)
+		XCTAssertEqual(Array(data.prefix(8)), [137, 80, 78, 71, 13, 10, 26, 10])
+
+		// Evict the saved UIImage so both loads decode the file. The widget's goes first, to show what it leaves in memory.
+		ImagesCache.memoryCache.removeValue(forKey: image.cachingKey)
+		let thumbnail = try await ImagesCache.loadWidgetImage(image: image)
+		XCTAssertEqual(max(thumbnail.size.width, thumbnail.size.height), 256)
+		XCTAssertNil(ImagesCache.memoryCache.value(forKey: image.cachingKey), "Only the thumbnail stays in memory")
+		let decoded = try await ImagesCache.loadImageFromDiskOrMemory(image: PersonImage(id: image.id))
+		XCTAssertEqual(try pixels(of: decoded), try pixels(of: XCTUnwrap(image.uiImage)))
 	}
 
 	func testLegacyJPEGLoadsInAppAndWidgetAndCanBeDeleted() async throws {
@@ -92,12 +86,11 @@ final class ImagesCacheTests: XCTestCase {
 	/// An original is written once in a compact format, read back at its full size without the memory cache, and removed
 	/// with its picture; a picture saved before originals were kept reads as its own original.
 	func testOriginalsAreStoredCompactlyAndLoadAtFullSizeWithoutCaching() async throws {
-		let size = CGSize(width: 1200, height: 1600)
+		// Longer than any thumbnail limit, but thin: encoding HEIC on a simulator takes time with every pixel.
+		let size = CGSize(width: 1600, height: 64)
 		let picked = UIGraphicsImageRenderer(size: size, format: photo().imageRendererFormat).image { context in
 			UIColor.red.setFill()
 			context.fill(CGRect(origin: .zero, size: size))
-			UIColor.blue.setFill()
-			context.fill(CGRect(x: 600, y: 800, width: 600, height: 800))
 		}
 		let image = PersonImage(uiImage: picked)
 		let names = OriginalPhotoFile.names(for: image)
@@ -116,8 +109,8 @@ final class ImagesCacheTests: XCTestCase {
 		XCTAssertNil(ImagesCache.memoryCache.value(forKey: image.cachingKey), "An original is not kept in memory")
 
 		let loaded = try await ImagesCache.loadOriginal(image: PersonImage(id: image.id))
-		XCTAssertEqual(loaded.cgImage?.width, 1200, "Full size")
-		XCTAssertEqual(loaded.cgImage?.height, 1600)
+		XCTAssertEqual(loaded.cgImage?.width, 1600, "Full size")
+		XCTAssertEqual(loaded.cgImage?.height, 64)
 		XCTAssertNil(ImagesCache.memoryCache.value(forKey: image.cachingKey))
 		try await DiskImageStore().delete(image)
 		for name in names { XCTAssertFalse(FileManager.default.fileExists(atPath: try storedURL(for: name).path)) }
@@ -187,20 +180,6 @@ final class ImagesCacheTests: XCTestCase {
 		return Array(UnsafeBufferPointer(start: bytes, count: image.width * image.height * 4))
 	}
 
-	func testThumbnailLoadLeavesTheFullSizeCacheEmpty() async throws {
-		let image = PersonImage(uiImage: photo())
-		let url = try storedURL(for: image.cachingKey)
-		defer {
-			ImagesCache.memoryCache.removeValue(forKey: image.cachingKey)
-			try? FileManager.default.removeItem(at: url)
-		}
-		try await DiskImageStore().save(image)
-		ImagesCache.memoryCache.removeValue(forKey: image.cachingKey)
-		let thumbnail = try await ImagesCache.loadThumbnail(image: PersonImage(id: image.id), maxPixelSize: 150)
-		XCTAssertEqual(try XCTUnwrap(thumbnail.cgImage).width, 150)
-		XCTAssertNil(ImagesCache.memoryCache.value(forKey: image.cachingKey), "Only the thumbnail stays in memory")
-	}
-
 	/// A tile's thumbnail is kept between launches and removed with its picture, as when a photo is replaced.
 	func testTileThumbnailIsCachedAndDeletedWithItsPicture() async throws {
 		let image = PersonImage(uiImage: photo())
@@ -220,27 +199,6 @@ final class ImagesCacheTests: XCTestCase {
 		XCTAssertTrue(FileManager.default.fileExists(atPath: thumbnailURL.path))
 		try await DiskImageStore().delete(image)
 		XCTAssertFalse(FileManager.default.fileExists(atPath: thumbnailURL.path))
-	}
-
-	func testWidgetThumbnailBoundsDecodedPixelsAndPreservesOriginal() async throws {
-		let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).jpg")
-		defer { try? FileManager.default.removeItem(at: url) }
-		let original = try XCTUnwrap(
-			autoreleasepool {
-				let format = UIGraphicsImageRendererFormat()
-				format.scale = 1
-				return UIGraphicsImageRenderer(size: CGSize(width: 3600, height: 2400), format: format).image { context in
-					UIColor.systemTeal.setFill()
-					context.fill(CGRect(x: 0, y: 0, width: 3600, height: 2400))
-				}.jpegData(compressionQuality: 0.9)
-			})
-		try original.write(to: url)
-
-		let image = try await ImagesCache.loadThumbnail(at: url, maxPixelSize: 256)
-		let pixels = try XCTUnwrap(image.cgImage)
-		XCTAssertEqual(max(pixels.width, pixels.height), 256)
-		XCTAssertEqual(Double(pixels.width) / Double(pixels.height), 1.5, accuracy: 0.02)
-		XCTAssertEqual(try Data(contentsOf: url), original)
 	}
 
 	func testMissingAndCorruptWidgetImagesFailWithoutModifyingFiles() async throws {

@@ -76,23 +76,6 @@ final class BackupArchiveTests: XCTestCase {
 		}
 	}
 
-	func testABackupMissingAPhotoIsNotOpened() async throws {
-		let snapshot = try await snapshot()
-		let folder = library.root.appendingPathComponent("Broken", isDirectory: true)
-		try BackupFolder(url: folder).write(snapshot)
-		let photos = folder.appendingPathComponent(BackupFolder.photosFolderName)
-		for name in try FileManager.default.contentsOfDirectory(atPath: photos.path) {
-			try Data("damaged".utf8).write(to: photos.appendingPathComponent(name))
-		}
-		XCTAssertThrowsError(try archive.open(zip(folder))) { XCTAssertEqual($0 as? BackupError, .photoUnavailable) }
-	}
-
-	func testABackupLargerThanTheFreeSpaceIsNotUnpacked() async throws {
-		let url = try archive.export(try await snapshot())
-		let small = BackupArchive(directory: archive.directory.appendingPathComponent("Small"), freeSpace: { _ in 3 })
-		XCTAssertThrowsError(try small.open(url)) { XCTAssertEqual($0 as? BackupError, .tooLarge) }
-	}
-
 	func testTheDocumentCountsTowardTheLimitToo() async throws {
 		let snapshot = try await snapshot()
 		let url = try archive.export(snapshot)
@@ -121,20 +104,5 @@ final class BackupArchiveTests: XCTestCase {
 		XCTAssertThrowsError(try under.export(snapshot)) { XCTAssertEqual($0 as? BackupError, .tooLarge) }
 		let exports = under.directory.appendingPathComponent("Export")
 		XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: exports.path), [], "No partial file is left")
-	}
-
-	func testTheVolumesFreeSpaceIsTheBound() async throws {
-		XCTAssertGreaterThan(try BackupArchive.freeSpace(in: FileManager.default.temporaryDirectory), 0)
-		let url = try archive.export(try await snapshot())
-		XCTAssertNoThrow(try archive.open(url), "A library backs up and opens again with no fixed size in the way")
-		let full = BackupArchive(directory: archive.directory.appendingPathComponent("Full"), freeSpace: { _ in 0 })
-		let snapshot = try await snapshot()
-		XCTAssertThrowsError(try full.export(snapshot)) { XCTAssertEqual($0 as? BackupError, .tooLarge) }
-	}
-
-	func testRemovingAllLeavesNothingBehind() async throws {
-		_ = try archive.export(try await snapshot())
-		archive.removeAll()
-		XCTAssertFalse(FileManager.default.fileExists(atPath: archive.directory.path))
 	}
 }

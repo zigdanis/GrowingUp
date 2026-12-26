@@ -22,41 +22,7 @@ final class WidgetPictureDeriverTests: XCTestCase {
 			PhotoCrop(minX: 0, minY: 0.25, width: 0.5, height: 0.5))
 	}
 
-	func testPortraitPhotoKeepsItsCenteredSquare() throws {
-		let photo = image(width: 900, height: 1200) { context in
-			UIColor.blue.setFill()
-			context.fill(CGRect(x: 0, y: 150, width: 900, height: 900))
-		}
-		let derived = derive(from: photo)
-		try assertSquare(derived, side: 480)
-		for point in [10, 240, 470] {
-			try assertPixel(blue, in: derived, column: point, row: point)
-		}
-	}
-
-	func testLandscapePhotoKeepsItsCenteredSquare() throws {
-		let photo = image(width: 1200, height: 900) { context in
-			UIColor.blue.setFill()
-			context.fill(CGRect(x: 150, y: 0, width: 900, height: 900))
-		}
-		let derived = derive(from: photo)
-		try assertSquare(derived, side: 480)
-		for point in [10, 240, 470] {
-			try assertPixel(blue, in: derived, column: point, row: point)
-		}
-	}
-
-	func testSmallSquarePhotoIsNotUpscaled() throws {
-		let photo = image(width: 300, height: 300) { context in
-			UIColor.green.setFill()
-			context.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
-		}
-		let derived = derive(from: photo)
-		try assertSquare(derived, side: 300)
-		try assertPixel(green, in: derived, column: 150, row: 150)
-	}
-
-	func testRotatedCameraPhotoIsDerivedUpright() throws {
+	func testRotatedCameraPhotoIsDerivedUpright() async throws {
 		// Camera photos store landscape pixels and display them rotated clockwise (`.right`).
 		// The stored bands below appear as a green left half and a blue right half once upright.
 		let stored = image(width: 1200, height: 900) { context in
@@ -68,16 +34,16 @@ final class WidgetPictureDeriverTests: XCTestCase {
 		let storedPixels = try XCTUnwrap(stored.cgImage)
 		let photo = UIImage(cgImage: storedPixels, scale: 1, orientation: .right)
 		XCTAssertEqual(photo.size, CGSize(width: 900, height: 1200))
-		let derived = derive(from: photo)
+		let derived = await derive(from: photo)
 		try assertSquare(derived, side: 480)
 		try assertPixel(green, in: derived, column: 100, row: 240)
 		try assertPixel(blue, in: derived, column: 380, row: 240)
 	}
 
 	/// The widget picture of a main picture showing all of `photo`, rendered as the editor renders it.
-	private func derive(from photo: UIImage) -> UIImage {
+	private func derive(from photo: UIImage) async -> UIImage {
 		let crop = WidgetPictureDeriver.crop(centredIn: .whole, ofPhotoSized: photo.size)
-		return photo.cropped(to: crop).downsized(maxPixelSide: WidgetPictureDeriver.maxPixelSide)
+		return await photo.rendered(crop, maxPixelSide: WidgetPictureDeriver.maxPixelSide)
 	}
 
 	private func image(width: Int, height: Int, draw: (UIGraphicsImageRendererContext) -> Void) -> UIImage {

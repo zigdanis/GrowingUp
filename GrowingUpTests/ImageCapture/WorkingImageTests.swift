@@ -93,7 +93,7 @@ final class WorkingImageTests: XCTestCase {
 
 	func testWorkingImageStoresTheSamePicturesAsTheOriginal() async throws {
 		let original = photo(width: 3600, height: 4800, quadrants: [.red, .green, .blue, .yellow])
-		let working = try await WorkingImage.decode(encoded(original, as: .png))
+		let working = try await WorkingImage.decode(encoded(original))
 		try assertPixelSize(working, width: 3072, height: 4096)
 		for shape in [CropShape.rectangle, .circle] {
 			let fromOriginal = await storedCrop(of: original, shape: shape)
@@ -116,8 +116,8 @@ final class WorkingImageTests: XCTestCase {
 	private func storedCrop(of image: UIImage, shape: CropShape) async -> UIImage {
 		let step = CropStep(image: image, shape: shape, onComplete: { _ in }, onCancel: {})
 		let container = CGSize(width: 300, height: 600)
-		let scale = step.minScale(in: container, insets: EdgeInsets())
-		return await step.output(container: container, insets: EdgeInsets(), scale: scale, offset: .zero).picture
+		let framing = step.geometry(in: container, insets: EdgeInsets()).centredFraming
+		return await step.output(container: container, insets: EdgeInsets(), scale: framing.scale, offset: framing.offset).picture
 	}
 
 	/// A photo split into four quadrants, coloured in reading order.
@@ -137,10 +137,10 @@ final class WorkingImageTests: XCTestCase {
 	}
 
 	/// The photo as a file from the library or the camera would hold it, with an EXIF orientation.
-	private func encoded(_ image: UIImage, as type: UTType = .jpeg, orientation: CGImagePropertyOrientation = .up) throws -> Data {
+	private func encoded(_ image: UIImage, orientation: CGImagePropertyOrientation = .up) throws -> Data {
 		let pixels = try XCTUnwrap(image.cgImage)
 		let data = NSMutableData()
-		let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data as CFMutableData, type.identifier as CFString, 1, nil))
+		let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil))
 		CGImageDestinationAddImage(destination, pixels, [kCGImagePropertyOrientation: orientation.rawValue] as CFDictionary)
 		XCTAssertTrue(CGImageDestinationFinalize(destination))
 		return data as Data

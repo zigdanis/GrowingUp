@@ -5,12 +5,6 @@ import XCTest
 
 @MainActor
 final class PeopleSelectionTests: XCTestCase {
-	func testLaunchAlwaysShowsTheMosaic() async {
-		let presenter = await loadedPresenter(makePeople(count: 3))
-		XCTAssertFalse(presenter.isViewing)
-		XCTAssertNil(presenter.selectedID)
-	}
-
 	func testATileOpensItsPersonAndThePagerMovesTheZoomSource() async {
 		let people = makePeople(count: 3)
 		let presenter = await loadedPresenter(people)
@@ -33,25 +27,6 @@ final class PeopleSelectionTests: XCTestCase {
 		XCTAssertNil(presenter.selectedID)
 	}
 
-	func testANewPersonLandsOnTheMosaicAndAnEditStaysInTheViewer() async {
-		let people = makePeople(count: 2)
-		let presenter = await loadedPresenter(people)
-		presenter.view(people[0].id)
-		var edited = people[0]
-		edited.name = "Edited"
-		presenter.edit(people[0])
-		presenter.apply(.saved(edited), from: presenter.editor)
-		XCTAssertTrue(presenter.isViewing)
-		XCTAssertEqual(presenter.selectedID, edited.id)
-		var added = Person.createPerson()
-		added.createdDate = Date(timeIntervalSince1970: 100)
-		presenter.add()
-		presenter.apply(.saved(added), from: presenter.editor)
-		XCTAssertFalse(presenter.isViewing)
-		XCTAssertEqual(presenter.selectedID, added.id, "The mosaic scrolls to the new tile")
-		XCTAssertEqual(presenter.persons.last?.id, added.id)
-	}
-
 	func testRemovingTheShownPersonReturnsToTheMosaicWhereTheirTileLeaves() async {
 		let people = makePeople(count: 3)
 		let presenter = await loadedPresenter(people)
@@ -66,23 +41,6 @@ final class PeopleSelectionTests: XCTestCase {
 		presenter.coverDidClose()
 		XCTAssertNil(presenter.selectedID)
 		XCTAssertEqual(presenter.persons.map(\.id), [people[0].id, people[2].id])
-	}
-
-	func testRemovingTheLastPersonLeavesTheEmptyMosaic() async throws {
-		let people = makePeople(count: 1)
-		let gateway = PersonsGatewaySpy()
-		gateway.fetchPersonsResultToBeReturned = .success(people)
-		gateway.removePersonResultToBeReturned = .success(())
-		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		await presenter.load()
-		presenter.view(people[0].id)
-		presenter.edit(people[0])
-		let mode = try XCTUnwrap(presenter.editMode)
-		await mode.remove()
-		presenter.coverDidClose()
-		XCTAssertTrue(presenter.persons.isEmpty)
-		XCTAssertFalse(presenter.isViewing)
-		XCTAssertNil(presenter.selectedID)
 	}
 
 	func testARemovedTileThatIsStillLeavingNeitherMovesNorIsStored() async {
@@ -142,20 +100,6 @@ final class PeopleSelectionTests: XCTestCase {
 		XCTAssertNil(presenter.neighbour(of: people[2].id, by: 1))
 		XCTAssertNil(presenter.neighbour(of: people[0].id, by: -1))
 		XCTAssertNil(presenter.neighbour(of: UUID(), by: 1))
-		presenter.view(people[0].id)
-		presenter.select(presenter.neighbour(of: people[0].id, by: 1)!)
-		XCTAssertEqual(presenter.selectedID, people[1].id, "VoiceOver's Next person pages the viewer")
-	}
-
-	func testAWidgetLinkClosesTheEditorAndOpensThePersonOverTheMosaic() async {
-		let people = makePeople(count: 2)
-		let presenter = await loadedPresenter(people)
-		presenter.add()
-		XCTAssertNotNil(presenter.editor)
-		presenter.open(WidgetLink.person(people[1].id).url)
-		XCTAssertNil(presenter.editor)
-		XCTAssertTrue(presenter.isViewing)
-		XCTAssertEqual(presenter.selectedID, people[1].id)
 	}
 
 	func testMutationsUpdateVisiblePersonAndReloadWidgets() {

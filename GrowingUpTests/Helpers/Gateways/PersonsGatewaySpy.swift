@@ -16,16 +16,13 @@ class PersonsGatewaySpy: PersonsGateway {
 	var addPersonParameters: AddPersonParameters!
 	var addPersonResultToBeReturned: Result<Person, CoreError>!
 	var addPersonCalled = false
-	var fetchPersonsCalled = false
 	var fetchPersonsCount = 0
 	/// Runs inside `fetchPersons()` before its result, such as to hold a read open or to throw `CancellationError`.
 	var onFetch: (@MainActor () async throws -> Void)?
-	var onFetchWidgetPersons: (@MainActor () async -> Void)?
 	var fetchPersonsResultToBeReturned: Result<[Person], CoreError>!
 	var library: [Person] = []
 	var editPersonCalled = false
 	var editPersonResultToBeReturned: Result<Person, CoreError>!
-	var removePersonCalled = false
 	var removePersonResultToBeReturned: Result<Void, CoreError>!
 	var reorderedIDs: [[UUID]] = []
 	var reorderResultToBeReturned: Result<Void, CoreError> = .success(())
@@ -46,7 +43,6 @@ class PersonsGatewaySpy: PersonsGateway {
 	}
 
 	func fetchPersons() async throws -> [Person] {
-		fetchPersonsCalled = true
 		fetchPersonsCount += 1
 		try await onFetch?()
 		guard let fetchPersonsResultToBeReturned else { return library }
@@ -54,8 +50,7 @@ class PersonsGatewaySpy: PersonsGateway {
 	}
 
 	func fetchWidgetPersons() async throws -> [Person] {
-		await onFetchWidgetPersons?()
-		return try fetchPersonsResultToBeReturned.get()
+		try fetchPersonsResultToBeReturned.get()
 	}
 
 	func edit(person: Person, with parameters: AddPersonParameters) async throws -> Person {
@@ -84,7 +79,6 @@ class PersonsGatewaySpy: PersonsGateway {
 	}
 
 	func remove(person: Person) async throws {
-		removePersonCalled = true
 		onRemove?()
 		try removePersonResultToBeReturned.get()
 		library.removeAll { $0.id == person.id }

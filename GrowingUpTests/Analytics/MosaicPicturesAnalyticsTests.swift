@@ -72,7 +72,7 @@ final class MosaicPicturesAnalyticsTests: XCTestCase {
 				return Self.thumbnail(isFromCache: picture.id == cached.appPicId)
 			}, analytics: analytics, uptime: { now })
 		let stale = Task { await presenter.load([cached, decoded]) }
-		while gate == nil { await Task.yield() }
+		await yieldUntil { gate != nil }
 		XCTAssertEqual(analytics.events, [])
 		// The newer load keeps the cached tile the first one published and reads only the second picture.
 		await presenter.load([cached, decoded])

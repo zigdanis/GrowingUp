@@ -19,7 +19,6 @@ final class BackupSettingsTests: XCTestCase {
 		let settings = BackupSettings(defaults: defaults, prefix: "test.", deviceID: "device-a")
 		XCTAssertTrue(settings.isEnabled)
 		XCTAssertFalse(settings.isRestoreOfferDismissed)
-		XCTAssertEqual(settings.writerID, settings.writerID)
 		let writer = settings.writerID
 		XCTAssertEqual(BackupSettings(defaults: defaults, prefix: "test.", deviceID: "device-a").writerID, writer)
 		XCTAssertEqual(BackupSettings(defaults: defaults, prefix: "test.").writerID, writer, "An unknown device changes nothing")

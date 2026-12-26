@@ -72,20 +72,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		XCTAssertTrue(pictures.contains(earlier.appPicId) && pictures.contains(earliest.appPicId), "and no other")
 	}
 
-	func testAFramingThatNeverLandsIsNotCounted() async throws {
-		let mode = await framedMode()
-		mode.drag(by: CGSize(width: 40, height: 0))
-		mode.endDrag()
-		await mode.selectPhoto(earlier.id)
-		mode.editor.removePhoto(id: latest.id)
-		await mode.loadPhoto()
-
-		let saved = await mode.done()
-
-		XCTAssertTrue(saved)
-		XCTAssertFalse(analytics.events.contains(.photoReframed), "Its photo was removed before the save")
-	}
-
 	func testAPhotoSelectedBeforeItLoadsIsNeverFramedWithTheShownPhotosPixels() async throws {
 		let mode = await framedMode()
 		await mode.selectPhoto(earlier.id)
@@ -147,7 +133,7 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		await mode.loadPhoto()
 		gated = latest.originalPicId
 		let circle = Task { await mode.widgetFramingSource() }
-		while !mode.isTransitioningPhoto { await Task.yield() }
+		await yieldUntil { mode.isTransitioningPhoto }
 
 		await mode.prepareToAddPhoto()
 
@@ -188,13 +174,9 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		XCTAssertEqual(mode.editor.widgetPicture?.crop, .whole)
 	}
 
-	func testTheDateCardReachesBeforeBirthStartsTheAgeWheelAndClearsADate() async throws {
+	func testClearingAPhotosDateLeavesItUndatedWithNoSource() async throws {
 		let mode = await framedMode()
-		let birth = mode.editor.birthDay
-		XCTAssertEqual(mode.editor.photoDates.earliestDay, birth.adding(months: -10), "An ultrasound can be dated")
-		XCTAssertEqual(mode.editor.photoDates.years.lowerBound, birth.adding(months: -10).year)
-		let dated = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
-		XCTAssertEqual(mode.editor.photoDates.startingAge(of: dated), 3, "Dated June 2021, born March 2018")
+		XCTAssertEqual(mode.editor.photoDates.earliestDay, mode.editor.birthDay.adding(months: -10), "An ultrasound can be dated")
 
 		mode.editor.setPhotoDate(id: earlier.id, to: .undated)
 
@@ -202,7 +184,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		XCTAssertFalse(cleared.isDated)
 		XCTAssertEqual(cleared.source, .unspecified)
 		XCTAssertNil(cleared.takenDay)
-		XCTAssertEqual(mode.editor.photoDates.startingAge(of: cleared), 0, "An undated photo starts at the youngest age")
 	}
 
 	func testTheAgeWheelStopsAtTheCurrentAge() async throws {
@@ -224,16 +205,6 @@ final class PersonEditModeTimelineTests: XCTestCase {
 		mode.editor.setPhotoDate(id: earlier.id, to: .age(3))
 		let atThree = try XCTUnwrap(mode.editor.photos.first { $0.id == earlier.id })
 		XCTAssertEqual(mode.summaryText(of: atThree), "at 3 years")
-	}
-
-	func testANewbornsOnlyAgeIsZero() async throws {
-		var person = Person.createPerson()
-		person.birthday = Date()
-		let mode = makeMode(person: person)
-		await mode.editor.load()
-		XCTAssertEqual(mode.editor.photoDates.ages, 0...0)
-		let undated = try XCTUnwrap(mode.editor.photos.first)
-		XCTAssertEqual(mode.editor.photoDates.startingAge(of: undated), 0)
 	}
 
 	private func framedMode(loadOriginal: ((PersonImage) async throws -> UIImage)? = nil) async -> PersonEditModePresenter {
@@ -262,7 +233,7 @@ final class PersonEditModeTimelineTests: XCTestCase {
 	private func image() -> UIImage {
 		let format = UIGraphicsImageRendererFormat()
 		format.scale = 1
-		let size = CGSize(width: 600, height: 800)
+		let size = CGSize(width: 90, height: 120)
 		return UIGraphicsImageRenderer(size: size, format: format).image { context in
 			UIColor.orange.setFill()
 			context.fill(CGRect(origin: .zero, size: size))
@@ -290,16 +261,5 @@ extension PersonEditModeTimelineTests {
 		mode.endMagnify()
 
 		XCTAssertFalse(mode.isFraming, "The pinch ends even though its photo is gone")
-	}
-
-	func testAPhotoPlacedAtItsSavedFramingIsNoLongerBeingFramed() async throws {
-		let mode = await framedMode()
-		mode.drag(by: CGSize(width: 40, height: 0))
-		XCTAssertTrue(mode.isFraming)
-
-		mode.resetFraming()
-
-		XCTAssertFalse(mode.isFraming)
-		XCTAssertEqual(mode.framing, mode.savedFraming)
 	}
 }

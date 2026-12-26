@@ -10,7 +10,7 @@ final class ReferenceClockTests: XCTestCase {
 		addTeardownBlock { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
 		return UserDefaults(suiteName: suite)!
 	}()
-	private var now = Date(timeIntervalSince1970: 1_795_878_000)
+	private let now = Date(timeIntervalSince1970: 1_795_878_000)
 	private var calendar: Calendar {
 		var calendar = Calendar(identifier: .gregorian)
 		calendar.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -85,6 +85,11 @@ final class ReferenceClockTests: XCTestCase {
 	}
 
 	func testTestsAndUITestLaunchesNeverKeepADay() {
+		// The app may have left a day on a reused simulator.
+		let key = ReferenceClock.dayKey
+		let saved = UserDefaults.standard.string(forKey: key)
+		UserDefaults.standard.removeObject(forKey: key)
+		addTeardownBlock { UserDefaults.standard.set(saved, forKey: key) }
 		let clock = ReferenceClock(now: { [now] in now }, calendar: calendar)
 		clock.set(CalendarDay(year: 2022, month: 1, day: 1), range: range)
 		XCTAssertNil(UserDefaults.standard.string(forKey: ReferenceClock.dayKey), "Only the live app writes the app's own defaults")
@@ -145,7 +150,9 @@ final class ReferenceClockTests: XCTestCase {
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .success([person(born: date(2018, 4, 2, 12))])
 		let gate = AsyncStream.makeStream(of: Void.self)
+		var isReading = false
 		gateway.onFetch = {
+			isReading = true
 			for await _ in gate.stream { break }
 		}
 		let clock = makeClock()
@@ -155,12 +162,16 @@ final class ReferenceClockTests: XCTestCase {
 			presenter.normalizeReferenceDay()
 			return presenter.persons.count
 		}
+		await yieldUntil { isReading }
+		// The second load joins the first in the same turn of the main actor that signals its start.
+		let started = AsyncStream.makeStream(of: Void.self)
 		let active = Task {
+			started.continuation.yield()
 			await presenter.load()
 			presenter.normalizeReferenceDay()
 			return presenter.persons.count
 		}
-		for _ in 0..<10 { await Task.yield() }
+		for await _ in started.stream { break }
 		XCTAssertFalse(presenter.hasLoadedPeople)
 
 		gate.continuation.yield()
@@ -176,7 +187,7 @@ final class ReferenceClockTests: XCTestCase {
 
 extension ReferenceClockTests {
 	func testAFlingStillSettlingAfterTodayChangesNothing() async {
-		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
+		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], defaults: defaults)
 		presenter.openTimeTravel()
 		presenter.selectRulerDay(CalendarDay(year: 2020, month: 5, day: 5))
 		presenter.returnToToday()
@@ -191,7 +202,7 @@ extension ReferenceClockTests {
 	}
 
 	func testAFlingStillSettlingAfterCollapseKeepsTheDayTheDockFoldedOn() async {
-		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], movingClock: true, defaults: defaults)
+		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], defaults: defaults)
 		presenter.openTimeTravel()
 		presenter.selectRulerDay(CalendarDay(year: 2020, month: 5, day: 5))
 		presenter.collapseTimeTravel()
@@ -225,12 +236,10 @@ extension ReferenceClockTests {
 		ReferenceClock(defaults: defaults, now: { [unowned self] in now }, calendar: calendar)
 	}
 
-	private func loadedPresenter(_ people: [Person], movingClock: Bool = false, defaults: UserDefaults? = nil) async -> PeoplePresenter {
+	private func loadedPresenter(_ people: [Person], defaults: UserDefaults? = nil) async -> PeoplePresenter {
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .success(people)
-		let fixed = now
-		let clockNow: () -> Date = movingClock ? { [unowned self] in now } : { fixed }
-		let clock = ReferenceClock(defaults: defaults, now: clockNow, calendar: calendar)
+		let clock = ReferenceClock(defaults: defaults, now: { [now] in now }, calendar: calendar)
 		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway, now: { [now] in now }, referenceClock: clock), reloadWidgets: {})
 		await presenter.load()
 		return presenter

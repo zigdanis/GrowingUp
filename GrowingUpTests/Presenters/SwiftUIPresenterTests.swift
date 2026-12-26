@@ -21,63 +21,6 @@ final class SwiftUIPresenterTests: XCTestCase {
 		XCTAssertEqual(presenter.selectedID, pinned[5].id)
 	}
 
-	func testStableWidgetLinkWaitsForLoadAndFindsUnpinnedPerson() async {
-		let gateway = PersonsGatewaySpy()
-		let pinned = pinnedPeople(count: 2)
-		var target = Person.createPerson()
-		target.isOnWidget = false
-		gateway.fetchPersonsResultToBeReturned = .success(pinned + [target])
-		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		let widgetPerson = WidgetPerson(id: target.id, index: 0, name: target.name, birthday: target.birthday, image: nil)
-		presenter.open(widgetPerson.deepLinkURL)
-		XCTAssertNil(presenter.selectedID)
-		await presenter.load()
-		XCTAssertEqual(presenter.selectedID, target.id)
-		presenter.select(pinned[0].id)
-		presenter.open(widgetPerson.deepLinkURL)
-		XCTAssertEqual(presenter.selectedID, target.id)
-	}
-
-	func testUnknownOrInvalidWidgetUUIDDoesNotFallBackToIndex() async {
-		let gateway = PersonsGatewaySpy()
-		let pinned = pinnedPeople(count: 2)
-		gateway.fetchPersonsResultToBeReturned = .success(pinned)
-		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		presenter.open(URL(string: "growingup-app://?personID=\(UUID().uuidString)&personIndex=1")!)
-		await presenter.load()
-		XCTAssertNil(presenter.selectedID)
-		XCTAssertFalse(presenter.isViewing)
-		for value in [UUID().uuidString, "invalid"] {
-			presenter.open(URL(string: "growingup-app://?personID=\(value)&personIndex=1")!)
-			XCTAssertFalse(presenter.isViewing)
-		}
-		presenter.open(URL(string: "growingup-app://?personIndex=1")!)
-		XCTAssertEqual(presenter.selectedID, pinned[1].id)
-		XCTAssertTrue(presenter.isViewing)
-	}
-
-	func testStaleWidgetLinkAfterRemovalDoesNotSelectReplacement() async {
-		let gateway = PersonsGatewaySpy()
-		let pinned = pinnedPeople(count: 3)
-		gateway.fetchPersonsResultToBeReturned = .success(pinned)
-		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		await presenter.load()
-		presenter.edit(pinned[1])
-		presenter.apply(.removed(pinned[1]), from: presenter.editor)
-		presenter.select(pinned[0].id)
-		presenter.open(URL(string: "growingup-app://?personID=\(pinned[1].id.uuidString)")!)
-		XCTAssertEqual(presenter.selectedID, pinned[0].id)
-	}
-
-	func testLoadErrorShowsThePeopleAsUnavailableWithoutAnAlert() async {
-		let gateway = PersonsGatewaySpy()
-		gateway.fetchPersonsResultToBeReturned = .failure(.coreDataFetchFailed)
-		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		await presenter.load()
-		XCTAssertEqual(presenter.library.state, .unavailable(isRetrying: false))
-		XCTAssertNil(presenter.error, "The unavailable mosaic with Try Again explains the failure in place of an alert")
-	}
-
 	func testSaveFailureRestoresButtonsAndDoesNotDismiss() async {
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .success([])
@@ -154,36 +97,32 @@ final class SwiftUIPresenterTests: XCTestCase {
 		XCTAssertEqual(presenter.birthday, calendar.date(from: DateComponents(year: 2026, month: 10, day: 4, hour: 18, minute: 30))!)
 	}
 
-	func testOverviewAgeUsesProvidedClockAndShowsTheMonogramWithoutPictures() async {
+	func testAPersonWithoutPicturesShowsTheMonogram() async {
 		var person = Person.createPerson()
 		person.appPicId = nil
 		person.widgetPicId = nil
 		let presenter = OverviewPresenter(loadImage: { _ in
 			XCTFail("No image to load"); return UIImage()
 		})
-		let now = person.birthday.addingTimeInterval(120)
-		presenter.tick(person: person, now: now)
-		XCTAssertEqual(presenter.summary, AgeSummary(birthday: person.birthday, now: now, finestUnit: .minutes))
 		await presenter.load(person: person)
 		XCTAssertNil(presenter.image)
 		XCTAssertTrue(presenter.showsMonogram)
 	}
-	func testFourthAndSixthPinsSaveWithAvailableCapacity() async {
-		for count in [3, 5] {
-			let gateway = PersonsGatewaySpy()
-			gateway.fetchPersonsResultToBeReturned = .success(pinnedPeople(count: count))
-			gateway.addPersonResultToBeReturned = .success(.createPerson())
-			var saved = false
-			let presenter = SceneConfigurator(gateway: gateway).editor(person: nil, onMutation: { _ in saved = true })
-			await presenter.load()
-			XCTAssertTrue(presenter.isOnWidget)
-			presenter.name = "Person \(count + 1)"
-			await presenter.save()
-			XCTAssertTrue(saved)
-			XCTAssertTrue(gateway.addPersonCalled)
-			XCTAssertTrue(gateway.addPersonParameters.isOnWidget)
-			XCTAssertNil(presenter.error)
-		}
+
+	func testTheSixthPinSaves() async {
+		let gateway = PersonsGatewaySpy()
+		gateway.fetchPersonsResultToBeReturned = .success(pinnedPeople(count: Constants.widgetPeopleLimit - 1))
+		gateway.addPersonResultToBeReturned = .success(.createPerson())
+		var saved = false
+		let presenter = SceneConfigurator(gateway: gateway).editor(person: nil, onMutation: { _ in saved = true })
+		await presenter.load()
+		XCTAssertTrue(presenter.isOnWidget)
+		presenter.name = "Sixth"
+		await presenter.save()
+		XCTAssertTrue(saved)
+		XCTAssertTrue(gateway.addPersonCalled)
+		XCTAssertTrue(gateway.addPersonParameters.isOnWidget)
+		XCTAssertNil(presenter.error)
 	}
 
 	func testSeventhPinIsRejectedBeforeSavingAndRestoresActions() async {
@@ -265,42 +204,6 @@ final class SwiftUIPresenterTests: XCTestCase {
 }
 
 extension SwiftUIPresenterTests {
-	func testAddPersonWidgetLinkWaitsForLoadAndOpensANewPersonOnlyInAnEmptyLibrary() async {
-		let link = WidgetLink.addPerson.url
-		let gateway = PersonsGatewaySpy()
-		gateway.fetchPersonsResultToBeReturned = .success([])
-		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		presenter.open(link)
-		XCTAssertNil(presenter.editor)
-		await presenter.load()
-		XCTAssertNotNil(presenter.editor)
-		XCTAssertNil(presenter.editor?.person)
-		XCTAssertTrue(presenter.editMode?.isNewPerson == true, "The link opens the new person's edit mode")
-		XCTAssertNil(presenter.widgetPeople)
-		let large = PersonsGatewaySpy()
-		large.fetchPersonsResultToBeReturned = .success((0..<30).map { _ in Person.createPerson() })
-		let largePresenter = PeoplePresenter(configurator: SceneConfigurator(gateway: large), reloadWidgets: {})
-		largePresenter.open(link)
-		await largePresenter.load()
-		XCTAssertNil(largePresenter.editor)
-		XCTAssertEqual(largePresenter.widgetPeople?.source, .widget)
-	}
-
-	func testFailedLoadDropsThePendingAddPersonLink() async {
-		let gateway = PersonsGatewaySpy()
-		gateway.fetchPersonsResultToBeReturned = .failure(.coreDataFetchFailed)
-		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway), reloadWidgets: {})
-		presenter.open(WidgetLink.addPerson.url)
-		await presenter.load()
-		XCTAssertEqual(presenter.library.state, .unavailable(isRetrying: false))
-		XCTAssertNil(presenter.error)
-		XCTAssertNil(presenter.editor)
-		gateway.fetchPersonsResultToBeReturned = .success(pinnedPeople(count: 2))
-		await presenter.load()
-		XCTAssertNil(presenter.editor)
-		XCTAssertNil(presenter.widgetPeople)
-	}
-
 	func testExistingEditorTracksEveryFieldAndRevertedDraft() async {
 		let gateway = PersonsGatewaySpy()
 		var person = Person.createPerson()
@@ -330,50 +233,6 @@ extension SwiftUIPresenterTests {
 		XCTAssertTrue(presenter.canSave)
 		presenter.widgetDraft = WidgetPictureDraft(person: person)
 		XCTAssertFalse(presenter.isDirty)
-	}
-
-	func testRemovingEitherStoredPhotoIsDirtyAndUnsavedDraftDoesNotPersist() async {
-		let gateway = PersonsGatewaySpy()
-		let person = Person.createPerson()
-		let configurator = SceneConfigurator(gateway: gateway)
-		let editor = configurator.editor(person: person, onMutation: { _ in XCTFail("Unsaved") })
-		await editor.load()
-		editor.widgetDraft.clear()
-		XCTAssertTrue(editor.canSave)
-		editor.widgetDraft = WidgetPictureDraft(person: person)
-		XCTAssertFalse(editor.canSave)
-		editor.removeMainPhoto()
-		XCTAssertTrue(editor.canSave)
-		editor.name = "Unsaved"
-		let reopened = configurator.editor(person: person, onMutation: { _ in })
-		await reopened.load()
-		XCTAssertEqual(reopened.name, person.name)
-		XCTAssertEqual(reopened.appImage?.id, person.appPicId)
-		XCTAssertEqual(reopened.widgetImage?.id, person.widgetPicId)
-		XCTAssertFalse(reopened.canSave)
-		XCTAssertFalse(gateway.editPersonCalled)
-	}
-
-	func testBirthdayCelebratesVisibleMidnightAndEveryPageArrivalOnly() {
-		let calendar = Calendar.current
-		var person = Person.createPerson()
-		person.birthday = calendar.date(from: DateComponents(year: 2020, month: 1, day: 16, hour: 6))!
-		let midnight = calendar.date(from: DateComponents(year: 2027, month: 1, day: 16))!
-		let presenter = OverviewPresenter()
-		presenter.tick(person: person, now: midnight.addingTimeInterval(-1), isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 0)
-		presenter.tick(person: person, now: midnight, isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 1)
-		presenter.tick(person: person, now: midnight.addingTimeInterval(60), isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 1)
-		presenter.tick(person: person, now: midnight.addingTimeInterval(120), isSelected: false)
-		XCTAssertEqual(presenter.celebrationID, 1)
-		presenter.tick(person: person, now: midnight.addingTimeInterval(180), isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 2)
-		let offscreen = OverviewPresenter()
-		offscreen.tick(person: person, now: midnight.addingTimeInterval(-1), isSelected: false)
-		offscreen.tick(person: person, now: midnight, isSelected: false)
-		XCTAssertEqual(offscreen.celebrationID, 0)
 	}
 
 }

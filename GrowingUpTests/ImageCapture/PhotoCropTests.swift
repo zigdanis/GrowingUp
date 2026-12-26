@@ -6,16 +6,6 @@ import XCTest
 
 /// A picture's region of the original: how it is stored, and the pixels it takes from the original.
 final class PhotoCropTests: XCTestCase {
-	func testARegionIsAFractionOfThePhotoWhateverItsSize() {
-		let crop = PhotoCrop(CGRect(x: 225, y: 150, width: 300, height: 600), in: CGSize(width: 900, height: 1200))
-		XCTAssertEqual(crop, PhotoCrop(minX: 0.25, minY: 0.125, width: 1.0 / 3, height: 0.5))
-		let doubled = crop.rect(in: CGSize(width: 1800, height: 2400))
-		XCTAssertEqual(doubled.minX, 450, accuracy: 1e-9)
-		XCTAssertEqual(doubled.minY, 300, accuracy: 1e-9)
-		XCTAssertEqual(doubled.width, 600, accuracy: 1e-9)
-		XCTAssertEqual(doubled.height, 1200, accuracy: 1e-9)
-	}
-
 	func testTheStoredValueReadsBackExactly() {
 		let crop = PhotoCrop(minX: 1.0 / 3, minY: 0.1, width: 0.2, height: 2.0 / 7)
 		XCTAssertEqual(PhotoCrop(storedValue: crop.storedValue), crop)

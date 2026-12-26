@@ -83,10 +83,13 @@ final class BackupFolderStoreTests: XCTestCase {
 		XCTAssertNotNil(store.previousCandidate(folderName: otherInstall.uuidString, thisInstall: thisInstall))
 	}
 
-	func testAFolderOnlyICloudKnowsOfIsReadAndOneThatIsNoInstallIsNot() async throws {
+	func testAFolderICloudReportsIsListedOnceAndOneThatIsNoInstallNever() async throws {
 		try addPerson("Mia")
 		try store.folder(for: otherInstall).write(try await snapshot(at: 1_000))
+		try BackupFolder(url: store.root.appendingPathComponent("../Elsewhere")).write(try await snapshot(at: 2_000))
+
 		let candidates = store.candidates(thisInstall: thisInstall, knownFolders: [otherInstall.uuidString, "../Elsewhere"])
+
 		XCTAssertEqual(candidates.map(\.folderName), [otherInstall.uuidString])
 	}
 

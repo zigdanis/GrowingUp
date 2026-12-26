@@ -8,13 +8,12 @@ final class BirthdayStatusTests: XCTestCase {
 		return calendar
 	}
 
-	func testFourteenCalendarDaysInclusiveAndYearRollover() {
+	func testDaysRemainingAreCalendarDaysAcrossTheYearEnd() {
 		let birthday = date(2020, 1, 1, 18)
 		let status = BirthdayStatus(birthday: birthday, now: date(2026, 12, 18, 23), calendar: calendar)
-		XCTAssertTrue(status.isUpcoming)
 		XCTAssertEqual(status.daysRemaining, 14)
 		XCTAssertEqual(status.date, date(2027, 1, 1))
-		XCTAssertFalse(BirthdayStatus(birthday: birthday, now: date(2026, 12, 17), calendar: calendar).isUpcoming)
+		XCTAssertEqual(BirthdayStatus(birthday: birthday, now: date(2026, 12, 17), calendar: calendar).daysRemaining, 15)
 	}
 
 	func testCountdownThresholdsUseMidnightAndNeverShowZeroBeforeBirthday() {
@@ -53,7 +52,6 @@ final class BirthdayStatusTests: XCTestCase {
 		let status = BirthdayStatus(birthday: birthday, now: now, calendar: calendar)
 		XCTAssertEqual(status.daysRemaining, 14)
 		XCTAssertEqual(calendar.component(.hour, from: status.date), 0)
-		XCTAssertTrue(status.isUpcoming)
 	}
 
 	private func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0) -> Date {

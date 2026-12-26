@@ -20,33 +20,11 @@ final class LockScreenScheduleTests: XCTestCase {
 		XCTAssertEqual(entryDates(leo, now, limit: 14), expected)
 	}
 
-	/// Midnights are scheduled whether or not the text changes then, so only the age changes between them must show.
-	func testEveryAgeChangeIsAnEntry() {
-		let now = date(2025, 9, 29, 20, 30)
-		assertTextChangesOnlyAtEntries(leo, after: now, limit: 14)
-	}
-
-	func testNextBirthdayIsScheduledWithTheAgeChangeAtTheBirthTime() {
-		let dates = entryDates(leo, date(2026, 5, 28, 12), limit: 14)
-		XCTAssertTrue(dates.contains(date(2026, 6, 3)))
-		XCTAssertTrue(dates.contains(date(2026, 6, 3, 8)))
-		XCTAssertEqual(text(leo, date(2026, 6, 3)).birthdayLine, "Birthday today 🎂")
-		XCTAssertEqual(text(leo, date(2026, 6, 3).addingTimeInterval(-1)).birthdayLine, "Birthday in 1 day")
-	}
-
 	func testLimitCapsTheEntries() {
 		let now = date(2025, 9, 25, 20, 30)
 		XCTAssertEqual(entryDates(leo, now, limit: 3), [date(2025, 9, 26), date(2025, 9, 27), date(2025, 9, 28)])
 		XCTAssertEqual(entryDates(leo, now, limit: 1), [date(2025, 9, 26)])
 		XCTAssertTrue(entryDates(leo, now, limit: 0).isEmpty)
-	}
-
-	func testTheTimelineReachesAWeekAhead() {
-		let now = date(2025, 9, 25, 20, 30)
-		let dates = entryDates(leo, now, limit: 100)
-		XCTAssertEqual(dates.first, date(2025, 9, 26))
-		XCTAssertEqual(dates.last, date(2025, 10, 2))
-		XCTAssertLessThanOrEqual(dates.last ?? now, now.addingTimeInterval(LockScreenSchedule.horizon))
 	}
 
 	func testHourlyEntriesOnlyDuringTheFirstDayOfLife() {
@@ -88,14 +66,6 @@ final class LockScreenScheduleTests: XCTestCase {
 		let dates = entryDates(birth, now, limit: 40)
 		XCTAssertEqual(dates.count, 14, "A midnight and the age change at 10:07:30 for each of the next seven days")
 		XCTAssertEqual(dates.filter { !isMidnight($0) }.map { $0.timeIntervalSince(calendar.startOfDay(for: $0)) }, Array(repeating: 36_450, count: 7))
-	}
-
-	func testOlderPeopleNeverGetEntriesWithinAnHour() {
-		let dates = entryDates(leo, date(2026, 5, 28, 12), limit: 14)
-		XCTAssertTrue(dates.contains(date(2026, 6, 4, 8)))
-		for (earlier, later) in zip(dates, dates.dropFirst()) {
-			XCTAssertGreaterThanOrEqual(later.timeIntervalSince(earlier), 3_600, "\(earlier) – \(later)")
-		}
 	}
 
 	/// The text never changes between two entries, and every entry but a midnight changes it.

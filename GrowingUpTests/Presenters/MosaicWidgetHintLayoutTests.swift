@@ -40,8 +40,9 @@ final class MosaicWidgetHintLayoutTests: XCTestCase {
 
 	func testALandscapeIPhoneDuoKeepsTheCardOffTheFold() {
 		let duo = CGSize(width: 951, height: 600)
-		let placed = MosaicGridLayout.withWidgetHint(size: duo, count: 1, evenColumns: true)
-		XCTAssertEqual(placed.grid.columns % 2, 0)
-		XCTAssertEqual(placed.hint, .slot(1))
+		// Five columns fit, so without the even count the hint would be a row of its own.
+		let placed = MosaicGridLayout.withWidgetHint(size: duo, count: 5, evenColumns: true)
+		XCTAssertEqual(placed.grid.columns, 4)
+		XCTAssertEqual(placed.hint, .slot(5))
 	}
 }

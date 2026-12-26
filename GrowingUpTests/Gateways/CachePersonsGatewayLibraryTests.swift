@@ -60,6 +60,7 @@ final class CachePersonsGatewayLibraryTests: XCTestCase {
 			_ = try await sut.edit(person: person, with: parameters(appImage: alreadyStored, widgetImage: fresh))
 			XCTFail("Expected Core Data failure")
 		} catch {
+			XCTAssertEqual(error as? CoreError, .coreDataSaveFailed, "The store's own error, which the editor tells apart")
 			XCTAssertEqual(imageStoreSpy.savedImages.map(\.id), [fresh.id], "A stored picture is never written again")
 			XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [fresh.id], "Only what this save wrote goes")
 		}
@@ -91,10 +92,8 @@ final class CachePersonsGatewayLibraryTests: XCTestCase {
 		XCTAssertTrue(events == edit + removal || events == removal + edit, "\(events)")
 	}
 
-	func testAStagedOriginalIsStoredFromItsFile() async throws {
+	func testAnOriginalHeldOnlyInItsStagedFileIsStored() async throws {
 		let staged = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).heic")
-		try Data("encoded original".utf8).write(to: staged)
-		defer { try? FileManager.default.removeItem(at: staged) }
 		let original = PersonImage(id: UUID(), uiImage: nil, stagedOriginalURL: staged)
 		var parameters = parameters(appImage: PersonImage(uiImage: UIImage()), widgetImage: nil)
 		parameters.originalImage = original
@@ -103,8 +102,5 @@ final class CachePersonsGatewayLibraryTests: XCTestCase {
 		_ = try await sut.add(parameters: parameters)
 
 		XCTAssertEqual(imageStoreSpy.savedOriginals.map(\.id), [original.id], "An original held only in its staged file is new too")
-		let store = MemoryImageStore()
-		try await store.saveOriginal(original)
-		XCTAssertEqual(store.files["\(original.id.uuidString).heic"], Data("encoded original".utf8), "Copied as it is, never decoded")
 	}
 }

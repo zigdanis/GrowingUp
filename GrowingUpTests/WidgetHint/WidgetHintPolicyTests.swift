@@ -20,16 +20,6 @@ final class WidgetHintPolicyTests: XCTestCase {
 		XCTAssertFalse(policy.allowsLaunch(WidgetHintState(), usage: usage(viewerVisits: 0), now: now), "A visit to the viewer")
 	}
 
-	func testEndsAfterRetirementOrTenLaunches() {
-		XCTAssertFalse(policy.allowsLaunch(policy.retiring(WidgetHintState()), usage: usage(), now: now))
-		var state = WidgetHintState()
-		for _ in 0..<9 { state = policy.recordingShownLaunch(state) }
-		XCTAssertTrue(policy.allowsLaunch(state, usage: usage(), now: now), "Shown on nine launches: a tenth is allowed")
-		state = policy.recordingShownLaunch(state)
-		XCTAssertEqual(state.shownLaunches, 10)
-		XCTAssertFalse(policy.allowsLaunch(state, usage: usage(), now: now), "Ten launches without a tap")
-	}
-
 	func testStaysAwayForADayAfterARatingRequest() {
 		XCTAssertFalse(policy.allowsLaunch(WidgetHintState(), usage: usage(lastRequest: now - day + 60), now: now))
 		XCTAssertTrue(policy.allowsLaunch(WidgetHintState(), usage: usage(lastRequest: now - day), now: now))

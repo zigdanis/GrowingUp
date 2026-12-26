@@ -63,7 +63,7 @@ final class MosaicPicturesRetryTests: XCTestCase {
 		fails = false
 		// The app leaves the foreground again while the retry still loads.
 		let retry = Task { await presenter.retryFailedPictures() }
-		while gate == nil { await Task.yield() }
+		await yieldUntil { gate != nil }
 		retry.cancel()
 		gate?.resume()
 		await retry.value
@@ -72,14 +72,14 @@ final class MosaicPicturesRetryTests: XCTestCase {
 		let other = Person.createPerson()
 		gate = nil
 		let cancelled = Task { await presenter.load([other]) }
-		while gate == nil { await Task.yield() }
+		await yieldUntil { gate != nil }
 		cancelled.cancel()
 		gate?.resume()
 		await cancelled.value
 		XCTAssertNil(presenter.picture(for: other))
 		gate = nil
 		let reload = Task { await presenter.load([other]) }
-		while gate == nil { await Task.yield() }
+		await yieldUntil { gate != nil }
 		gate?.resume()
 		await reload.value
 		XCTAssertEqual(presenter.picture(for: other)?.pictureID, other.appPicId, "A cancelled load is asked for again")
@@ -97,8 +97,12 @@ final class MosaicPicturesRetryTests: XCTestCase {
 		})
 		await presenter.load([removed])
 		fails = false
-		let retry = Task { await presenter.retryFailedPictures() }
-		await Task.yield()
+		let started = AsyncStream.makeStream(of: Void.self)
+		let retry = Task {
+			started.continuation.yield()
+			await presenter.retryFailedPictures()
+		}
+		for await _ in started.stream { break }
 		// The person leaves and another arrives while the retry waits for its turn.
 		await presenter.load([added])
 		await retry.value

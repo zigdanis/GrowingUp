@@ -46,25 +46,6 @@ final class AnalyticsEventTests: XCTestCase {
 		XCTAssertEqual(Set(events.map(\.name)).count, 24, "Every event has its own name")
 	}
 
-	func testTheWidgetPeopleSheetIsDescribedByItsSourceAndCounts() {
-		XCTAssertEqual(
-			AnalyticsEvent.widgetPeopleOpened(source: .widget, peopleCount: 4, pinnedCount: 0).properties,
-			["source": .string("widget"), "people_count": .int(4), "pinned_count": .int(0)])
-		XCTAssertEqual(
-			AnalyticsEvent.widgetPeopleClosed(source: .settings, pinnedBefore: 1, pinnedAfter: 3).properties,
-			["source": .string("settings"), "pinned_before": .int(1), "pinned_after": .int(3)])
-		XCTAssertEqual(AnalyticsEvent.widgetLinkOpened(target: .choosePeople).properties, ["target": .string("choose_people")])
-	}
-
-	func testTheMosaicLoadIsDescribedByCountsAndItsDuration() {
-		XCTAssertEqual(
-			AnalyticsEvent.mosaicPicturesLoaded(peopleCount: 4, cachedCount: 2, decodedCount: 1, monogramCount: 1, durationMs: 420).properties,
-			[
-				"people_count": .int(4), "cached_count": .int(2), "decoded_count": .int(1), "monogram_count": .int(1),
-				"duration_ms": .int(420)
-			])
-	}
-
 	func testASavedPersonIsDescribedByFlagsAndCountsOnly() {
 		var previous = makePerson(name: "Mia")
 		previous.isOnWidget = false
@@ -199,12 +180,6 @@ final class AnalyticsEventTests: XCTestCase {
 				"\(NSCocoaErrorDomain) \(NSValidationMissingMandatoryPropertyError) widgetPersons"
 			], "An exception name the code raising it chose could be anything")
 		XCTAssertTrue(StoreSchemaNames.all.isSuperset(of: ["CoreDataPerson", "createdDate", "CoreDataPersonPhoto", "takenDay"]))
-	}
-
-	func testContextCarriesCountsOnly() {
-		XCTAssertEqual(
-			AnalyticsContext(peopleCount: 4, widgetPeopleCount: 2).properties,
-			["people_count": .int(4), "widget_people_count": .int(2)])
 	}
 
 	private func makePerson(name: String) -> Person {

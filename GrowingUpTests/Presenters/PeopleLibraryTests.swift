@@ -40,10 +40,14 @@ final class PeopleLibraryTests: XCTestCase {
 		gateway.onFetch = { await withCheckedContinuation { gate = $0 } }
 		gateway.fetchPersonsResultToBeReturned = .success(makePeople(count: 1))
 		let retry = Task { await presenter.load() }
-		while gate == nil { await Task.yield() }
+		await yieldUntil { gate != nil }
 		XCTAssertEqual(presenter.library.state, .unavailable(isRetrying: true))
-		let returned = Task { await presenter.load() }
-		for _ in 0..<5 { await Task.yield() }
+		let started = AsyncStream.makeStream(of: Void.self)
+		let returned = Task {
+			started.continuation.yield()
+			await presenter.load()
+		}
+		for await _ in started.stream { break }
 		gate?.resume()
 		await retry.value
 		await returned.value
@@ -80,10 +84,14 @@ final class PeopleLibraryTests: XCTestCase {
 		presenter.open(URL(string: "growingup-app://?personID=\(people[0].id.uuidString)")!)
 		// The app leaves the foreground during the read, then comes back before it ends.
 		let first = Task { await presenter.load() }
-		while gate == nil { await Task.yield() }
+		await yieldUntil { gate != nil }
 		first.cancel()
-		let second = Task { await presenter.load() }
-		for _ in 0..<5 { await Task.yield() }
+		let started = AsyncStream.makeStream(of: Void.self)
+		let second = Task {
+			started.continuation.yield()
+			await presenter.load()
+		}
+		for await _ in started.stream { break }
 		gate?.resume()
 		await first.value
 		await second.value

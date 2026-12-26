@@ -1,10 +1,9 @@
 import importlib.util
-import json
 from pathlib import Path
 import struct
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 
 spec = importlib.util.spec_from_file_location("app_store_metadata", Path(__file__).parents[1] / "app-store-metadata.py")
@@ -25,21 +24,16 @@ def image_attributes(image, spec_id="spec"):
 class ScreenshotAPI:
     """Stateful Apple responses for the placement replacement contract, shared with test_app_store_families."""
 
-    def __init__(self, old_groups=True, unrelated=False, fail_second_locale=False,
-                 placement_states=(), final_state="PREPARE_FOR_SUBMISSION"):
+    def __init__(self, unrelated=False):
         self.events = []
         self.assets = {}
         self.localizations = {f"{state}-{locale}": [] for state in ("live", "draft") for locale in metadata.LOCALES}
-        self.fail_second_locale = fail_second_locale
-        self.placement_states = list(placement_states)
-        self.final_state = final_state
         for locale in metadata.LOCALES:
             for state in ("live", "draft"):
                 self.add(f"{state}-{locale}", "tablet", f"tablet-{locale}", "APP_SCREENSHOT")
                 self.add(f"{state}-{locale}", "primary", f"preview-{locale}", "APP_PREVIEW")
-                if old_groups:
-                    image_id = f"old-{locale}" if not (unrelated and state == "draft" and locale == "ru") else "unrelated"
-                    self.add(f"{state}-{locale}", "small-phone", image_id, "APP_SCREENSHOT")
+                image_id = f"old-{locale}" if not (unrelated and state == "draft" and locale == "ru") else "unrelated"
+                self.add(f"{state}-{locale}", "small-phone", image_id, "APP_SCREENSHOT")
 
     def add(self, localization, group, image_id, kind):
         self.assets[image_id] = {"id": image_id, "attributes": {"referenceName": None, "state": "APPROVED"}}
@@ -66,9 +60,6 @@ class ScreenshotAPI:
                       if placement["attributes"]["placementType"] == query["filter[placementType]"]
                       and (not query.get("filter[placementGroup]") or placement["attributes"]["placementGroup"] == query["filter[placementGroup]"])]
             self.events.append(("read", localization, query.get("filter[placementGroup]"), len(result)))
-            if localization == "draft-en-US" and len(result) == len(metadata.FILES) and self.placement_states:
-                state = self.placement_states.pop(0) if len(self.placement_states) > 1 else self.placement_states[0]
-                result = [{**p, "attributes": {**p["attributes"], "state": state}} for p in result]
             return result
         raise AssertionError(path)
 
@@ -78,15 +69,13 @@ class ScreenshotAPI:
         if "/appAssetLibraryImages/" in path:
             return self.assets[path.split("/")[-1]]
         if path == "/v1/appStoreVersions/2.1.0":
-            return version("2.1.0", self.final_state)
+            return version("2.1.0")
         raise AssertionError(path)
 
     def create(self, kind, attributes, relationships):
         localization = relationships["appStoreVersionLocalization"]["data"]["id"]
         self.events.append(("create", kind, localization))
         if kind == "appAssetLibraryPlacementOrderingRequests":
-            if self.fail_second_locale and localization == "draft-ru":
-                raise ValueError("Second locale ordering failed")
             wanted = [p["id"] for p in relationships["orderedPlacements"]["data"]]
             current = self.localizations[localization]
             self.localizations[localization] = ([p for p in current if p["id"] not in wanted]
@@ -208,19 +197,6 @@ class AppStoreMetadataTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 metadata.verify_image(bad, image, "spec")
 
-    def test_resume_ready_asset_never_reserves_or_transfers_again(self):
-        image = {"content": b"png", "width": 1320, "height": 2868, "reference": "managed:sha256"}
-        asset = {"id": "asset", "attributes": image_attributes(image)}
-
-        class API:
-            def collection(self, path, **query):
-                return [asset]
-
-            def resource(self, path):
-                return asset
-
-        self.assertEqual(metadata.prepare_image(API(), "library", image, "spec"), asset)
-
     def test_commit_uses_current_library_contract_and_verifies_after_processing(self):
         image = {"path": Path("01-mia.png"), "content": b"png", "width": 1320, "height": 2868, "reference": "managed:sha256"}
         committed = []
@@ -257,25 +233,27 @@ class AppStoreMetadataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "order"):
             metadata.verify_placements(verified[::-1], ordered, images, "spec")
 
-    def test_complete_is_transient_and_is_polled_without_reuploading_reserved_image(self):
+    def test_reserved_image_is_polled_until_ready_and_never_reserved_or_uploaded_again(self):
         image = {"content": b"png", "width": 1206, "height": 2622, "reference": "managed:sha256"}
-        states = iter(("COMPLETE", "PREPARE_FOR_SUBMISSION"))
+        ready = image_attributes(image)
+        for reserved, polled in (("COMPLETE", ["COMPLETE", "PREPARE_FOR_SUBMISSION"]),
+                                 ("PREPARE_FOR_SUBMISSION", ["PREPARE_FOR_SUBMISSION"])):
+            states = iter(polled)
 
-        class API:
-            def collection(self, path, **query):
-                return [{"id": "asset", "attributes": {"state": "COMPLETE"}}]
+            class API:  # No create(): a second reservation fails.
+                def collection(self, path, **query):
+                    return [{"id": "asset", "attributes": {**ready, "state": reserved}}]
 
-            def resource(self, path):
-                return {"id": "asset", "attributes": {**image_attributes(image), "state": next(states)}}
+                def resource(self, path):
+                    return {"id": "asset", "attributes": {**ready, "state": next(states)}}
 
-            def upload(self, operations, content):
-                raise AssertionError("Processed upload must not be sent again")
+                def upload(self, operations, content):
+                    raise AssertionError("Processed upload must not be sent again")
 
-        with patch.object(metadata.time, "sleep") as sleep:
-            asset = metadata.prepare_image(API(), "library", image, "spec")
-        self.assertEqual(asset["attributes"]["state"], "PREPARE_FOR_SUBMISSION")
-        sleep.assert_called_once_with(5)
-
+            with self.subTest(reserved=reserved), patch.object(metadata.time, "sleep") as sleep:
+                asset = metadata.prepare_image(API(), "library", image, "spec")
+                self.assertEqual(asset, {"id": "asset", "attributes": ready})
+                self.assertEqual(sleep.call_args_list, [call(5)] * (len(polled) - 1))
 
 
 if __name__ == "__main__":

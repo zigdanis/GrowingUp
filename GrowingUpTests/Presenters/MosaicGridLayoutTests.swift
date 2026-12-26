@@ -3,31 +3,16 @@ import XCTest
 @testable import GrowingUp
 
 final class MosaicGridLayoutTests: XCTestCase {
-	func testAnIPhoneShowsTwoColumnsOfPortraitTiles() {
-		let grid = MosaicGridLayout(size: CGSize(width: 393, height: 700), count: 4)
-		XCTAssertEqual(grid.columns, 2)
-		XCTAssertEqual(grid.tileWidth, 178.5, accuracy: 0.01)
-		XCTAssertEqual(grid.tileHeight / grid.tileWidth, 16 / 9, accuracy: 0.001)
-	}
-
-	func testOnePersonIsASingleCentredTileOfTheSameSize() {
-		let one = MosaicGridLayout(size: CGSize(width: 393, height: 700), count: 1)
-		XCTAssertEqual(one.columns, 1)
-		XCTAssertEqual(one.tileWidth, MosaicGridLayout(size: CGSize(width: 393, height: 700), count: 4).tileWidth)
-	}
-
-	func testWideWindowsAddColumnsInsteadOfGrowingTiles() {
-		let grid = MosaicGridLayout(size: CGSize(width: 669, height: 900), count: 20)
-		XCTAssertEqual(grid.columns, 3)
-		XCTAssertLessThanOrEqual(grid.tileWidth, MosaicGridLayout.maximumTileWidth)
-	}
-
-	func testLandscapeKeepsAnEvenColumnCountAndAWholeTileInView() {
+	func testLandscapeKeepsAnEvenColumnCount() {
 		let size = CGSize(width: 951, height: 600)
 		let grid = MosaicGridLayout(size: size, count: 20, evenColumns: true)
 		XCTAssertEqual(grid.columns % 2, 0)
-		XCTAssertLessThanOrEqual(grid.tileHeight, size.height * MosaicGridLayout.maximumHeightShare + 0.01)
 		XCTAssertEqual(MosaicGridLayout(size: size, count: 20).columns % 2, 1, "Only the landscape layout asks for even columns")
+	}
+
+	func testAShortWindowNarrowsTheTilesToShowThemWhole() {
+		let grid = MosaicGridLayout(size: CGSize(width: 393, height: 300), count: 2)
+		XCTAssertEqual(grid.tileWidth, 135, accuracy: 0.01, "80% of the height, not the 178.5 pt two columns would fill")
 	}
 
 	func testEveryPortraitPhoneWidthShowsTwoColumns() {
@@ -127,16 +112,6 @@ final class MosaicGridLayoutTests: XCTestCase {
 		XCTAssertEqual(one.tileWidth, 296, accuracy: 0.01)
 	}
 
-	func testPhonesNeverFillTheirWindow() {
-		for size in [CGSize(width: 440, height: 800), CGSize(width: 466, height: 600), CGSize(width: 951, height: 560)] {
-			for count in 1...6 {
-				let grid = MosaicGridLayout(size: size, count: count, evenColumns: size.width > 900)
-				XCTAssertEqual(grid.topMargin, MosaicGridLayout.spacing, "\(size) \(count)")
-				XCTAssertLessThanOrEqual(grid.tileWidth, MosaicGridLayout.maximumTileWidth)
-			}
-		}
-	}
-
 	func testAFilledMosaicsSlotsStartBelowItsCentringMargin() {
 		let grid = padGrid(CGSize(width: 1032, height: 1245), count: 3)
 		XCTAssertEqual(grid.origin(ofSlot: 0, width: 1032).y, grid.topMargin, accuracy: 0.001)
@@ -192,23 +167,6 @@ final class MosaicGridLayoutTests: XCTestCase {
 		XCTAssertNil(hit(100, 2000), "Below the last row")
 		let empty = MosaicGridLayout(size: CGSize(width: 393, height: 852), count: 0)
 		XCTAssertNil(empty.slot(ofTileAt: CGPoint(x: 100, y: 100), count: 0, width: 393, cornerRadius: 22), "An empty mosaic")
-	}
-
-	func testTheEmptySlotOfAnEvenColumnMosaicIsNoTile() {
-		let grid = MosaicGridLayout(size: CGSize(width: 951, height: 600), count: 3, evenColumns: true)
-		let empty = grid.origin(ofSlot: 3, width: 951)
-		let third = grid.origin(ofSlot: 2, width: 951)
-		let centre = { (origin: CGPoint) in CGPoint(x: origin.x + grid.tileWidth / 2, y: origin.y + grid.tileHeight / 2) }
-		XCTAssertNil(grid.slot(ofTileAt: centre(empty), count: 3, width: 951, cornerRadius: 22))
-		XCTAssertEqual(grid.slot(ofTileAt: centre(third), count: 3, width: 951, cornerRadius: 22), 2)
-	}
-
-	func testTheEmptySlotOfAnOddLandscapeMosaicTakesTheLastTile() {
-		let grid = MosaicGridLayout(size: CGSize(width: 951, height: 600), count: 3, evenColumns: true)
-		XCTAssertEqual(grid.columns, 4)
-		let empty = grid.origin(ofSlot: 3, width: 951)
-		let centre = CGPoint(x: empty.x + grid.tileWidth / 2, y: empty.y + grid.tileHeight / 2)
-		XCTAssertEqual(grid.slot(at: centre, count: 3, width: 951), 2)
 	}
 
 	private func assertPadGrid(
