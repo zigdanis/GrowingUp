@@ -10,9 +10,9 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        v: [warm-device]
+        v: [warm-small]
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -25,6 +25,7 @@ jobs:
       - id: sim
         run: |
           UDID=$(xcrun simctl list devices available --json | jq -r 'first(.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-1"][]? | select(.deviceTypeIdentifier == "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo") | .udid)')
+          while read -r J; do echo "--disabledJob=$J"; done < scripts/probe-disabled.txt > "$RUNNER_TEMP/flags"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"; echo "$UDID $ImageOS $ImageVersion"
           D=~/Library/Developer/CoreSimulator/Devices/$UDID; ls -la "$D"; du -sh "$D"; cat "$D/device.plist" | head -60; df -h ~
           cat > "$RUNNER_TEMP/t.sh" <<'EOF'
@@ -54,14 +55,31 @@ jobs:
       - name: Save device
         env: {SIM_UDID: "${{ steps.sim.outputs.udid }}"}
         run: |
-          time xcrun simctl shutdown $SIM_UDID; D=~/Library/Developer/CoreSimulator/Devices; du -sh $D/$SIM_UDID; du -xh -d 4 $D/$SIM_UDID | sort -rh | head -25
-          time tar -C $D -cf - $SIM_UDID | zstd -T0 -3 -q -o "$RUNNER_TEMP/device.tzst"; ls -la "$RUNNER_TEMP/device.tzst"
-      - name: Second boot
-        env: {SIM_UDID: "${{ steps.sim.outputs.udid }}"}
-        run: bash "$RUNNER_TEMP/t.sh" second; xcrun simctl shutdown $SIM_UDID
-      - name: Restored device
+          xcrun simctl uninstall $SIM_UDID pro.ziganshin.GrowingUp; xcrun simctl shutdown $SIM_UDID; D=~/Library/Developer/CoreSimulator/Devices
+          time tar -C $D --exclude '*/data/private/var/MobileAsset' -cf - $SIM_UDID | zstd -T0 -3 -q -o "$RUNNER_TEMP/device.tzst"; ls -la "$RUNNER_TEMP/device.tzst"
+      - name: Restored without assets
         env: {SIM_UDID: "${{ steps.sim.outputs.udid }}"}
         run: |
-          xcrun simctl erase $SIM_UDID; D=~/Library/Developer/CoreSimulator/Devices; rm -rf $D/$SIM_UDID/data
+          xcrun simctl shutdown $SIM_UDID || true; xcrun simctl erase $SIM_UDID; D=~/Library/Developer/CoreSimulator/Devices
           time (zstd -dc "$RUNNER_TEMP/device.tzst" | tar -C $D -xf -)
-          bash "$RUNNER_TEMP/t.sh" restored
+          bash "$RUNNER_TEMP/t.sh" noassets; du -sh $D/$SIM_UDID/data/private/var/MobileAsset
+      - name: Restored lean
+        env: {SIM_UDID: "${{ steps.sim.outputs.udid }}"}
+        run: |
+          xcrun simctl shutdown $SIM_UDID || true; xcrun simctl erase $SIM_UDID; D=~/Library/Developer/CoreSimulator/Devices
+          time (zstd -dc "$RUNNER_TEMP/device.tzst" | tar -C $D -xf -)
+          T=$(date +%s); xargs xcrun simctl boot $SIM_UDID < "$RUNNER_TEMP/flags"; echo "RESULT leanboot $(( $(date +%s) - T ))"
+          bash "$RUNNER_TEMP/t.sh" lean
+      - name: Boot during build
+        env: {SIM_UDID: "${{ steps.sim.outputs.udid }}"}
+        run: |
+          xcrun simctl shutdown $SIM_UDID || true; xcrun simctl erase $SIM_UDID; D=~/Library/Developer/CoreSimulator/Devices
+          time (zstd -dc "$RUNNER_TEMP/device.tzst" | tar -C $D -xf -)
+          mv ~/DerivedData/Build "$RUNNER_TEMP/build1"; T=$(date +%s); xcrun simctl boot $SIM_UDID
+          xcodebuild -quiet build-for-testing -project GrowingUp.xcodeproj -scheme GrowingUp -destination "id=$SIM_UDID" -derivedDataPath ~/DerivedData -clonedSourcePackagesDirPath ~/SourcePackages -disablePackageRepositoryCache -disableAutomaticPackageResolution -enableCodeCoverage NO COMPILATION_CACHE_ENABLE_CACHING=YES > "$RUNNER_TEMP/build.log" 2>&1; echo "RESULT build-with-boot $(( $(date +%s) - T ))"
+          bash "$RUNNER_TEMP/t.sh" afterbuild
+      - name: Build alone
+        env: {SIM_UDID: "${{ steps.sim.outputs.udid }}"}
+        run: |
+          xcrun simctl shutdown $SIM_UDID; mv ~/DerivedData/Build "$RUNNER_TEMP/build2"; T=$(date +%s)
+          xcodebuild -quiet build-for-testing -project GrowingUp.xcodeproj -scheme GrowingUp -destination "id=$SIM_UDID" -derivedDataPath ~/DerivedData -clonedSourcePackagesDirPath ~/SourcePackages -disablePackageRepositoryCache -disableAutomaticPackageResolution -enableCodeCoverage NO COMPILATION_CACHE_ENABLE_CACHING=YES > "$RUNNER_TEMP/build.log" 2>&1; echo "RESULT build-alone $(( $(date +%s) - T ))"
