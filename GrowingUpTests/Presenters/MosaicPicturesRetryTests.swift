@@ -97,14 +97,13 @@ final class MosaicPicturesRetryTests: XCTestCase {
 		})
 		await presenter.load([removed])
 		fails = false
-		let started = AsyncStream.makeStream(of: Void.self)
+		// The person leaves and another arrives while the retry waits for its turn: the main actor runs these tasks in the
+		// order they were made, so the newer load comes before the one the retry makes for itself.
 		let retry = Task {
-			started.continuation.yield()
+			let newer = Task { await presenter.load([added]) }
 			await presenter.retryFailedPictures()
+			await newer.value
 		}
-		for await _ in started.stream { break }
-		// The person leaves and another arrives while the retry waits for its turn.
-		await presenter.load([added])
 		await retry.value
 		XCTAssertNil(presenter.picture(for: removed))
 		XCTAssertEqual(presenter.picture(for: added)?.pictureID, added.appPicId)

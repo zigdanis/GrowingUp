@@ -26,16 +26,20 @@ final class LibraryPhotoTests: XCTestCase {
 			asked.fulfill()
 			return nil
 		}
-		let loading = Task { try await LibraryPhoto.data(of: provider) }
+		let ended = expectation(description: "The wait ended")
+		let loading = Task {
+			do {
+				_ = try await LibraryPhoto.data(of: provider)
+				XCTFail("A load that never answers can't succeed")
+			} catch {
+				XCTAssertTrue(error is CancellationError)
+			}
+			ended.fulfill()
+		}
 		await fulfillment(of: [asked], timeout: 30)
 
 		loading.cancel()
 
-		do {
-			_ = try await loading.value
-			XCTFail("A load that never answers can't succeed")
-		} catch {
-			XCTAssertTrue(error is CancellationError)
-		}
+		await fulfillment(of: [ended], timeout: 30)
 	}
 }

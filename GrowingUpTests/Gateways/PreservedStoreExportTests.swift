@@ -42,8 +42,8 @@ final class PreservedStoreExportTests: XCTestCase {
 
 	func testExportIsOneArchiveAndLeavesThePreservedFilesAsTheyWere() throws {
 		try fixture.writeFamily()
-		// The archive is named by the local day: noon UTC is the same day in almost every time zone.
-		let noon = Date(timeIntervalSince1970: 43_200)
+		// The archive is named by the local day.
+		let noon = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(year: 1970, month: 1, day: 1, hour: 12)))
 		let backup = try SQLiteStoreBackup().moveStore(at: store, cause: .incompatibleModel(code: 134_100), date: noon)
 		let photo = UUID()
 		try Data("photo".utf8).write(to: root.appendingPathComponent("\(photo.uuidString).png"))
