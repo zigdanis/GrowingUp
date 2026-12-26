@@ -15,7 +15,6 @@ struct HomeCornerButton: View {
 					.font(.subheadline.weight(.semibold))
 			}
 			.modifier(GlassCapsuleButtonChrome(prominent: false))
-			.controlSize(.regular)
 			.lineLimit(1)
 			.dynamicTypeSize(...DynamicTypeSize.accessibility1)
 			.accessibilityShowsLargeContentViewer()
@@ -31,7 +30,6 @@ struct HomeCornerButton: View {
 			// Set closest to the button, the circle wins over the chrome's capsule.
 			.buttonBorderShape(.circle)
 			.modifier(GlassCapsuleButtonChrome(prominent: false))
-			.controlSize(.regular)
 			.dynamicTypeSize(...DynamicTypeSize.accessibility1)
 			.accessibilityShowsLargeContentViewer()
 			.accessibilityIdentifier("people.settings")

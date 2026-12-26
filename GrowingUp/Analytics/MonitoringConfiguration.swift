@@ -8,9 +8,6 @@ import Foundation
 /// reports too, tagged `debug`, so the integration can be checked from Xcode. TestFlight and App Store installs share
 /// the `production` tag; both SDKs tell them apart themselves (PostHog's `$is_testflight`, Sentry's `app.build_type`).
 struct MonitoringConfiguration: Equatable {
-	static let postHogAPIKeyInfoKey = "PostHogAPIKey"
-	static let postHogHostInfoKey = "PostHogHost"
-	static let sentryDSNInfoKey = "SentryDSN"
 	static let defaultPostHogHost = "https://eu.i.posthog.com"
 
 	var postHogAPIKey: String?
@@ -48,8 +45,8 @@ struct MonitoringConfiguration: Equatable {
 			let isSimulator = false
 		#endif
 		return MonitoringConfiguration(
-			postHogAPIKey: info[postHogAPIKeyInfoKey] as? String, postHogHost: info[postHogHostInfoKey] as? String,
-			sentryDSN: info[sentryDSNInfoKey] as? String, isDebugBuild: isDebugBuild, isSimulator: isSimulator,
+			postHogAPIKey: info["PostHogAPIKey"] as? String, postHogHost: info["PostHogHost"] as? String,
+			sentryDSN: info["SentryDSN"] as? String, isDebugBuild: isDebugBuild, isSimulator: isSimulator,
 			isVerificationLaunch: isVerificationLaunch(launchEnvironment))
 	}
 

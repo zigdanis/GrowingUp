@@ -9,14 +9,12 @@ struct WidgetHintHomeScreen: View {
 		GeometryReader { proxy in
 			let inset = proxy.size.width * 0.06
 			VStack(spacing: inset) {
-				Group {
-					if let entry {
-						WidgetPreview(entry: entry, family: .systemMedium)
-					} else {
-						RoundedRectangle(cornerRadius: 10, style: .continuous)
-							.fill(.white.opacity(0.15))
-							.aspectRatio(364 / 170, contentMode: .fit)
-					}
+				if let entry {
+					WidgetPreview(entry: entry, family: .systemMedium)
+				} else {
+					RoundedRectangle(cornerRadius: 10, style: .continuous)
+						.fill(.white.opacity(0.15))
+						.aspectRatio(WidgetPreview.nativeSize(of: .systemMedium), contentMode: .fit)
 				}
 				PlaceholderIconGrid(
 					count: 8, horizontalSpacing: inset * 1.1, verticalSpacing: inset * 0.9, cornerRadius: inset * 0.7, showsLabels: false

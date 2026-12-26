@@ -4,7 +4,7 @@ import UIKit
 /// GrowingUp's own app icon, as the widget gallery shows it, read from the bundle's primary icon; a plain rounded square
 /// in the app colour stands in when the bundle has none to offer.
 struct AppIconImage: View {
-	var size: CGFloat = 40
+	let size: CGFloat
 
 	private static let icon: UIImage? = {
 		let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any]

@@ -46,11 +46,9 @@ final class PersonEditorPresenter {
 	init(
 		person: Person?, addUseCase: AddPersonUseCase, editUseCase: EditPersonUseCase,
 		removeUseCase: RemovePersonUseCase, fetchUseCase: FetchPersonsUseCase,
-		now: Date = Date(),
-		loadImage: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadImageFromDiskOrMemory,
-		loadOriginal: @escaping (PersonImage) async throws -> UIImage = ImagesCache.loadOriginal,
-		photoFixtures: [UIImage]? = nil, analytics: AnalyticsGateway = NoopAnalyticsGateway(), calendar: Calendar = .autoupdatingCurrent,
-		onError: @escaping () -> Void = {}, onMutation: @escaping (PersonMutation) -> Void
+		now: Date, loadImage: @escaping (PersonImage) async throws -> UIImage,
+		loadOriginal: @escaping (PersonImage) async throws -> UIImage, photoFixtures: [UIImage]?, analytics: AnalyticsGateway, calendar: Calendar,
+		onError: @escaping () -> Void, onMutation: @escaping (PersonMutation) -> Void
 	) {
 		self.calendar = calendar
 		self.person = person

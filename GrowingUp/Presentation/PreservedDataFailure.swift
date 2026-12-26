@@ -1,9 +1,7 @@
 /// A step on preserved data that failed and that the sheet's alert explains; the preserved data is untouched either way.
-enum PreservedDataFailure: Identifiable {
+enum PreservedDataFailure {
 	case export
 	case delete
-
-	var id: Self { self }
 
 	var title: String {
 		switch self {

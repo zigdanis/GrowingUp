@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 /// the library's backup, to iCloud and restored from there, export to a file and import from one; the Home Screen widget
 /// guide and the "On widget" sheet; and the privacy policy, the developer's address and the app's version.
 struct SettingsSheet: View {
-	@Bindable var backup: BackupPresenter
-	@Bindable var preserved: PreservedDataPresenter
+	let backup: BackupPresenter
+	let preserved: PreservedDataPresenter
 	/// The pinned people as the widget guide shows them; nil while they load.
 	let widgetPreview: AgeEntry?
 	@Binding var isShowingWidgetGuide: Bool

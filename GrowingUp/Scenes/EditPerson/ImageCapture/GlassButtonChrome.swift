@@ -7,19 +7,15 @@ struct GlassButtonChrome: ViewModifier {
 	var shape: ButtonBorderShape = .circle
 
 	func body(content: Content) -> some View {
-		#if compiler(>=6.2)
-			if #available(iOS 26.0, *) {
-				Group {
-					if prominent { content.buttonStyle(.glassProminent) } else { content.buttonStyle(.glass) }
-				}
-				.buttonBorderShape(shape)
-				.tint(prominent ? Color.accentColor : nil)
-			} else {
-				legacyChrome(content)
+		if #available(iOS 26.0, *) {
+			Group {
+				if prominent { content.buttonStyle(.glassProminent) } else { content.buttonStyle(.glass) }
 			}
-		#else
+			.buttonBorderShape(shape)
+			.tint(prominent ? Color.accentColor : nil)
+		} else {
 			legacyChrome(content)
-		#endif
+		}
 	}
 
 	private var legacyShape: AnyShape {

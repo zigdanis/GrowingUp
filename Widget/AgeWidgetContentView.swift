@@ -1,3 +1,4 @@
+import Core
 import SwiftUI
 import WidgetKit
 
@@ -12,9 +13,16 @@ struct AgeWidgetContentView: View {
 	var body: some View {
 		switch entry.content {
 		case .nobodyPinned(let libraryHasPeople):
-			EmptyWidgetView(isCompact: family == .systemSmall, libraryHasPeople: libraryHasPeople)
+			message(
+				symbol: libraryHasPeople ? "checklist" : "plus", title: libraryHasPeople ? "Choose who to show" : "Add someone",
+				caption: "Choose people in GrowingUp"
+			)
+			.widgetURL(WidgetLink.addPerson.url)
 		case .unavailable:
-			UnavailableWidgetView(isCompact: family == .systemSmall)
+			// The store cannot be read, such as before the first unlock after a restart; the widget retries by itself.
+			message(symbol: "clock", title: "Ages will be back soon", caption: "The widget refreshes by itself.")
+				.accessibilityElement(children: .ignore)
+				.accessibilityLabel(Text("Ages will be back soon. The widget refreshes by itself.", tableName: "Widget"))
 		case .loaded(let persons):
 			if family == .systemSmall {
 				smallView(persons[0])
@@ -22,6 +30,28 @@ struct AgeWidgetContentView: View {
 				tiles(persons)
 			}
 		}
+	}
+
+	private func message(symbol: String, title: LocalizedStringKey, caption: LocalizedStringKey) -> some View {
+		let isCompact = family == .systemSmall
+		return VStack(spacing: isCompact ? 6 : 10) {
+			Image(systemName: symbol)
+				.font(.system(size: isCompact ? 16 : 20, weight: .semibold))
+				.frame(width: isCompact ? 40 : 52, height: isCompact ? 40 : 52)
+				.background { Circle().fill(.primary.opacity(0.1)) }
+			Text(title, tableName: "Widget")
+				.font(.system(size: isCompact ? 15 : 17, weight: .semibold))
+			if !isCompact {
+				Text(caption, tableName: "Widget")
+					.font(.footnote)
+					.foregroundStyle(.secondary)
+			}
+		}
+		.multilineTextAlignment(.center)
+		.lineLimit(2)
+		.minimumScaleFactor(0.7)
+		.padding(16)
+		.frame(maxWidth: .infinity, maxHeight: .infinity)
 	}
 
 	// One person over their photo, which `AgeWidgetBackground` supplies; the whole widget deep-links to them.

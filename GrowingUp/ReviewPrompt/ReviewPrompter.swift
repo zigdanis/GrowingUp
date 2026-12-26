@@ -8,7 +8,7 @@ import Observation
 @Observable
 final class ReviewPrompter {
 	private let store: ReviewPromptStore
-	private let policy: ReviewPromptPolicy
+	private let policy = ReviewPromptPolicy()
 	private let mode: ReviewPromptMode
 	private let version: String
 	private let now: () -> Date
@@ -19,7 +19,6 @@ final class ReviewPrompter {
 	private var forcedState = ReviewPromptState()
 	/// An alert or a removal this session: not a moment to ask.
 	private(set) var hadSetbackThisSession = false
-	private var requestedThisSession = false
 	/// Whether the app is in the foreground, as the scene last reported.
 	private var isAppActive = false
 	/// A request a closed viewer started, which the scene makes after a pause; see `takeRequest(_:)`. Every request is a
@@ -27,20 +26,14 @@ final class ReviewPrompter {
 	private(set) var pendingRequest: UUID?
 
 	init(
-		store: ReviewPromptStore, mode: ReviewPromptMode = .policy, policy: ReviewPromptPolicy = ReviewPromptPolicy(),
-		version: String = ReviewPrompter.bundleVersion, now: @escaping () -> Date = Date.init,
-		calendar: Calendar = .autoupdatingCurrent
+		store: ReviewPromptStore, mode: ReviewPromptMode = .policy, version: String = AppVersion.current.version,
+		now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent
 	) {
 		self.store = store
 		self.mode = mode
-		self.policy = policy
 		self.version = version
 		self.now = now
 		self.calendar = calendar
-	}
-
-	nonisolated static var bundleVersion: String {
-		Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
 	}
 
 	func appBecameActive() {
@@ -60,7 +53,6 @@ final class ReviewPrompter {
 	func appEnteredBackground() {
 		appResignedActive()
 		hadSetbackThisSession = false
-		requestedThisSession = false
 	}
 
 	func noteSetback() {
@@ -115,15 +107,13 @@ final class ReviewPrompter {
 		case .forced:
 			return true
 		case .policy:
-			return !requestedThisSession
-				&& policy.shouldRequest(state, now: closed, calendar: calendar, version: version, people: people)
+			return policy.shouldRequest(state, now: closed, calendar: calendar, version: version, people: people)
 		}
 	}
 
 	/// Records a request handed to the system and returns its analytics event.
 	func recordRequest(people: [Person]) -> AnalyticsEvent {
 		let date = now()
-		if mode == .policy { requestedThisSession = true }
 		update { policy.recordingRequest($0, now: date, version: version) }
 		let state = self.state
 		return .reviewPromptRequested(

@@ -7,11 +7,13 @@ struct WidgetPreview: View {
 	let entry: AgeEntry
 	let family: WidgetFamily
 
-	/// The widget's size on a 6.3-inch iPhone, which the preview scales from.
+	/// The widget's size on a 6.3-inch iPhone, which the preview scales from; the extra large one, iPad's only, is an
+	/// 11-inch iPad's.
 	static func nativeSize(of family: WidgetFamily) -> CGSize {
 		switch family {
 		case .systemSmall: CGSize(width: 170, height: 170)
 		case .systemMedium: CGSize(width: 364, height: 170)
+		case .systemExtraLarge: CGSize(width: 715, height: 342)
 		default: CGSize(width: 364, height: 382)
 		}
 	}

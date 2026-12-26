@@ -3,7 +3,7 @@ import CoreGraphics
 extension MosaicGridLayout {
 	/// The width of the tiles' columns and the gaps between them.
 	var contentWidth: CGFloat {
-		CGFloat(columns) * tileWidth + CGFloat(max(columns - 1, 0)) * Self.spacing
+		CGFloat(columns) * tileWidth + CGFloat(columns - 1) * Self.spacing
 	}
 
 	/// The grid of `count` people followed by the widget hint, and where the hint goes.

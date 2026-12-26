@@ -3,8 +3,7 @@ import CoreGraphics
 /// Derives a person's widget picture from their main picture: until it is framed by hand, the widget picture shows the
 /// main picture's centred square.
 public enum WidgetPictureDeriver {
-	/// Longest side, in pixels, of a persisted widget picture. The widget never shows it above ~56 pt,
-	/// so 480 px covers Retina displays with headroom.
+	/// Longest side, in pixels, of a persisted widget picture.
 	public static let maxPixelSide: CGFloat = 480
 
 	/// The region of an original photo `size` pixels large that the widget picture shows when the main picture shows

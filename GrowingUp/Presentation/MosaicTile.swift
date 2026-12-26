@@ -55,7 +55,6 @@ struct MosaicTile: View {
 						.strokeBorder(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
 				}
 			}
-			.contentShape(.rect(cornerRadius: Self.cornerRadius))
 			.compositingGroup()
 			.shadow(color: .black.opacity(colorScheme == .dark ? 0.5 : 0.22), radius: 13, y: 10)
 	}

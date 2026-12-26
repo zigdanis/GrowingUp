@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// Flash mode exposed to the camera card, decoupled from AVFoundation.
+/// The camera card's flash setting.
 enum CameraFlashMode: CaseIterable {
 	case off
 	case auto

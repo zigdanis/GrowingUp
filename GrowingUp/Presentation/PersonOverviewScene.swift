@@ -102,7 +102,7 @@ struct PersonOverviewScene: View {
 		// The whole page is the way into edit mode; a tap never competes with the pager's swipes or the zoom's drag down.
 		.contentShape(Rectangle())
 		.onTapGesture {
-			if dock == .open { onDismissDock() } else { edit() }
+			if dock == .open { onDismissDock() } else { onEdit() }
 		}
 		.onChange(of: presenter.celebrationID) { _, celebration in
 			let started = reduceMotion ? nil : Date()
@@ -172,13 +172,6 @@ struct PersonOverviewScene: View {
 		presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: clock.today, isSelected: isSelected)
 	}
 
-	/// Turns the page into its edit mode, which the celebration does not carry into.
-	private func edit() {
-		stopCelebrating()
-		haptics.play(.editEntered)
-		onEdit()
-	}
-
 	private func stopCelebrating() {
 		guard isPlayingCelebration else { return }
 		isPlayingCelebration = false
@@ -238,8 +231,8 @@ struct PersonOverviewScene: View {
 		)
 		// VoiceOver reaches edit mode and the mosaic through the age, the page's main element; activating it edits,
 		// like a tap anywhere on the page.
-		.accessibilityAction(.default, edit)
-		.accessibilityAction(named: Text("Edit"), edit)
+		.accessibilityAction(.default, onEdit)
+		.accessibilityAction(named: Text("Edit"), onEdit)
 		.accessibilityActions {
 			if let onNext {
 				Button("Next person", action: onNext)

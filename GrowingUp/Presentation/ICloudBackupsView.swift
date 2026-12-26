@@ -5,7 +5,7 @@ import SwiftUI
 /// with an install's earlier copy when its latest can't be restored. A tap asks to restore one; a swipe deletes one from
 /// iCloud. This list is the only place a backup can be seen or removed, since iCloud Drive does not show them.
 struct ICloudBackupsView: View {
-	@Bindable var presenter: BackupPresenter
+	let presenter: BackupPresenter
 	let backup: ICloudBackupService
 	@State private var deletion: BackupCandidate?
 

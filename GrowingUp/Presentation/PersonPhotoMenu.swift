@@ -1,10 +1,9 @@
 import Core
 import SwiftUI
 
-struct PersonPhotoMenu<MenuLabel: View>: View {
+struct PersonPhotoMenu: View {
 	let mode: PersonEditModePresenter
 	@Binding var photoRequest: PhotoRequest?
-	@ViewBuilder let label: () -> MenuLabel
 	@Environment(\.haptics)
 	private var haptics
 
@@ -27,7 +26,7 @@ struct PersonPhotoMenu<MenuLabel: View>: View {
 				.accessibilityIdentifier("photo.source.remove")
 			}
 		} label: {
-			label()
+			Color.clear.contentShape(.rect)
 		}
 		.accessibilityLabel(hasPhoto ? Text("Add photo") : Text("Add a photo"))
 		.accessibilityIdentifier("editor.appPhoto")

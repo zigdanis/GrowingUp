@@ -3,12 +3,6 @@ import WidgetKit
 
 /// Publishes the first pinned person for the Lock Screen widgets, with an entry only where their text changes.
 struct LockScreenWidgetProvider: TimelineProvider {
-	private let loader: WidgetPersonLoader
-
-	init(loader: WidgetPersonLoader = .live) {
-		self.loader = loader
-	}
-
 	func placeholder(in context: Context) -> LockScreenEntry {
 		LockScreenEntry(date: Date(), content: .loaded(Self.samplePerson()))
 	}
@@ -19,13 +13,13 @@ struct LockScreenWidgetProvider: TimelineProvider {
 			return
 		}
 		Task {
-			completion(LockScreenEntry(date: Date(), content: await loader.loadFirst()))
+			completion(LockScreenEntry(date: Date(), content: await WidgetPersonLoader.live.loadFirst()))
 		}
 	}
 
 	func getTimeline(in context: Context, completion: @escaping (Timeline<LockScreenEntry>) -> Void) {
 		Task {
-			completion(LockScreenEntry.timeline(for: await loader.loadFirst(), now: Date()))
+			completion(LockScreenEntry.timeline(for: await WidgetPersonLoader.live.loadFirst(), now: Date()))
 		}
 	}
 

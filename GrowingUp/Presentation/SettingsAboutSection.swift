@@ -45,10 +45,7 @@ struct SettingsAboutSection: View {
 
 	/// A new mail to the developer whose subject names the version, so a question arrives with it.
 	private var mailURL: URL {
-		var components = URLComponents()
-		components.scheme = "mailto"
-		components.path = Self.supportAddress
-		components.queryItems = [URLQueryItem(name: "subject", value: String(localized: "GrowingUp \(version.display)"))]
-		return components.url ?? URL(string: "mailto:\(Self.supportAddress)")!
+		let subject = URLQueryItem(name: "subject", value: String(localized: "GrowingUp \(version.display)"))
+		return URL(string: "mailto:\(Self.supportAddress)")!.appending(queryItems: [subject])
 	}
 }

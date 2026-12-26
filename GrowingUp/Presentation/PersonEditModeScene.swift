@@ -1,4 +1,3 @@
-import Combine
 import Core
 import SwiftUI
 
@@ -8,7 +7,7 @@ import SwiftUI
 ///
 /// Only Cancel and Done leave it; `PersonViewer` locks its swipes meanwhile.
 struct PersonEditModeScene: View {
-	@Bindable var mode: PersonEditModePresenter
+	let mode: PersonEditModePresenter
 	let layout: PersonPageLayout
 	/// The whole window, safe areas included, since the photo draws edge to edge like the viewer's page.
 	let window: CGSize
@@ -73,7 +72,7 @@ struct PersonEditModeScene: View {
 		.sheet(item: $photoRequest) { request in
 			// A new photo lands in the frame, where it can be framed again before Done; several picked at once land centred.
 			ImageCaptureFlowView(
-				source: request.source, previewImages: editor.photoFixtures, selectionLimit: editor.photoSlotsLeft, cropShape: .rectangle,
+				source: request.source, previewImages: editor.photoFixtures, selectionLimit: editor.photoSlotsLeft,
 				onComplete: { framed in
 					photoRequest = nil
 					Task { await mode.placePhoto(framed, from: request.source) }
@@ -132,13 +131,11 @@ struct PersonEditModeScene: View {
 	/// viewer, as a navigation bar does.
 	private var topBar: some View {
 		HStack {
-			Button("Cancel") {
-				cancel()
-			}
-			.buttonStyle(EditModeBarButtonStyle(isProminent: false))
-			.disabled(!mode.canCancel)
-			.accessibilityShowsLargeContentViewer()
-			.accessibilityIdentifier("editor.cancel")
+			Button("Cancel", action: cancel)
+				.buttonStyle(EditModeBarButtonStyle(isProminent: false))
+				.disabled(!mode.canCancel)
+				.accessibilityShowsLargeContentViewer()
+				.accessibilityIdentifier("editor.cancel")
 			Spacer()
 			Button("Done", action: done)
 				.buttonStyle(EditModeBarButtonStyle(isProminent: true))
@@ -168,7 +165,7 @@ struct PersonEditModeScene: View {
 
 	/// Saves from a keyboard shortcut whenever Done would take a tap: enabled, with no load or save under way.
 	private func saveFromKeyboard() {
-		guard mode.canSave, !mode.editor.isBusy, !mode.editor.isLoading, !mode.isFinishing else { return }
+		guard mode.canSave else { return }
 		done()
 	}
 

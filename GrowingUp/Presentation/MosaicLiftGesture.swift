@@ -30,10 +30,6 @@ struct MosaicLiftGesture: UIGestureRecognizerRepresentable {
 		return recognizer
 	}
 
-	func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
-		recognizer.minimumPressDuration = minimumDuration
-	}
-
 	func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
 		let location = context.converter.location(in: coordinateSpace)
 		switch recognizer.state {

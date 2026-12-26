@@ -1,11 +1,3 @@
-//
-//  PermissionExplainerView.swift
-//  GrowingUp
-//
-//  Reusable denied / restricted permission state. Shared by the photo grid and
-//  (in a later PR) the camera card — only the copy, icon and action differ.
-//
-
 import SwiftUI
 import UIKit
 

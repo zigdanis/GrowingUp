@@ -122,7 +122,7 @@ final class PeoplePresenter {
 	/// Lets the mosaic's tiles be dragged to new places, as a long press on one does; a removed person's tile that is
 	/// still leaving is no longer among them.
 	func startReordering() {
-		guard persons.contains(where: { $0.id != leavingID }) else { return }
+		guard !storedPersons.isEmpty else { return }
 		isReordering = true
 		collapseTimeTravel()
 	}
@@ -150,7 +150,7 @@ final class PeoplePresenter {
 	///
 	/// A removed person's tile that is still leaving has no place left to store.
 	func saveOrder() async {
-		let staying = persons.filter { $0.id != leavingID }
+		let staying = storedPersons
 		let order = staying.map(\.id)
 		guard order != staying.sorted().map(\.id) else { return }
 		// The people take their new places at once, so a change saved meanwhile keeps them where they are shown.
@@ -273,11 +273,9 @@ final class PeoplePresenter {
 				if ownsNavigation || selectedID == person.id { selectedID = nil }
 			}
 		}
-		// Everyone the store holds now: a removed person whose tile is still leaving is gone already.
-		let stored = persons.filter { $0.id != leavingID }
 		// The counts change first, so the events of this change carry the new ones.
-		configurator.analytics.update(AnalyticsContext(people: stored))
-		configurator.analytics.track(mutation.analyticsEvent(previous: previous, people: stored))
+		configurator.analytics.update(AnalyticsContext(people: storedPersons))
+		configurator.analytics.track(mutation.analyticsEvent(previous: previous, people: storedPersons))
 		if ownsNavigation { endEditing(mutation.editorOutcome) }
 		reloadWidgets()
 	}

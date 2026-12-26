@@ -2,9 +2,7 @@
 //  CameraSourceModel.swift
 //  GrowingUp
 //
-//  Owns the camera source's authorization state and the live session
-//  controller, so the grid's camera tile and the inline camera card share one
-//  source of truth. Mirrors the photo grid's auth handling on the camera side.
+//  Owns the camera's authorization state and session controller.
 //
 
 import AVFoundation

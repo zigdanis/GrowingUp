@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// The scene and the Remove button both carry it; only the one matching the device shows.
 struct RemovalConfirmation: ViewModifier {
-	@Bindable var mode: PersonEditModePresenter
+	let mode: PersonEditModePresenter
 	/// Whether it sits on the Remove button, whose dialog iPad shows; the scene's carries the alert.
 	let isOnButton: Bool
 	@Environment(\.haptics)
