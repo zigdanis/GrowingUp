@@ -33,4 +33,22 @@ final class CrashReportScrubbingTests: XCTestCase {
 		let scrubbed = try XCTUnwrap(SentryCrashReportingGateway.scrubbed(event))
 		XCTAssertEqual(scrubbed.exceptions?.first?.value, "Code: 134050")
 	}
+
+	func testAHangKeepsTheDurationIOSMeasured() throws {
+		let event = Event(level: .error)
+		let exception = Exception(value: "MXHangDiagnostic hangDuration:2.5 sec", type: "MXHangDiagnostic")
+		exception.mechanism = Mechanism(type: "mx_hang_diagnostic")
+		event.exceptions = [exception]
+		let scrubbed = try XCTUnwrap(SentryCrashReportingGateway.scrubbed(event))
+		XCTAssertEqual(scrubbed.exceptions?.first?.value, "MXHangDiagnostic hangDuration:2.5 sec")
+	}
+
+	func testHangsComeFromMetricKitWithoutItsRawReport() {
+		let options = Options()
+		SentryCrashReportingGateway.configure(options)
+		XCTAssertFalse(options.enableAppHangTracking)
+		XCTAssertEqual(options.experimental.metrickit.enabledDiagnosticReports, [.hang])
+		XCTAssertFalse(options.enableMetricKitRawPayload)
+		XCTAssertNotNil(options.beforeSend)
+	}
 }
