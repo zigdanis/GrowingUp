@@ -6,7 +6,7 @@ import unittest
 
 try:
     from PIL import Image
-except ImportError:  # The renderer needs Pillow; the Linux checks skip it.
+except ImportError:  # The renderer needs Pillow.
     Image = None
 
 ROOT = Path(__file__).parents[2]
