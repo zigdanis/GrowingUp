@@ -1,11 +1,19 @@
+import contextlib
+import importlib.util
+import io
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "ci-scope.py"
+SPEC = importlib.util.spec_from_file_location("ci_scope", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
 
 
 class CIScopeTests(unittest.TestCase):
@@ -13,6 +21,8 @@ class CIScopeTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory(prefix="growingup-ci-scope-")
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
         self.git("init", "-q")
         self.git("config", "user.email", "fixture@example.invalid")
         self.git("config", "user.name", "Fixture")
@@ -36,14 +46,15 @@ class CIScopeTests(unittest.TestCase):
         return self.git("rev-parse", "HEAD")
 
     def outputs(self, event="pull_request", base=None, head=None, requested=False):
-        command = [sys.executable, str(SCRIPT), "--event", event,
+        command = [str(SCRIPT), "--event", event,
                    "--base", self.base if base is None else base,
                    "--head", self.git("rev-parse", "HEAD") if head is None else head]
         if requested:
             command.append("--run-duo-ui-tests")
-        result = subprocess.run(command,
-                                cwd=self.root, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return result.stdout.decode().splitlines()
+        # In-process: these tests classify dozens of commits, and an interpreter start for each took most of the time.
+        with patch.object(sys, "argv", command), contextlib.redirect_stdout(io.StringIO()) as output:
+            MODULE.main()
+        return output.getvalue().splitlines()
 
     def classify(self, event="pull_request", base=None, head=None):
         return self.outputs(event, base, head)[0]
@@ -166,6 +177,13 @@ class CIScopeTests(unittest.TestCase):
         for event, base in (("push", None), ("workflow_dispatch", None), ("pull_request", ""), ("pull_request", "f" * 40)):
             with self.subTest(event=event, base=base):
                 self.assertEqual(self.classify_release(event, base), "release_required=true")
+
+    def test_command_line_prints_every_scope(self):
+        self.write("docs/guide.md")
+        result = subprocess.run([sys.executable, str(SCRIPT), "--event", "pull_request", "--base", self.base,
+                                 "--head", self.commit()], cwd=self.root, check=True, stdout=subprocess.PIPE)
+        self.assertEqual(result.stdout.decode().splitlines(),
+                         ["ios_required=false", "ui_required=false", "release_required=false"])
 
     def test_empty_diff_fails_closed(self):
         self.assertEqual(self.classify(), "ios_required=true")

@@ -1,4 +1,4 @@
-import argparse,json,os,signal,subprocess,time,plistlib
+import argparse,json,signal,subprocess,time
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument('device');p.add_argument('directory');p.add_argument('--locale',default='en');p.add_argument('--take',default='take1');a=p.parse_args()
 root=Path.home()/'Library/Application Support/GrowingUp/AppStoreMedia/preview-20261013'
@@ -12,6 +12,8 @@ for line in rec.stderr:
     record_log.write(line);record_log.flush()
     if 'Recording started' in line:
         receipt['recording_started_epoch']=time.time();break
+else:
+    raise SystemExit('simctl did not start recording; see the record log')
 cmd=['xcodebuild','test-without-building','-project','GrowingUp.xcodeproj','-scheme','GrowingUpUI','-destination','id='+a.device,'-derivedDataPath',str(root/'DerivedData'),'-parallel-testing-enabled','NO','-only-testing:GrowingUpUITests/AppStoreScreenshotTests/testRecordAppPreviewWithoutConfetti','-resultBundlePath',str(out/(a.take+'.xcresult')),'GROWINGUP_APP_STORE_CAPTURE=1','GROWINGUP_APP_STORE_LOCALE='+a.locale,'GROWINGUP_APP_STORE_PHOTOS='+str(Path.cwd()/'docs/app-store-demo-photos'),'CODE_SIGNING_ALLOWED=NO']
 try:
     with open(log,'w') as stream:

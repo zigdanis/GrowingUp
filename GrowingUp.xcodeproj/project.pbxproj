@@ -48,6 +48,7 @@
 		E17C03D5439DC5A37DCA2E99 /* WidgetPeoplePresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2861BFA06B166C496D627550 /* WidgetPeoplePresenter.swift */; };
 		D56705F2C8AB087086357A5B /* PeoplePresenter+Viewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCBCC9A9ADFA41A69AD9D47B /* PeoplePresenter+Viewer.swift */; };
 		72831D34A6114C6CE29C05E5 /* BackupPresenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 305A893317A5612B99D5FE4D /* BackupPresenterTests.swift */; };
+		A7C0FFEE00000000000000E4 /* BackupImportSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000E3 /* BackupImportSessionTests.swift */; };
 		BD7329BAF14DC98DAA8B4F69 /* BackupArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12D41029B054A1D865874664 /* BackupArchiveTests.swift */; };
 		B271BEC9D9B3AE867108BEC8 /* CoreDataPeopleBackupGatewayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C51F069E91ED49B7E61DCEF /* CoreDataPeopleBackupGatewayTests.swift */; };
 		0CCC1DB9856F3924685C069E /* BackupCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFE7C1477A481634C4C159A /* BackupCodecTests.swift */; };
@@ -55,6 +56,7 @@
 		2125F3778DF0498D48E24EF1 /* BackupLibraryFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2896218ED7BB1B2F8A9B8AF0 /* BackupLibraryFixture.swift */; };
 		C4E1B0A0000000000000A003 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = C4E1B0A0000000000000A002 /* ZIPFoundation */; };
 		6B62AE527311F398A9522402 /* BackupPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69C3875E7487C2D587FCA06 /* BackupPresenter.swift */; };
+		A7C0FFEE00000000000000E2 /* BackupImportSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000E1 /* BackupImportSession.swift */; };
 		4DD98B48D63C3D07B271A659 /* BackupAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1350147F5D866FA0BB38FF0 /* BackupAlert.swift */; };
 		0774CC888D7E4D26224DA641 /* PendingRestore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AF5C4AE59591F54BDC75B5B /* PendingRestore.swift */; };
 		AEDE1F79E79F514979BEC525 /* BackupRestoreSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = B16E54106E90C67EC2370156 /* BackupRestoreSource.swift */; };
@@ -676,12 +678,14 @@
 		2861BFA06B166C496D627550 /* WidgetPeoplePresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPeoplePresenter.swift; sourceTree = "<group>"; };
 		BCBCC9A9ADFA41A69AD9D47B /* PeoplePresenter+Viewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PeoplePresenter+Viewer.swift"; sourceTree = "<group>"; };
 		305A893317A5612B99D5FE4D /* BackupPresenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupPresenterTests.swift; sourceTree = "<group>"; };
+		A7C0FFEE00000000000000E3 /* BackupImportSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupImportSessionTests.swift; sourceTree = "<group>"; };
 		12D41029B054A1D865874664 /* BackupArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupArchiveTests.swift; sourceTree = "<group>"; };
 		9C51F069E91ED49B7E61DCEF /* CoreDataPeopleBackupGatewayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataPeopleBackupGatewayTests.swift; sourceTree = "<group>"; };
 		FEFE7C1477A481634C4C159A /* BackupCodecTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCodecTests.swift; sourceTree = "<group>"; };
 		163D00C02C977EE2CC246938 /* PeopleBackupGatewaySpy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleBackupGatewaySpy.swift; sourceTree = "<group>"; };
 		2896218ED7BB1B2F8A9B8AF0 /* BackupLibraryFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupLibraryFixture.swift; sourceTree = "<group>"; };
 		B69C3875E7487C2D587FCA06 /* BackupPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupPresenter.swift; sourceTree = "<group>"; };
+		A7C0FFEE00000000000000E1 /* BackupImportSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupImportSession.swift; sourceTree = "<group>"; };
 		C1350147F5D866FA0BB38FF0 /* BackupAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupAlert.swift; sourceTree = "<group>"; };
 		5AF5C4AE59591F54BDC75B5B /* PendingRestore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingRestore.swift; sourceTree = "<group>"; };
 		B16E54106E90C67EC2370156 /* BackupRestoreSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupRestoreSource.swift; sourceTree = "<group>"; };
@@ -1250,6 +1254,7 @@
 			isa = PBXGroup;
 			children = (
 				305A893317A5612B99D5FE4D /* BackupPresenterTests.swift */,
+				A7C0FFEE00000000000000E3 /* BackupImportSessionTests.swift */,
 				12D41029B054A1D865874664 /* BackupArchiveTests.swift */,
 				9C51F069E91ED49B7E61DCEF /* CoreDataPeopleBackupGatewayTests.swift */,
 				FEFE7C1477A481634C4C159A /* BackupCodecTests.swift */,
@@ -1267,6 +1272,7 @@
 			isa = PBXGroup;
 			children = (
 				B69C3875E7487C2D587FCA06 /* BackupPresenter.swift */,
+				A7C0FFEE00000000000000E1 /* BackupImportSession.swift */,
 				C1350147F5D866FA0BB38FF0 /* BackupAlert.swift */,
 				84ABE1A915971FA882FBD761 /* BackupPassScheduler.swift */,
 				346E5289E485E433D6C8976A /* BackupStatusText.swift */,
@@ -2630,6 +2636,7 @@
 				05BD967EC0DA4F56A725D6BC /* SQLiteStoreBackupTests.swift in Sources */,
 				C610195F536767E86B2824DA /* PreservedStoreLibraryTests.swift in Sources */,
 				72831D34A6114C6CE29C05E5 /* BackupPresenterTests.swift in Sources */,
+				A7C0FFEE00000000000000E4 /* BackupImportSessionTests.swift in Sources */,
 				BD7329BAF14DC98DAA8B4F69 /* BackupArchiveTests.swift in Sources */,
 				B271BEC9D9B3AE867108BEC8 /* CoreDataPeopleBackupGatewayTests.swift in Sources */,
 				0CCC1DB9856F3924685C069E /* BackupCodecTests.swift in Sources */,
@@ -2844,6 +2851,7 @@
 				26851528EB15B0530A3A53AF /* HomeCornerButton.swift in Sources */,
 				FFBC268A358F522BB8367C99 /* PreservedDataView.swift in Sources */,
 				6B62AE527311F398A9522402 /* BackupPresenter.swift in Sources */,
+				A7C0FFEE00000000000000E2 /* BackupImportSession.swift in Sources */,
 				4DD98B48D63C3D07B271A659 /* BackupAlert.swift in Sources */,
 				3D155C652CCBCEF34672506C /* BackupPassScheduler.swift in Sources */,
 				4DAFCB8D396E9CD624D35DF8 /* BackupStatusText.swift in Sources */,

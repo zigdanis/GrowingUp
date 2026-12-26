@@ -81,8 +81,8 @@ def validate(listing):
     return problems
 
 
-def load_listing(path=LISTING):
-    listing = json.loads(Path(path).read_text())
+def load_listing():
+    listing = json.loads(LISTING.read_text())
     if listing.get("app_id") != APP_ID:
         raise ValueError("Expected the GrowingUp listing")
     return listing
@@ -136,7 +136,6 @@ def apply(api, listing, state, changes):
     after = read_state(api)
     if after["version"]["id"] != state["version"]["id"] or plan(listing, after):
         raise ValueError("App Store Connect does not match the listing after apply; run plan and inspect")
-    return after
 
 
 def apple():
@@ -167,10 +166,9 @@ def apple():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("operation", choices=("check", "plan", "apply"))
-    parser.add_argument("--listing", type=Path, default=LISTING)
     parser.add_argument("--confirm", metavar="VERSION", help="apply only to this editable version string")
     args = parser.parse_args()
-    listing = load_listing(args.listing)
+    listing = load_listing()
     problems = validate(listing)
     for problem in problems:
         print(problem, file=sys.stderr)

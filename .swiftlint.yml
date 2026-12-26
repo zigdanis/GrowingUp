@@ -1,5 +1,4 @@
 disabled_rules:
-  - vertical_parameter_alignment
   # swift-format intentionally places the opening brace for some multiline
   # declarations on its own line. Let the formatter own that whitespace.
   - opening_brace
@@ -15,21 +14,10 @@ opt_in_rules:
   - fatal_error_message
   - file_name
 excluded:
-  - Carthage
   # build/ is gitignored derived output (incl. SwiftPM dependency checkouts),
   # not project source — the lint build phase must not scan it.
   - build
-  # Local Codex agent/plugin assets can include Swift templates that are not
-  # app source and should not participate in project lint gates.
-  - .agents
-  - .codex
-  - plugins
 line_length:
   warning: 160
   ignores_comments: true
 file_length: 450
-type_name: 
-  max_length: 45
-identifier_name:
-  excluded:
-    - id

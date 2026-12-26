@@ -1,3 +1,4 @@
+from functools import lru_cache
 import hashlib
 import importlib.util
 import json
@@ -91,6 +92,7 @@ class FamilyReplacementTests(unittest.TestCase):
         self.assertFalse(any(e[0] in ('create','delete') for e in api.events))
 
 
+@lru_cache(maxsize=None)
 def solid_png(width, height, shade):
     row = b'\x00' + bytes([shade, shade, shade]) * width
     def chunk(kind, data):

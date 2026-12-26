@@ -12,7 +12,7 @@ import subprocess
 
 
 NON_IOS_FILES = {
-    "AGENTS.md", "CLAUDE.md", "README.md", ".coderabbit.yaml",
+    "AGENTS.md", "Readme.md", "GLOSSARY.md", "fastlane/README.md", ".coderabbit.yaml",
     "scripts/app-store-metadata.py", "scripts/tests/test_app_store_metadata.py",
 }
 
@@ -25,8 +25,10 @@ def non_ios_file(path):
         return file.suffix in {".md", ".yaml"}
     if path.startswith("docs/"):
         return file.suffix in {".md", ".html"} or (path.startswith("docs/releases/") and file.suffix == ".json")
-    if path.startswith("marketing/app-store/screenshots/"):
-        return file.suffix == ".png" or path == "marketing/app-store/screenshots/source.json"
+    if path.startswith("migrations/"):
+        return file.suffix in {".md", ".png"}
+    if path.startswith("marketing/app-store/"):
+        return file.suffix in {".png", ".mp4", ".wav", ".json", ".md", ".txt"}
     return False
 
 
@@ -43,8 +45,6 @@ def release_file(path):
 def changed_files(event, base, head):
     """Return the changed paths, or None when the change set cannot be trusted."""
     if event not in {"pull_request", "push"} or not all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (base, head)):
-        return None
-    if base == "0" * 40:
         return None
     revisions = [f"{base}...{head}"] if event == "pull_request" else [base, head]
     try:
