@@ -36,7 +36,6 @@ def section(body, evidence):
 
 
 def media_file(directory, relative, suffix):
-    # macOS temporary directories are symlinks, so both sides of the containment check must be resolved.
     directory = directory.resolve()
     path = (directory / relative).resolve()
     if not path.is_relative_to(directory) or path.suffix.lower() != suffix:
@@ -127,11 +126,8 @@ def image_label(path):
 
 
 def checked_run(repo, sha, metadata):
-    workflow = metadata.get("workflow", "ci.yml")
-    if workflow != "ci.yml":
-        raise ValueError("Evidence must come from CI.")
     runs = json.loads(gh(
-        "run", "list", "--repo", repo, "--workflow", workflow,
+        "run", "list", "--repo", repo, "--workflow", "ci.yml",
         "--commit", sha, "--limit", "1", "--json", "databaseId",
     ))
     if not runs or str(runs[0]["databaseId"]) != str(metadata["run_id"]):

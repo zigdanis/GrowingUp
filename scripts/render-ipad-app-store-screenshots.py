@@ -10,9 +10,8 @@ import importlib.util
 import json
 from pathlib import Path
 import re
-import shutil
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location('base_renderer', ROOT / 'scripts/render-app-store-screenshots.py')
@@ -26,18 +25,15 @@ DEVICE = 'iPad-Pro-13-inch-M5'
 SCALE = 2
 # A full iPad shot takes about half a second, so the capture takes every other fireworks frame of the iPhone's list.
 FIREWORKS_FRAMES = (1500, 1900, 2300)
-FIREWORKS = 1900
+FIREWORKS = base.FIREWORKS
 # UITestWidgetPreview's sizes in points: a 6.3-inch iPhone's, and an 11-inch iPad's extra large one.
-WIDGET_POINTS = {'widget-small': (170, 170), 'widget-medium': (364, 170), 'widget-large': (364, 382),
-                 'widget-extraLarge': (715, 342)}
-NAMES = ('mosaic', 'mia', 'editor', 'mango', 'teddy') + tuple(WIDGET_POINTS)
+WIDGET_POINTS = {**base.WIDGET_POINTS, 'widget-extraLarge': (715, 342)}
 # The widget card shows four sizes on iPad; the other lines are the iPhone cards' own.
 WIDGET_BODY = {'en': 'Four sizes for your family and pets.', 'ru': 'Четыре размера для семьи и питомцев.'}
 
-# Card layout in display pixels. Text: left edge, kicker (top, size), title (top, size, line spacing), body (top, size)
-# and the widest line. A device is (native input, centre x, width, tilt in degrees, top of the untilted frame); None
-# for the width fits the whole device between its top and FULL_BOTTOM.
-TEXT = {'left': 150, 'kicker': (170, 52), 'title': (262, 150, 24), 'body': (690, 60), 'width': 1764}
+# Card layout in display pixels. TEXT has the base renderer's shape. A device is (native input, centre x, width, tilt in
+# degrees, top of the untilted frame); None for the width fits the whole device between its top and FULL_BOTTOM.
+TEXT = {'left': 150, 'kicker': (170, 52), 'title': (262, 150, 24, 1764), 'body': (690, 60, 16, 1764)}
 CARDS = [
     [('mosaic', 1032, None, 0, 840)],
     [('mia', 1032, 1340, -3, 860)],
@@ -54,57 +50,18 @@ BEZEL, CORNER, SCREEN_CORNER = .026, .045, .019
 HOME_SCREEN = {'scale': 1.25, 'gap': 30}
 
 
-def font(size, bold=False):
-    name = 'DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf'
-    return ImageFont.truetype(str(ROOT / 'marketing/fonts' / name), size)
-
-
 def copy_for(locale, index):
     title, body = base.COPY[locale][index]
     return title, WIDGET_BODY[locale] if index == base.WIDGETS else body
 
 
-def wrap(draw, text, typeface, width):
-    lines, line = [], ''
-    for word in text.split():
-        candidate = f'{line} {word}'.strip()
-        if line and draw.textlength(candidate, font=typeface) > width:
-            lines.append(line)
-            line = word
-        else:
-            line = candidate
-    return lines + [line]
-
-
 def marketing_copy(image, locale, index):
-    draw = ImageDraw.Draw(image)
-    left = TEXT['left']
-    draw.text((left, TEXT['kicker'][0]), 'GROWINGUP', font=font(TEXT['kicker'][1], True), fill='#8ad9e4')
-    title, body = copy_for(locale, index)
-    title_top, title_size, spacing = TEXT['title']
-    title_font = font(title_size, True)
-    for line in title.split('\n'):
-        if draw.textlength(line, font=title_font) > TEXT['width']:
-            raise ValueError(f'{locale}: headline exceeds the approved text area')
-    draw.multiline_text((left, title_top), title, font=title_font, fill='white', spacing=spacing)
-    if body:
-        body_top, body_size = TEXT['body']
-        body_font = font(body_size)
-        draw.multiline_text((left, body_top), '\n'.join(wrap(draw, body, body_font, TEXT['width'])), font=body_font,
-                            fill='#b7cbd0', spacing=16)
-
-
-def frame_height(width, screenshot):
-    border = round(width * BEZEL)
-    return round((width - border * 2) * screenshot.height / screenshot.width) + border * 2
+    base.draw_copy(image, locale, copy_for(locale, index), TEXT, SIZE)
 
 
 def full_width(screenshot, top):
     """The frame width whose whole screen fits between `top` and FULL_BOTTOM."""
-    width = round((FULL_BOTTOM - top) / ((1 - 2 * BEZEL) * screenshot.height / screenshot.width + 2 * BEZEL))
-    while frame_height(width, screenshot) > FULL_BOTTOM - top:
-        width -= 1
-    return width
+    return round((FULL_BOTTOM - top) / ((1 - 2 * BEZEL) * screenshot.height / screenshot.width + 2 * BEZEL))
 
 
 def device(image, screenshot, center_x, width, angle, top):
@@ -122,19 +79,8 @@ def device(image, screenshot, center_x, width, angle, top):
     screen.putalpha(base.rounded_mask(inner_size, width * SCREEN_CORNER))
     frame.alpha_composite(screen, (border, border))
     frame.putalpha(base.rounded_mask(frame.size, width * CORNER))
-    rotated = frame.rotate(-angle, resample=Image.Resampling.BICUBIC, expand=True)
-    center_y = top + height / 2
-    position = (round(center_x - rotated.width / 2), round(center_y - rotated.height / 2))
     # The blurred shadow gets its own padding, so its edge is never cut off at the frame's bounds.
-    blur = 45
-    pad = blur * 3
-    mask = Image.new('L', (rotated.width + pad * 2, rotated.height + pad * 2))
-    mask.paste(rotated.getchannel('A'), (pad, pad))
-    shadow = Image.new('RGBA', mask.size, '#020d11')
-    shadow.putalpha(mask.filter(ImageFilter.GaussianBlur(blur)).point(lambda a: a * .35))
-    image.alpha_composite(shadow, (position[0] - pad, position[1] - pad + 40))
-    image.alpha_composite(rotated, position)
-    return position, rotated.size
+    return base.place(image, frame, center_x, top + height / 2, angle, blur=45, drop=40, pad=135)
 
 
 def widget_layout():
@@ -156,12 +102,7 @@ def widget_layout():
 
 def widget_screen(inputs):
     """A faux Home Screen holding the four real widget captures; the status bar stays empty."""
-    width, height = SIZE
-    screen = Image.new('RGBA', SIZE)
-    draw = ImageDraw.Draw(screen)
-    for y in range(height):
-        color = tuple(round(a + (b - a) * y / height) for a, b in zip((169, 196, 177), (64, 89, 105)))
-        draw.line((0, y, width, y), fill=color)
+    screen = base.home_screen(SIZE)
     for name, left, top, card_width in widget_layout():
         image = inputs[name][0]
         card = image.resize((card_width, round(image.height * card_width / image.width)), Image.Resampling.LANCZOS)
@@ -186,38 +127,6 @@ def compose_image(inputs, locale, index):
     return image.convert('RGB')
 
 
-def native_inputs(directory, locale, fireworks):
-    """The checkpoints the cards use, keyed by checkpoint name; Leo's card is the chosen fireworks frame."""
-    source = directory / locale
-    summary = json.loads((source / 'test-summary.json').read_text())
-    if summary.get('passedTests', 0) < 1 or summary.get('failedTests', 0) != 0:
-        raise ValueError(f'{locale}: capture did not pass')
-    attachments = source / 'attachments'
-    entries = [item for test in json.loads((attachments / 'manifest.json').read_text()) for item in test['attachments']]
-    export_suffix = re.compile(r'_\d+_[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$')
-    result = {}
-    for name in NAMES + (base.fireworks_name(fireworks),):
-        checkpoint = f'store-{locale}-{name}'
-        matches = [item for item in entries if item['suggestedHumanReadableName'].endswith('.png')
-                   and export_suffix.sub('', item['suggestedHumanReadableName'].removesuffix('.png')) == checkpoint]
-        if len(matches) != 1:
-            raise ValueError(f'{checkpoint}: expected exactly one native checkpoint')
-        path = (attachments / matches[0]['exportedFileName']).resolve()
-        if path.parent != attachments.resolve():
-            raise ValueError('Attachment path escapes its capture directory')
-        with Image.open(path) as image:
-            if name in WIDGET_POINTS:
-                expected = tuple(points * SCALE for points in WIDGET_POINTS[name])
-                # XCTest's element crop can lose up to two edge pixels; keep that native crop as it is.
-                valid = all(abs(actual - target) <= 2 for actual, target in zip(image.size, expected))
-            else:
-                valid = image.size == SIZE
-            if image.format != 'PNG' or not valid:
-                raise ValueError(f'{checkpoint}: invalid native PNG dimensions {image.size}')
-            result[name] = (image.convert('RGBA'), path)
-    return result
-
-
 def read_capture(directory, fireworks):
     """Validate the iPad run's metadata and read its native inputs, per store locale."""
     for locale, delay in fireworks.items():
@@ -230,46 +139,12 @@ def read_capture(directory, fireworks):
         raise ValueError('Use an independently captured native 13-inch iPad Pro run')
     if (metadata['native_width'], metadata['native_height']) != SIZE:
         raise ValueError('Native capture dimensions do not match the 13-inch iPad display')
-    return metadata, {store: native_inputs(directory, locale, fireworks[locale])
-                      for locale, store in (('en', 'en-US'), ('ru', 'ru'))}
-
-
-def retain(directory, inputs, destination):
-    """Keep the native PNGs and passing summaries the cards were composed from."""
-    destination.mkdir(parents=True)
-    shutil.copy2(directory / 'metadata.json', destination / 'metadata.json')
-    for locale, store in (('en', 'en-US'), ('ru', 'ru')):
-        folder = destination / store
-        folder.mkdir()
-        shutil.copy2(directory / locale / 'test-summary.json', folder / 'test-summary.json')
-        for name in inputs[store]:
-            shutil.copy2(inputs[store][name][1], folder / f'{name}.png')
+    return metadata, {store: base.native_inputs(directory, locale, fireworks[locale], SIZE, WIDGET_POINTS, SCALE)
+                      for locale, store in base.LOCALES}
 
 
 def compose(capture, output, retained=None, fireworks=None):
-    if output.exists() and any(output.iterdir()):
-        raise ValueError('Output directory must be empty to avoid stale screenshots')
-    output.mkdir(parents=True, exist_ok=True)
-    fireworks = fireworks or {'en': FIREWORKS, 'ru': FIREWORKS}
-    metadata, inputs = read_capture(capture, fireworks)
-    receipt = {'renderer': 'scripts/render-ipad-app-store-screenshots.py',
-               'renderer_sha256': base.sha256(Path(__file__)),
-               'base_renderer_sha256': base.sha256(Path(base.__file__)), 'capture': metadata, 'size': list(SIZE),
-               'fireworks': {store: base.fireworks_receipt(capture, locale, fireworks[locale])
-                             for locale, store in (('en', 'en-US'), ('ru', 'ru'))},
-               'inputs': {store: {name: base.sha256(found[name][1]) for name in found} for store, found in inputs.items()},
-               'input_sizes': {store: {name: list(found[name][0].size) for name in found} for store, found in inputs.items()},
-               'outputs': {}}
-    for locale, store in (('en', 'en-US'), ('ru', 'ru')):
-        (output / store).mkdir()
-        for index, name in enumerate(base.FILES):
-            path = output / store / name
-            compose_image(inputs[store], locale, index).save(path, optimize=True)
-            receipt['outputs'][f'{store}/{name}'] = base.sha256(path)
-    if retained:
-        retain(capture, inputs, retained)
-    (output / 'source.json').write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + '\n')
-    print(f'Composed {len(receipt["outputs"])} native-backed 13-inch iPad PNGs in {output}')
+    base.compose_family(Path(__file__), read_capture, compose_image, capture, output, retained, fireworks)
 
 
 if __name__ == '__main__':
