@@ -140,9 +140,10 @@ class EvidenceTests(unittest.TestCase):
                 path = directory / command
                 path.write_text(STUB)
                 path.chmod(0o755)
-            # The script polls once a second; a shorter tick keeps every bounded wait but finishes sooner.
+            # The script polls once a second: a shorter tick finishes sooner, the log keeps the requested seconds.
+            sleeps = directory / "sleeps.log"
             sleep = directory / "sleep"
-            sleep.write_text("#!/bin/sh\nexec /bin/sleep 0.2\n")
+            sleep.write_text(f'#!/bin/sh\necho "$1" >> "{sleeps}"\nexec /bin/sleep 0.2\n')
             sleep.chmod(0o755)
             environment = dict(
                 os.environ,
@@ -158,6 +159,8 @@ class EvidenceTests(unittest.TestCase):
                 ["bash", str(SCRIPTS / "run-ui-journeys.sh")],
                 env=environment, capture_output=True, timeout=20,
             )
+            requested = sum(map(float, sleeps.read_text().split())) if sleeps.exists() else 0
+            self.assertLessEqual(requested, 40, "a hung recorder must not stall CI beyond its 30 s + 10 s limits")
             video = directory / "journeys.mp4"
             return result.returncode, video.read_bytes() if video.exists() else None
 

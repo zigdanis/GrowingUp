@@ -266,7 +266,7 @@ class PublicationTests(unittest.TestCase):
     def test_media_rejects_external_files_and_invalid_signatures(self):
         with tempfile.TemporaryDirectory(prefix="growingup-external-") as other:
             external = Path(other) / "image.png"
-            external.write_bytes(b"image")
+            external.write_bytes(self.image.read_bytes())
             with self.assertRaises(ValueError):
                 MODULE.media_file(self.directory, str(external), ".png")
         for path, invalid in ((self.image, b"not a PNG"), (self.video, b"not an MP4")):
@@ -337,6 +337,7 @@ class PublicationTests(unittest.TestCase):
     def test_oversized_png_source_is_compacted_and_preserved(self):
         source = self.directory / "large.png"
         # Noise barely compresses: a lower limit exercises the same path without encoding a 10 MiB frame.
+        self.assertEqual(MODULE.MAX_BYTES, 10 * 1024 * 1024)
         limit = 256 * 1024
         self.ffmpeg("-f", "lavfi", "-i", "nullsrc=s=960x480:d=1,noise=alls=100:allf=t+u",
                     "-frames:v", "1", str(source))
