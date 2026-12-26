@@ -26,7 +26,8 @@ public enum OriginalPhotoFile {
 	}
 
 	/// The names `image` may be stored under as an original, most likely first: HEIC, the PNG fallback, and a picture
-	/// saved before originals were kept, which serves as its own original.
+	/// saved before originals were kept, which serves as its own original. A cropped picture has
+	/// one of them too, so removing them all leaves no file behind.
 	public static func names(for image: PersonImage) -> [String] {
 		[image.originalCachingKey, image.cachingKey, image.legacyCachingKey]
 	}

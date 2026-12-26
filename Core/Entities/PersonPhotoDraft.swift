@@ -36,7 +36,7 @@ public struct PersonPhotoDraft: Equatable, Sendable, Identifiable {
 	public init(_ photo: PersonPhoto) {
 		self.init(
 			id: photo.id, appImage: PersonImage(id: photo.appPicId, crop: photo.appPicCrop),
-			originalImage: photo.originalPicId.map { PersonImage(id: $0, uiImage: nil) }, precision: photo.precision, takenDay: photo.takenDay,
+			originalImage: photo.originalPicId.map { PersonImage(id: $0) }, precision: photo.precision, takenDay: photo.takenDay,
 			ageYears: photo.ageYears, source: photo.source, exifDay: photo.exifDay, addedAt: photo.addedAt)
 	}
 

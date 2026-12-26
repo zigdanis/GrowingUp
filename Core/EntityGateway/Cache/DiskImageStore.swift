@@ -13,12 +13,7 @@ public final class DiskImageStore: @unchecked Sendable, ImageStore {
 			Self.queue.async {
 				do {
 					try Disk.save(uiImage, to: self.directory, as: image.cachingKey)
-					DispatchQueue.main.sync {
-						ImagesCache.memoryCache.setValue(
-							uiImage,
-							forKey: image.cachingKey,
-							expires: Date().addingTimeInterval(200))
-					}
+					ImagesCache.memoryCache.setValue(uiImage, forKey: image.cachingKey, expires: Date().addingTimeInterval(200))
 					continuation.resume()
 				} catch {
 					continuation.resume(throwing: error)
@@ -56,7 +51,7 @@ public final class DiskImageStore: @unchecked Sendable, ImageStore {
 	public func contains(_ image: PersonImage) async -> Bool {
 		await withCheckedContinuation { continuation in
 			Self.queue.async {
-				continuation.resume(returning: image.storedCachingKeys.contains { Disk.exists($0, in: self.directory) })
+				continuation.resume(returning: OriginalPhotoFile.names(for: image).contains { Disk.exists($0, in: self.directory) })
 			}
 		}
 	}
@@ -64,11 +59,9 @@ public final class DiskImageStore: @unchecked Sendable, ImageStore {
 	public func delete(_ image: PersonImage) async throws {
 		try await withCheckedThrowingContinuation { continuation in
 			Self.queue.async {
-				DispatchQueue.main.sync {
-					ImagesCache.memoryCache.removeValue(forKey: image.cachingKey)
-				}
+				ImagesCache.memoryCache.removeValue(forKey: image.cachingKey)
 				do {
-					for key in image.storedCachingKeys where Disk.exists(key, in: self.directory) {
+					for key in OriginalPhotoFile.names(for: image) where Disk.exists(key, in: self.directory) {
 						try Disk.remove(key, from: self.directory)
 					}
 					ThumbnailCache.shared.remove(image.id)

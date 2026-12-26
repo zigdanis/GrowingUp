@@ -30,13 +30,8 @@ public struct PersonImage: @unchecked Sendable, Equatable {
 		id.uuidString + ".heic"
 	}
 
-	/// Every key a picture may be stored under, so removing it leaves no file behind.
-	var storedCachingKeys: [String] {
-		[cachingKey, originalCachingKey, legacyCachingKey]
-	}
-
-	public init(id: UUID? = nil, uiImage: UIImage? = nil, crop: PhotoCrop? = nil, stagedOriginalURL: URL? = nil) {
-		self.id = id ?? UUID()
+	public init(id: UUID = UUID(), uiImage: UIImage? = nil, crop: PhotoCrop? = nil, stagedOriginalURL: URL? = nil) {
+		self.id = id
 		self.uiImage = uiImage
 		self.crop = crop
 		self.stagedOriginalURL = stagedOriginalURL

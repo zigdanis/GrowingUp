@@ -33,10 +33,10 @@ public struct PreservedStoreLibrary: PreservedStoreGateway {
 		}
 		let pending = (try? Data(contentsOf: storeURL.appendingPathExtension("recovery"))).flatMap { String(data: $0, encoding: .utf8) }
 		let prefix = storeURL.lastPathComponent + ".backup-"
-		return try names.filter { $0.hasPrefix(prefix) && $0 != pending }.compactMap { name in
+		return names.filter { $0.hasPrefix(prefix) && $0 != pending }.compactMap { name in
 			let folder = parent.appendingPathComponent(name, isDirectory: true)
 			guard FileManager.default.fileExists(atPath: folder.appendingPathComponent(storeURL.lastPathComponent).path) else { return nil }
-			return try store(in: folder)
+			return store(in: folder)
 		}
 		.sorted { ($0.preservedAt, $0.id) > ($1.preservedAt, $1.id) }
 	}
@@ -46,10 +46,11 @@ public struct PreservedStoreLibrary: PreservedStoreGateway {
 	public func preservePhotos(of store: PreservedStore) throws -> PreservedStore {
 		let folder = folder(of: store)
 		return try SQLiteStoreAccess.coordinate(at: storeURL) { _ in
-			if try manifest(in: folder).photosPreservedAt == nil {
-				try Self.keepPhotos(from: photosDirectory, in: folder, manifest: manifest(in: folder))
+			let manifest = manifest(in: folder)
+			if manifest.photosPreservedAt == nil {
+				try Self.keepPhotos(from: photosDirectory, in: folder, manifest: manifest)
 			}
-			return try self.store(in: folder)
+			return self.store(in: folder)
 		}
 	}
 
@@ -78,11 +79,11 @@ public struct PreservedStoreLibrary: PreservedStoreGateway {
 	public func markReported(_ store: PreservedStore) throws -> PreservedStore {
 		let folder = folder(of: store)
 		return try SQLiteStoreAccess.coordinate(at: storeURL) { _ in
-			var manifest = try manifest(in: folder)
-			guard manifest.reportedAt == nil else { return try self.store(in: folder) }
+			var manifest = manifest(in: folder)
+			guard manifest.reportedAt == nil else { return self.store(in: folder) }
 			manifest.reportedAt = Date()
 			try manifest.write(in: folder)
-			return try self.store(in: folder)
+			return self.store(in: folder)
 		}
 	}
 
@@ -98,7 +99,7 @@ public struct PreservedStoreLibrary: PreservedStoreGateway {
 		try FileManager.default.createDirectory(at: exportsDirectory, withIntermediateDirectories: true)
 		let staging = try SQLiteStoreAccess.coordinate(at: storeURL) { _ in
 			try archiver.stage(
-				store: try self.store(in: folder), folder: folder, photos: exportedPhotos(in: folder), exportedAt: now, in: exportsDirectory)
+				store: self.store(in: folder), folder: folder, photos: exportedPhotos(in: folder), exportedAt: now, in: exportsDirectory)
 		}
 		defer { try? FileManager.default.removeItem(at: staging.deletingLastPathComponent()) }
 		return try archiver.compress(staging, into: exportsDirectory)
@@ -108,7 +109,7 @@ public struct PreservedStoreLibrary: PreservedStoreGateway {
 	/// loose ones too, of which a kept copy wins.
 	func exportedPhotos(in folder: URL) throws -> [URL] {
 		var photos: [String: URL] = [:]
-		if try manifest(in: folder).photosPreservedAt == nil {
+		if manifest(in: folder).photosPreservedAt == nil {
 			for url in try Self.loosePhotos(in: photosDirectory) { photos[url.lastPathComponent] = url }
 		}
 		let kept = folder.appendingPathComponent(Self.photosFolderName, isDirectory: true)
@@ -143,8 +144,8 @@ public struct PreservedStoreLibrary: PreservedStoreGateway {
 		storeURL.deletingLastPathComponent().appendingPathComponent(store.id, isDirectory: true)
 	}
 
-	private func store(in folder: URL) throws -> PreservedStore {
-		let manifest = try manifest(in: folder)
+	private func store(in folder: URL) -> PreservedStore {
+		let manifest = manifest(in: folder)
 		return PreservedStore(
 			id: folder.lastPathComponent, preservedAt: manifest.preservedAt, cause: manifest.preservedCause,
 			appVersion: manifest.appVersion, hasPreservedPhotos: manifest.photosPreservedAt != nil,
@@ -162,7 +163,7 @@ public struct PreservedStoreLibrary: PreservedStoreGateway {
 	}
 
 	/// The folder's note, or for a folder an earlier version set aside, one with the date its name records.
-	private func manifest(in folder: URL) throws -> PreservedStoreManifest {
+	private func manifest(in folder: URL) -> PreservedStoreManifest {
 		if let manifest = try? PreservedStoreManifest.read(in: folder) { return manifest }
 		let date = Self.date(inFolderName: folder.lastPathComponent, storeName: storeURL.lastPathComponent)
 		let created = (try? FileManager.default.attributesOfItem(atPath: folder.path)[.creationDate]) as? Date

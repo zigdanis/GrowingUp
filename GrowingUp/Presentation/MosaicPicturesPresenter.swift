@@ -126,7 +126,7 @@ final class MosaicPicturesPresenter {
 		for id in candidates {
 			if let cached, cached.pictureID == id { return (cached, nil) }
 			do {
-				let thumbnail = try await loadThumbnail(PersonImage(id: id, uiImage: nil), maxPixelSize)
+				let thumbnail = try await loadThumbnail(PersonImage(id: id), maxPixelSize)
 				try Task.checkCancellation()
 				failures[id] = nil
 				let image = thumbnail.image

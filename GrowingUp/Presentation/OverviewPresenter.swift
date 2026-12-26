@@ -68,7 +68,7 @@ final class OverviewPresenter {
 		if image != nil, activePhotoID == candidates.first { return }
 		for id in candidates {
 			do {
-				let loaded = try await loadImage(PersonImage(id: id, uiImage: nil))
+				let loaded = try await loadImage(PersonImage(id: id))
 				try Task.checkCancellation()
 				image = loaded
 				activePhotoID = id

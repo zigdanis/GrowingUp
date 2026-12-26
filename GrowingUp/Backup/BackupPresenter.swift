@@ -31,8 +31,6 @@ final class BackupPresenter {
 	@ObservationIgnored private let exportSession: FileExportSession
 	/// Counts imports, so a file read for a closed sheet never asks to be restored later.
 	@ObservationIgnored private var importGeneration = 0
-	/// The restore under way, which tests wait for.
-	@ObservationIgnored private(set) var restoreTask: Task<Void, Never>?
 
 	init(
 		gateway: PeopleBackupGateway?, iCloud: ICloudBackupService? = nil, archive: BackupArchive = .temporary,
@@ -62,7 +60,9 @@ final class BackupPresenter {
 		let archive = archive
 		var peopleCount = 0
 		let result = await exportSession.run {
-			let snapshot = try await gateway.snapshot(createdAt: createdAt, appVersion: Self.appVersion, deviceModel: Self.deviceModel)
+			// The kind of device, never its name, which is personal.
+			let snapshot = try await gateway.snapshot(
+				createdAt: createdAt, appVersion: AppVersion.current.display, deviceModel: UIDevice.current.model)
 			peopleCount = snapshot.document.people.count
 			return try await Task.detached(priority: .userInitiated) { try archive.export(snapshot) }.value
 		}
@@ -188,9 +188,7 @@ final class BackupPresenter {
 			return nil
 		}
 		isRestoring = true
-		let task = Task { await restore(pending, with: gateway) }
-		restoreTask = task
-		return task
+		return Task { await restore(pending, with: gateway) }
 	}
 
 	private func restore(_ pending: PendingRestore, with gateway: PeopleBackupGateway) async {
@@ -232,10 +230,4 @@ final class BackupPresenter {
 		exportSession.abandon()
 		if !isReading, !isRestoring { archive.removeImports() }
 	}
-
-	/// The version and build that writes a backup, such as `3.2 (50)`.
-	static var appVersion: String { AppVersion.current.display }
-
-	/// The kind of device, such as `iPhone` or `iPad`; never its name.
-	static var deviceModel: String { UIDevice.current.model }
 }
