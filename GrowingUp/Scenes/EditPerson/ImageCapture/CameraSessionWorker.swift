@@ -36,13 +36,12 @@ final class CameraSessionWorker: NSObject, AVCapturePhotoCaptureDelegate, @unche
 		}
 	}
 
-	func stop(onRunningChange: @escaping @Sendable (Bool) -> Void) {
+	func stop() {
 		sessionQueue.async { [weak self] in
 			guard let self else { return }
 			if self.session.isRunning {
 				self.session.stopRunning()
 			}
-			onRunningChange(false)
 		}
 	}
 
@@ -163,7 +162,6 @@ final class CameraSessionWorker: NSObject, AVCapturePhotoCaptureDelegate, @unche
 
 	private func currentState() -> CameraSessionState {
 		CameraSessionState(
-			isRunning: session.isRunning,
 			canFlip: camera(for: .front) != nil,
 			isFront: videoInput?.device.position == .front
 		)

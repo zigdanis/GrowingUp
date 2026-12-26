@@ -37,17 +37,9 @@ enum WorkingImage {
 		else { throw CocoaError(.fileReadCorruptFile) }
 		var image = UIImage(cgImage: decoded)
 		if let orientation, orientation != .up {
-			image = upright(decoded, orientation: orientation)
+			image = UIImage(cgImage: decoded, scale: 1, orientation: imageOrientation(orientation)).upright()
 		}
 		return mirrored ? image.horizontallyMirrored() : image
-	}
-
-	/// Redraws stored pixels turned the way `orientation` says they are shown.
-	private static func upright(_ pixels: CGImage, orientation: CGImagePropertyOrientation) -> UIImage {
-		let shown = UIImage(cgImage: pixels, scale: 1, orientation: imageOrientation(orientation))
-		let format = UIGraphicsImageRendererFormat.default()
-		format.scale = 1
-		return UIGraphicsImageRenderer(size: shown.size, format: format).image { _ in shown.draw(at: .zero) }
 	}
 
 	/// The same orientation for UIKit; both types name their cases alike.

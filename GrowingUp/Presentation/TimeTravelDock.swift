@@ -106,7 +106,7 @@ struct TimeTravelDock: View {
 	}
 
 	private var background: some View {
-		TimeTravelGlass(shape: Self.shape)
+		MosaicGlass(shape: Self.shape, castsShadow: true)
 			.contentShape(Self.shape)
 			.onTapGesture {}
 			.highPriorityGesture(collapseDrag)

@@ -15,7 +15,6 @@ import UIKit
 @Observable
 final class CameraSessionController {
 
-	/// The live preview session, handed to the preview layer.
 	var session: AVCaptureSession { worker.session }
 
 	private(set) var flashMode: CameraFlashMode = .off
@@ -24,9 +23,6 @@ final class CameraSessionController {
 	private(set) var isFront = false
 	/// True while a still capture is in flight, so the shutter can be disabled.
 	private(set) var isCapturing = false
-	/// True while the session is running, so the tile only renders the live
-	/// preview once frames are actually flowing (no black flash behind the glyph).
-	private(set) var isRunning = false
 
 	@ObservationIgnored private let worker = CameraSessionWorker()
 	/// Retained until its delegate callback fires, then released.
@@ -58,11 +54,7 @@ final class CameraSessionController {
 	/// Stops the session and drops a photo still being captured or decoded, so leaving the camera never opens the crop.
 	func stop() {
 		captureContinuation = nil
-		worker.stop { [weak self] running in
-			Task { @MainActor in
-				self?.isRunning = running
-			}
-		}
+		worker.stop()
 	}
 
 	/// Hands the live preview's layer to the session, which keeps the preview and photos upright with it.
@@ -115,6 +107,5 @@ final class CameraSessionController {
 	private func apply(_ state: CameraSessionState) {
 		canFlip = state.canFlip
 		isFront = state.isFront
-		isRunning = state.isRunning
 	}
 }

@@ -19,7 +19,7 @@ struct PersonViewer: View {
 	var body: some View {
 		let editMode = presenter.editMode
 		GeometryReader { geometry in
-			let window = windowSize(of: geometry)
+			let window = PersonPageLayout.windowSize(of: geometry)
 			let layout = PersonPageLayout(window: window)
 			if presenter.isAddingPerson {
 				// A new person has no page among the people yet: their edit mode lies on the app's glow, which also shrinks
@@ -55,9 +55,7 @@ struct PersonViewer: View {
 		// nor does another app's keyboard beside the viewer in Split View.
 		.ignoresSafeArea(.keyboard)
 		.background(.black)
-		// Locks the zoom transition's swipe down while editing. Verified on iOS 18.6 and 27.0 with a drag-down UI test
-		// (NavigationTests): with this modifier the cover stays, without it the same drag closes the viewer; after Cancel or
-		// Done the swipe zooms back into the tile again. No UIKit hook into the presentation controller is needed.
+		// Locks the zoom transition's swipe down while editing and while the time dock or its calendar is open; EditInPlaceTests covers edit mode.
 		.interactiveDismissDisabled(editMode != nil || presenter.timeTravelDock == .open || isShowingTimeCalendar)
 	}
 
@@ -75,7 +73,7 @@ struct PersonViewer: View {
 							safeAreaInsets: safeAreaInsets, layout: layout, pageSize: window, windowControlsWidth: windowControlsWidth,
 							clock: presenter.referenceClock, dock: presenter.timeTravelDock,
 							onDismissDock: collapseTimeTravel,
-							onEdit: { presenter.edit(person) },
+							onEdit: { edit(person) },
 							onClose: presenter.closeViewer,
 							onNext: pageAction(from: person, by: 1),
 							onPrevious: pageAction(from: person, by: -1)
@@ -159,15 +157,15 @@ struct PersonViewer: View {
 				commands: KeyboardCommand.viewer(
 					isRightToLeft: isRightToLeft, next: { pageAction(from: person, by: 1)?() },
 					previous: { pageAction(from: person, by: -1)?() },
-					edit: {
-						// As a tap on the page does.
-						haptics.play(.editEntered)
-						presenter.edit(person)
-					},
-					close: presenter.closeViewer)
+					edit: { edit(person) }, close: presenter.closeViewer)
 			)
 			.frame(width: 0, height: 0)
 		}
+	}
+
+	private func edit(_ person: Person) {
+		haptics.play(.editEntered)
+		presenter.edit(person)
 	}
 
 	/// Pages from `person` to their neighbour `offset` places along, as VoiceOver's "Next person" and "Previous person"
@@ -194,12 +192,5 @@ struct PersonViewer: View {
 	private func windowControlsWidth(of geometry: GeometryProxy) -> CGFloat {
 		guard #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad else { return 0 }
 		return geometry.containerCornerInsets.topLeading.width
-	}
-
-	/// The whole window: the pages draw under the safe areas, so their layout is chosen from the full shape.
-	private func windowSize(of geometry: GeometryProxy) -> CGSize {
-		let insets = geometry.safeAreaInsets
-		return CGSize(
-			width: geometry.size.width + insets.leading + insets.trailing, height: geometry.size.height + insets.top + insets.bottom)
 	}
 }

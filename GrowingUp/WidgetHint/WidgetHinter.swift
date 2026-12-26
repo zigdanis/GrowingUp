@@ -12,7 +12,7 @@ import Observation
 final class WidgetHinter {
 	private let store: WidgetHintStore
 	private let usage: () -> ReviewPromptState
-	private let policy: WidgetHintPolicy
+	private let policy = WidgetHintPolicy()
 	private let mode: WidgetHintMode
 	private let lookUpWidget: () async -> Bool?
 	private let analytics: AnalyticsGateway
@@ -23,7 +23,7 @@ final class WidgetHinter {
 	/// Whether the strip has its place in the mosaic.
 	private(set) var isRevealed = false
 	/// An alert or a removal this session: not a moment for the hint.
-	@ObservationIgnored private(set) var hadSetbackThisSession = false
+	@ObservationIgnored private var hadSetbackThisSession = false
 	/// Whether the last lookup found no GrowingUp widget on the Home Screen or in the Today View; a failed lookup did not.
 	@ObservationIgnored private var isWidgetAbsent = false
 	/// Whether this session's launch is counted already.
@@ -37,13 +37,12 @@ final class WidgetHinter {
 	///   - lookUpWidget: whether a GrowingUp Home Screen widget is installed; nil when WidgetKit can't say.
 	init(
 		store: WidgetHintStore, usage: @escaping () -> ReviewPromptState, mode: WidgetHintMode = .policy,
-		policy: WidgetHintPolicy = WidgetHintPolicy(), lookUpWidget: @escaping () async -> Bool?, analytics: AnalyticsGateway,
-		now: @escaping () -> Date = Date.init, calendar: Calendar = .autoupdatingCurrent
+		lookUpWidget: @escaping () async -> Bool?, analytics: AnalyticsGateway, now: @escaping () -> Date = Date.init,
+		calendar: Calendar = .autoupdatingCurrent
 	) {
 		self.store = store
 		self.usage = usage
 		self.mode = mode
-		self.policy = policy
 		self.lookUpWidget = lookUpWidget
 		self.analytics = analytics
 		self.now = now
@@ -71,20 +70,20 @@ final class WidgetHinter {
 	/// The mosaic shows the strip: this launch counts toward the strip's launches, once. A strip that took its place
 	/// under the viewer counts only when the viewer closes, so one left unseen, as the app goes away, never does.
 	func seen() {
-		guard isRevealed else { return }
-		countLaunch()
+		guard isRevealed, !countedThisSession else { return }
+		countedThisSession = true
+		update { policy.recordingShownLaunch($0) }
+		analytics.track(.widgetHintShown(shownLaunches: state.shownLaunches))
 	}
 
 	/// The strip was tapped: the guide opens, and the hint is gone for good.
 	func opened() {
-		guard isRevealed else { return }
 		retire()
 		analytics.track(.widgetHintOpened(shownLaunches: state.shownLaunches))
 	}
 
 	/// × closed the strip: it is gone for good.
 	func dismissed() {
-		guard isRevealed else { return }
 		retire()
 		analytics.track(.widgetHintDismissed(shownLaunches: state.shownLaunches))
 	}
@@ -144,13 +143,6 @@ final class WidgetHinter {
 			isWidgetAbsent = false
 			isRevealed = false
 		}
-	}
-
-	private func countLaunch() {
-		guard !countedThisSession else { return }
-		countedThisSession = true
-		update { policy.recordingShownLaunch($0) }
-		analytics.track(.widgetHintShown(shownLaunches: state.shownLaunches))
 	}
 
 	private func retire() {

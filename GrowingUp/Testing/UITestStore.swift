@@ -19,68 +19,59 @@
 		}
 
 		/// Seeds the people of `seed` and returns the widget picture IDs whose images the caller stores, in seeding order.
-		@discardableResult
-		func seed(_ seed: UITestSeed = .pinned, now: Date = Date()) throws -> [UUID] {
-			let demoCounts: [UITestSeed: Int] = [.demo: 4, .demoPair: 2, .demoMia: 1]
-			if let count = demoCounts[seed] { return try seedDemo(count: count) }
-			let context = persistentContainer.viewContext
-			var widgetPictures: [UUID] = []
-			try context.performAndWait {
-				let access = try AccessToWidget.sharedInstance(in: context)
-				let counts: [UITestSeed: Int] = [.sixPinned: 6, .fourPinned: 4, .onePerson: 1]
-				let names = Array(["Alice", "Boris", "Clara", "Daria", "Evan", "Farah"].prefix(counts[seed, default: 3]))
-				for (index, name) in names.enumerated() {
-					let person = CoreDataPerson(context: context)
-					person.id = String(format: "00000000-0000-0000-0000-%012d", index + 1)
-					person.name = name
-					person.birthdate = Date(timeIntervalSince1970: 1_600_000_000)
-					if seed == .birthdays {
-						let month = index == 2 ? 2 : 1
-						let day = index == 0 ? 16 : 15
-						person.birthdate = Calendar.current.date(from: DateComponents(year: 2020, month: month, day: day, hour: 6, minute: 30))!
-					}
-					if seed == .sixPinned || seed == .fourPinned {
-						person.birthdate = Calendar.current.date(byAdding: UITestStore.sixPinnedAges[index], to: now)!
-						// Clara and Farah have no photo, so the widget shows both photo and monogram tiles. The others share
-						// one portrait fixture as widget and app photo, so a mosaic tile and its full-screen page match.
-						if ![2, 5].contains(index) {
-							let picture = UUID()
-							person.widgetPicId = picture.uuidString
-							person.appPicId = picture.uuidString
-							widgetPictures.append(picture)
-						}
-					}
-					person.createdDate = Date(timeIntervalSince1970: Double(index))
-					person.accessToWidget = access
-				}
-				try context.save()
-				try CoreDataPerson.convertLegacyPictures(in: context)
-			}
-			return widgetPictures
-		}
-
-		/// Seeds the first `count` App Store demo people, each pinned with a photo, and returns their picture IDs in order.
-		private func seedDemo(count: Int) throws -> [UUID] {
+		func seed(_ seed: UITestSeed, now: Date) throws -> [UUID] {
 			let context = persistentContainer.viewContext
 			var pictures: [UUID] = []
 			try context.performAndWait {
 				let access = try AccessToWidget.sharedInstance(in: context)
-				for (index, demo) in Self.demoPeople.prefix(count).enumerated() {
+				for (index, entry) in Self.people(of: seed, now: now).enumerated() {
 					let person = CoreDataPerson(context: context)
-					let picture = UUID()
 					person.id = String(format: "00000000-0000-0000-0000-%012d", index + 1)
-					person.name = demo.name
-					person.birthdate = Calendar.current.date(from: demo.birthday)!
-					person.widgetPicId = picture.uuidString
-					person.appPicId = picture.uuidString
+					person.name = entry.name
+					person.birthdate = entry.birthday
+					if Self.hasPhoto(index: index, seed: seed) {
+						let picture = UUID()
+						person.widgetPicId = picture.uuidString
+						person.appPicId = picture.uuidString
+						pictures.append(picture)
+					}
 					person.createdDate = Date(timeIntervalSince1970: Double(index))
 					person.accessToWidget = access
-					pictures.append(picture)
 				}
 				try context.save()
 				try CoreDataPerson.convertLegacyPictures(in: context)
 			}
 			return pictures
+		}
+
+		private static func people(of seed: UITestSeed, now: Date) -> [(name: String, birthday: Date)] {
+			let demoCounts: [UITestSeed: Int] = [.demo: 4, .demoPair: 2, .demoMia: 1]
+			if let count = demoCounts[seed] {
+				return demoPeople.prefix(count).map { (name: $0.name, birthday: Calendar.current.date(from: $0.birthday)!) }
+			}
+			let counts: [UITestSeed: Int] = [.sixPinned: 6, .fourPinned: 4, .onePerson: 1]
+			let names = ["Alice", "Boris", "Clara", "Daria", "Evan", "Farah"].prefix(counts[seed, default: 3])
+			return names.enumerated().map { index, name in
+				switch seed {
+				case .birthdays:
+					let birthday = DateComponents(year: 2020, month: index == 2 ? 2 : 1, day: index == 0 ? 16 : 15, hour: 6, minute: 30)
+					return (name: name, birthday: Calendar.current.date(from: birthday)!)
+				case .sixPinned, .fourPinned:
+					return (name: name, birthday: Calendar.current.date(byAdding: sixPinnedAges[index], to: now)!)
+				default:
+					return (name: name, birthday: Date(timeIntervalSince1970: 1_600_000_000))
+				}
+			}
+		}
+
+		/// Clara and Farah have no photo, so the widget shows both photo and monogram tiles. The others share one portrait
+		/// fixture as widget and app photo, so a mosaic tile and its full-screen page match.
+		private static func hasPhoto(index: Int, seed: UITestSeed) -> Bool {
+			switch seed {
+			case .demo, .demoPair, .demoMia: true
+			case .sixPinned, .fourPinned: ![2, 5].contains(index)
+			default: false
+			}
 		}
 
 		/// The App Store demo people with the birthdays its capture enters; on 16 January 2027 Leo has his birthday.

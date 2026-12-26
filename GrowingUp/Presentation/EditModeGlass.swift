@@ -6,15 +6,11 @@ struct EditModeGlass<GlassShape: Shape>: View {
 	let shape: GlassShape
 
 	var body: some View {
-		#if compiler(>=6.2)
-			if #available(iOS 26.0, *) {
-				Color.clear.glassEffect(.regular, in: shape)
-			} else {
-				legacy
-			}
-		#else
+		if #available(iOS 26.0, *) {
+			Color.clear.glassEffect(.regular, in: shape)
+		} else {
 			legacy
-		#endif
+		}
 	}
 
 	private var legacy: some View {

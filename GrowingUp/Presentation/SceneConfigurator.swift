@@ -68,11 +68,7 @@ struct SceneConfigurator {
 			person: person, addUseCase: addUseCase, editUseCase: editUseCase,
 			removeUseCase: removeUseCase, fetchUseCase: fetchUseCase,
 			now: now(), loadImage: loadImage, loadOriginal: loadOriginal, photoFixtures: photoFixtures, analytics: analytics,
-			calendar: referenceClock.calendar,
-			onError: { [weak reviewPrompter, weak widgetHinter] in
-				reviewPrompter?.noteSetback()
-				widgetHinter?.noteSetback()
-			}, onMutation: onMutation)
+			calendar: referenceClock.calendar, onError: noteSetback, onMutation: onMutation)
 	}
 
 	/// An alert or a removal: the session is no moment for a rating request or the widget hint.

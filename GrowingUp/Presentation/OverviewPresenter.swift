@@ -113,12 +113,11 @@ final class OverviewPresenter {
 			celebrationID += 1
 		}
 		wasCelebrating = isCelebrating
-		updateAge(person: person, now: now)
+		updateAge(person: person, now: now, status: status)
 	}
 
 	/// Derives the milestone age, its ticker and the next-birthday line in the presenter's calendar and locale.
-	private func updateAge(person: Person, now: Date) {
-		let status = BirthdayStatus(birthday: person.birthday, now: now, calendar: calendar)
+	private func updateAge(person: Person, now: Date, status: BirthdayStatus) {
 		let summary = AgeSummary(birthday: person.birthday, now: now, finestUnit: .minutes, calendar: calendar)
 		self.summary = summary
 		tickerText = AgeTicker.text(birthday: person.birthday, now: now, summary: summary, calendar: calendar, locale: locale)

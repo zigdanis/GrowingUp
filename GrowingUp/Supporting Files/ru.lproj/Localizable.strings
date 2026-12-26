@@ -6,7 +6,7 @@
   Copyright © 2019-2026 Danis Ziganshin.
 */
 
-/* "Title for the button on new person screen" */
+/* Floating button of the mosaic */
 "Add person" = "Добавить";
 
 /* Title for the person's name value */
@@ -18,40 +18,28 @@
 /* Title for the person's time of birth */
 "Time of birth" = "Время рождения";
 
-/* Title for the person's combined date and time of birth */
-"Birthday" = "Дата рождения";
-
-/* Title for Error Alerts */
-"Alert" = "Внимание";
-
 /* Error title */
 "Error" = "Ошибка";
 
-/* Cancel button title (image picker navigation) */
+/* Cancel button shared by many screens */
 "Cancel" = "Отмена";
-
-/* Cropping image screen's Use button title */
-"Use" = "Готово";
 
 /* Title for Button (that deletes Person) on Edit Person Page */
 "Remove" = "Удалить";
 
 /* MARK: Image capture flow (photo library & permissions) */
 
-/* Navigation title for the photo library grid */
+/* Photo menu item that opens the photo grid */
 "Photos" = "Фото";
 
 /* Source-menu action that opens the camera */
 "Camera" = "Камера";
 
-/* Control that returns to the image source menu */
+/* Closes the photo picker or the camera permission screen */
 "Back" = "Назад";
 
 /* Control that opens the system photo picker */
 "All Photos" = "Все фото";
-
-/* Button that confirms the single selected photo */
-"Select photo" = "Выбрать фото";
 
 /* Limited-access banner shown above the grid when the user granted access to a subset of photos */
 "You've allowed access to a limited set of photos." = "Вы разрешили доступ к ограниченному набору фотографий.";
@@ -142,7 +130,7 @@
 
 "Selected photo" = "Выбранное фото";
 
-/* Birthday indicator and countdown popover. */
+/* VoiceOver label of the birthday confetti */
 "Happy birthday!" = "С днём рождения!";
 
 /* Person page (overview) */

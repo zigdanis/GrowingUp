@@ -2,7 +2,6 @@ import Core
 import SwiftUI
 
 struct ImageCaptureFlowView: View {
-	let cropShape: CropShape
 	let previewImages: [UIImage]?
 	/// How many photos the system picker lets through at once.
 	let selectionLimit: Int
@@ -17,11 +16,10 @@ struct ImageCaptureFlowView: View {
 	@State private var cameraModel = CameraSourceModel()
 
 	init(
-		source: ImageCaptureSource, previewImages: [UIImage]? = nil, selectionLimit: Int, cropShape: CropShape,
+		source: ImageCaptureSource, previewImages: [UIImage]? = nil, selectionLimit: Int,
 		onComplete: @escaping (FramedPhoto) -> Void, onImport: @escaping ([LibraryPhoto]) -> Void,
 		onCancel: @escaping () -> Void
 	) {
-		self.cropShape = cropShape
 		self.previewImages = previewImages
 		self.selectionLimit = selectionLimit
 		self.onComplete = onComplete
@@ -66,7 +64,7 @@ struct ImageCaptureFlowView: View {
 			onDismiss: { if let framed = coordinator.cropDismissed() { onComplete(framed) } },
 			content: { item in
 				CropStep(
-					image: item.image, shape: cropShape, onComplete: { coordinator.completedCrop(with: $0) },
+					image: item.image, shape: .rectangle, onComplete: { coordinator.completedCrop(with: $0) },
 					onCancel: coordinator.cancelledCrop)
 			})
 	}
@@ -96,6 +94,5 @@ struct ImageCaptureFlowView: View {
 }
 
 #Preview("Camera") {
-	ImageCaptureFlowView(
-		source: .camera, selectionLimit: 1, cropShape: .rectangle, onComplete: { _ in }, onImport: { _ in }, onCancel: {})
+	ImageCaptureFlowView(source: .camera, selectionLimit: 1, onComplete: { _ in }, onImport: { _ in }, onCancel: {})
 }

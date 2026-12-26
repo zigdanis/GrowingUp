@@ -15,9 +15,25 @@ struct LockScreenWidgetContentView: View {
 				.privacySensitive()
 				.widgetURL(person.deepLinkURL)
 		case .nobodyPinned(let libraryHasPeople):
-			LockScreenEmptyView(libraryHasPeople: libraryHasPeople)
+			message(
+				libraryHasPeople ? "Choose who to show" : "Add someone",
+				systemImage: libraryHasPeople ? "checklist" : "person.crop.circle.badge.plus"
+			)
+			.widgetURL(WidgetLink.addPerson.url)
 		case .unavailable:
-			LockScreenUnavailableView()
+			message("Back soon", systemImage: "clock")
+				.accessibilityElement(children: .ignore)
+				.accessibilityLabel(Text("Ages will be back soon", tableName: "Widget"))
 		}
+	}
+
+	private func message(_ title: LocalizedStringKey, systemImage: String) -> some View {
+		Label {
+			Text(title, tableName: "Widget")
+		} icon: {
+			Image(systemName: systemImage)
+		}
+		.font(.headline)
+		.frame(maxWidth: .infinity, alignment: .leading)
 	}
 }

@@ -2,7 +2,7 @@ import Core
 import Foundation
 
 /// What the Backup alert tells after an export, an import, a restore or a deletion from iCloud.
-enum BackupAlert: Identifiable, Equatable {
+enum BackupAlert: Equatable {
 	case restored(RestoreSummary)
 	/// The store refused the people, or the library could not be read first; nothing was added.
 	case restoreFailed
@@ -13,18 +13,6 @@ enum BackupAlert: Identifiable, Equatable {
 	case exportFailed
 	case exportTooLarge
 	case deleteFailed
-
-	var id: String {
-		switch self {
-		case .restored: "restored"
-		case .restoreFailed: "restoreFailed"
-		case .unreadable: "unreadable"
-		case .iCloudUnreadable: "iCloudUnreadable"
-		case .exportFailed: "exportFailed"
-		case .exportTooLarge: "exportTooLarge"
-		case .deleteFailed: "deleteFailed"
-		}
-	}
 
 	var title: String {
 		switch self {

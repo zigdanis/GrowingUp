@@ -1,8 +1,7 @@
 import Core
 import Foundation
 
-struct TimeRulerMark: Identifiable, Equatable {
-	let id: String
+struct TimeRulerMark: Equatable {
 	let day: CalendarDay
 	let isBirthday: Bool
 	let isExact: Bool
@@ -18,24 +17,23 @@ struct TimeRulerMark: Identifiable, Equatable {
 				guard let day = photo.anchorDay(birthday: birth), range.contains(day) else { continue }
 				marks.append(
 					TimeRulerMark(
-						id: "photo.\(photo.id.uuidString)", day: day, isBirthday: false, isExact: photo.precision == .day,
-						isActive: photo.id == activePhotoID))
+						day: day, isBirthday: false, isExact: photo.precision == .day, isActive: photo.id == activePhotoID))
 			}
 			if range.contains(birth) {
-				marks.append(birthday(of: person, on: birth))
+				marks.append(birthday(on: birth))
 			}
 			guard persons.count == 1 else { continue }
 			for years in 1... {
 				let anniversary = birth.adding(years: years)
 				guard anniversary <= range.upperBound else { break }
-				if range.contains(anniversary) { marks.append(birthday(of: person, on: anniversary)) }
+				if range.contains(anniversary) { marks.append(birthday(on: anniversary)) }
 			}
 		}
-		return marks.sorted { ($0.day, $0.id) < ($1.day, $1.id) }
+		// The ruler draws marks in order, so a photo's dot lies over a birthday of the same day.
+		return marks.sorted { ($0.day, $0.isBirthday ? 0 : 1) < ($1.day, $1.isBirthday ? 0 : 1) }
 	}
 
-	private static func birthday(of person: Person, on day: CalendarDay) -> TimeRulerMark {
-		TimeRulerMark(
-			id: "birthday.\(person.id.uuidString).\(day.isoString)", day: day, isBirthday: true, isExact: true, isActive: false)
+	private static func birthday(on day: CalendarDay) -> TimeRulerMark {
+		TimeRulerMark(day: day, isBirthday: true, isExact: true, isActive: false)
 	}
 }

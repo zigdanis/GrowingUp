@@ -1,12 +1,9 @@
 import SwiftUI
 
-/// The mosaic's floating capsule in the app colour: the one control on the home screen, so it may be bright. It offers
-/// "Add" and, while the mosaic is reordering, "Done" in its place.
+/// The home screen's floating capsule in the app colour: "Add person", "Done" while reordering, or "Try Again".
 ///
 /// It keeps to one line, growing up to a size that leaves the mosaic room; beyond it, a long press shows it in the large
 /// content viewer, like the edit mode's Cancel and Done.
-///
-/// A `zoomSource` makes the button the source of a zoom transition.
 struct FloatingCapsuleButton: View {
 	let title: LocalizedStringKey
 	let systemImage: String
@@ -40,7 +37,7 @@ struct FloatingCapsuleButton: View {
 		withShadow(button)
 	}
 
-	/// Casts the capsule's shadow and, with a `zoomSource`, makes the button that zoom's source.
+	/// The shadow goes inside or outside the zoom source depending on the system; see the branches.
 	@ViewBuilder
 	private func withShadow(_ button: some View) -> some View {
 		if let zoomSource {

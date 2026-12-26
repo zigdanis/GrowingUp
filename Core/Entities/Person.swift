@@ -85,27 +85,6 @@ public struct Person: Equatable, Hashable, Sendable {
 		let birth = birthDay(in: calendar)
 		return day < (photo.anchorDay(birthday: birth) ?? birth)
 	}
-
-	public var dateComponents: DateComponents {
-		return dateComponents(at: Date())
-	}
-
-	/// Age, broken into time components, computed from `birthday` up to `date`.
-	/// Used by the widget to render age at each timeline entry's date.
-	public func dateComponents(at date: Date) -> DateComponents {
-		return AgeCalculator.ageComponents(from: birthday, to: date)
-	}
-
-	public var dayOfBirth: Date {
-		let dayComponents = Calendar.current.dateComponents([.year, .month, .day], from: birthday)
-		return Calendar.current.date(from: dayComponents) ?? Date()
-	}
-
-	public var timeOfBirth: Date {
-		let timeComponents = Calendar.current.dateComponents([.hour, .minute, .second], from: birthday)
-		return Calendar.current.date(from: timeComponents) ?? Date()
-	}
-
 }
 
 /// The mosaic order, shared by the viewer's pages and the widgets: by `displayOrder`, then by `createdDate`.

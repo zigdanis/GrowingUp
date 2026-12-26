@@ -2,6 +2,4 @@
 struct PhotoImportProgress: Equatable {
 	let total: Int
 	var done = 0
-
-	var fraction: Double { total > 0 ? Double(done) / Double(total) : 0 }
 }

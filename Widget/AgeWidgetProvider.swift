@@ -1,15 +1,3 @@
-//
-//  AgeWidgetProvider.swift
-//  Widget
-//
-//  WidgetKit timeline provider that surfaces the pinned people and their
-//  milestone ages, reusing the Core framework (Core Data + Disk image cache)
-//  over the shared App Group container.
-//
-
-import Core
-import SwiftUI
-import UIKit
 import WidgetKit
 
 struct AgeWidgetProvider: TimelineProvider {
@@ -37,18 +25,8 @@ struct AgeWidgetProvider: TimelineProvider {
 
 	// MARK: - Data
 
-	/// Fetches the pinned people (in mosaic order, matching the app's
-	/// deep-link indexing) and loads their widget images from the shared cache.
 	private func loadPersons(family: WidgetFamily) async -> WidgetLoadResult<[WidgetPerson]> {
-		await WidgetPersonLoader.live.load(limit: personLimit(for: family))
-	}
-
-	private func personLimit(for family: WidgetFamily) -> Int {
-		switch family {
-		case .systemSmall: 1
-		case .systemMedium: 3
-		default: Constants.widgetPeopleLimit
-		}
+		await WidgetPersonLoader.live.load(limit: WidgetTileLayout.capacity(of: family))
 	}
 
 	// MARK: - Previews / placeholder

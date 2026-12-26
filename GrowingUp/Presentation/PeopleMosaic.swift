@@ -23,8 +23,6 @@ struct PeopleMosaic: View {
 	/// Lets few people fill the window, centred in it, as on iPad; see `MosaicGridLayout`.
 	let fillsWindow: Bool
 	let isReordering: Bool
-	/// Whether the widget hint keeps its place after the tiles; reordering hides it but keeps the place, so no tile moves.
-	let reservesHint: Bool
 	/// The widget hint in its place, while it keeps it; reordering hides it there, so its row or slot keeps its size and
 	/// the scroll offset stays put under a lifted tile.
 	let hint: ((WidgetHintPlacement) -> WidgetHintStrip)?
@@ -130,7 +128,7 @@ struct PeopleMosaic: View {
 
 	/// The grid in `size` and, while the widget hint keeps its place, where the hint goes.
 	private func layout(size: CGSize) -> (grid: MosaicGridLayout, hint: WidgetHintPlacement?) {
-		guard reservesHint else {
+		guard hint != nil else {
 			let grid = MosaicGridLayout(
 				size: size, count: persons.count, evenColumns: evenColumns, minimumTileWidth: tileWidths.lowerBound,
 				maximumTileWidth: tileWidths.upperBound, fillsWindow: fillsWindow)
