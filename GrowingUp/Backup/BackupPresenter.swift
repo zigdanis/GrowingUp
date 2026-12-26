@@ -9,13 +9,6 @@ import UIKit
 @MainActor
 @Observable
 final class BackupPresenter {
-	/// Whether a picked file is being read.
-	private(set) var isReading = false
-	/// A backup read and checked, waiting for the person's confirmation.
-	var pendingRestore: PendingRestore?
-	private(set) var isRestoring = false
-	/// The iCloud backup being loaded to restore, by `BackupCandidate.id`.
-	private(set) var loadingCandidateID: String?
 	var alert: BackupAlert?
 	/// The library's backup in iCloud; nil where there is none, as in tests, previews and UI-test launches.
 	@ObservationIgnored let iCloud: ICloudBackupService?
@@ -29,8 +22,8 @@ final class BackupPresenter {
 	@ObservationIgnored private let now: () -> Date
 	/// "Export all data", from the tap to the file's removal.
 	@ObservationIgnored private let exportSession: FileExportSession
-	/// Counts imports, so a file read for a closed sheet never asks to be restored later.
-	@ObservationIgnored private var importGeneration = 0
+	/// "Import from file" and the restores from iCloud, from the pick to the removal of the unpacked files.
+	@ObservationIgnored private let importSession: BackupImportSession
 
 	init(
 		gateway: PeopleBackupGateway?, iCloud: ICloudBackupService? = nil, archive: BackupArchive = .temporary,
@@ -41,6 +34,7 @@ final class BackupPresenter {
 		self.iCloud = iCloud
 		self.archive = archive
 		exportSession = FileExportSession(removeFiles: archive.removeExports)
+		importSession = BackupImportSession(removeFiles: archive.removeImports)
 		self.analytics = analytics
 		self.isLibraryLoaded = isLibraryLoaded
 		self.libraryRestored = libraryRestored
@@ -49,7 +43,17 @@ final class BackupPresenter {
 
 	var export: FileExport { exportSession.state }
 	var isAvailable: Bool { gateway != nil && isLibraryLoaded() }
-	var isBusy: Bool { export == .preparing || isReading || isRestoring || loadingCandidateID != nil }
+	var isBusy: Bool { export == .preparing || importSession.isBusy }
+	/// Whether a picked file is being read.
+	var isReading: Bool { importSession.isReading }
+	var isRestoring: Bool { importSession.isRestoring }
+	/// The iCloud backup being loaded to restore, by `BackupCandidate.id`.
+	var loadingCandidateID: String? { importSession.loadingCandidateID }
+	/// A backup read and checked, waiting for the person's confirmation.
+	var pendingRestore: PendingRestore? {
+		get { importSession.pending }
+		set { importSession.pending = newValue }
+	}
 
 	// MARK: - Export
 
@@ -88,28 +92,15 @@ final class BackupPresenter {
 	/// Reads the backup file the person picked and asks to confirm the restore.
 	func open(pickedFile url: URL) async {
 		guard gateway != nil, isLibraryLoaded(), !isBusy else { return }
-		isReading = true
-		pendingRestore = nil
-		importGeneration += 1
-		let generation = importGeneration
 		let archive = archive
-		let result = await Task.detached(priority: .userInitiated) { Result { try archive.openPicked(url) } }.value
-		isReading = false
-		guard generation == importGeneration else {
-			// The sheet closed meanwhile: nobody is left to confirm the restore.
-			archive.removeImports()
-			return
+		let result = await importSession.read {
+			try await Task.detached(priority: .userInitiated) { try archive.openPicked(url) }.value
 		}
-		switch result {
-		case .success(let backup):
-			pendingRestore = PendingRestore(backup: backup, source: .file)
-		case .failure(let error):
-			archive.removeImports()
-			alert = .unreadable(error as? BackupError)
-			// A file that is no backup is the person's pick, not the app's failure.
-			if error as? BackupError == nil {
-				analytics.report(AnalyticsFailure(operation: "import_data", error: error))
-			}
+		guard case .failure(let error) = result else { return }
+		alert = .unreadable(error as? BackupError)
+		// A file that is no backup is the person's pick, not the app's failure.
+		if error as? BackupError == nil {
+			analytics.report(AnalyticsFailure(operation: "import_data", error: error))
 		}
 	}
 
@@ -130,34 +121,29 @@ final class BackupPresenter {
 
 	/// Loads a backup picked in the list of iCloud backups and asks to confirm the restore.
 	func open(_ candidate: BackupCandidate) async {
-		let generation = importGeneration
-		guard let backup = await load(candidate) else { return }
-		// Settings closed meanwhile: nobody is left to confirm the restore.
-		guard generation == importGeneration else {
-			archive.removeImports()
-			return
-		}
-		pendingRestore = PendingRestore(backup: backup, source: .icloud)
+		_ = await load(candidate, asksFirst: true)
 	}
 
 	/// Restores the backup the empty mosaic offers, whose card is the confirmation.
 	func restoreOffered(_ candidate: BackupCandidate) async {
-		guard let backup = await load(candidate) else { return }
+		guard let backup = await load(candidate, asksFirst: false) else { return }
 		await confirmRestore(PendingRestore(backup: backup, source: .icloud))?.value
 	}
 
 	/// The backup `candidate` stands for with every photo checked; nil, with the alert saying why, when it can't be
 	/// loaded whole. A photo iCloud could not download fails the load: restoring without it would lose it for good.
-	private func load(_ candidate: BackupCandidate) async -> LoadedBackup? {
+	private func load(_ candidate: BackupCandidate, asksFirst: Bool) async -> LoadedBackup? {
 		guard gateway != nil, let iCloud, isLibraryLoaded(), !isBusy else { return nil }
-		loadingCandidateID = candidate.id
-		defer { loadingCandidateID = nil }
-		pendingRestore = nil
-		do {
-			return try await iCloud.loadBackup(candidate, stagingDirectory: archive.stagingFolder())
-		} catch {
-			archive.removeImports()
+		let result = await importSession.load(candidate.id, asksFirst: asksFirst) {
+			try await iCloud.loadBackup(candidate, stagingDirectory: archive.stagingFolder())
+		}
+		switch result {
+		case .success(let backup):
+			return backup
+		case .failure(let error):
 			alert = .iCloudUnreadable(error as? BackupError)
+			return nil
+		case nil:
 			return nil
 		}
 	}
@@ -180,22 +166,16 @@ final class BackupPresenter {
 	@discardableResult
 	func confirmRestore(_ pending: PendingRestore) -> Task<Void, Never>? {
 		guard let gateway, !isRestoring else { return nil }
-		pendingRestore = nil
 		// Restoring next to people that could not be read would match them against nothing.
 		guard isLibraryLoaded() else {
+			importSession.refuse()
 			alert = .restoreFailed
-			archive.removeImports()
 			return nil
 		}
-		isRestoring = true
-		return Task { await restore(pending, with: gateway) }
+		return importSession.restore { await self.restore(pending, with: gateway) }
 	}
 
 	private func restore(_ pending: PendingRestore, with gateway: PeopleBackupGateway) async {
-		defer {
-			isRestoring = false
-			archive.removeImports()
-		}
 		do {
 			let summary = try await gateway.restore(pending.backup)
 			await libraryRestored()
@@ -217,17 +197,14 @@ final class BackupPresenter {
 
 	/// The person chose not to restore the backup they picked; its unpacked files go.
 	func cancelRestore() {
-		pendingRestore = nil
-		if !isReading, !isRestoring { archive.removeImports() }
+		importSession.cancel()
 	}
 
 	/// Drops what the sheet left when it closes: a finished export goes now, one still being written as soon as it is
 	/// done; a file still being read is never offered, and a backup waiting for confirmation is not restored. A restore
 	/// under way finishes.
 	func abandon() {
-		importGeneration += 1
-		pendingRestore = nil
 		exportSession.abandon()
-		if !isReading, !isRestoring { archive.removeImports() }
+		importSession.abandon()
 	}
 }
