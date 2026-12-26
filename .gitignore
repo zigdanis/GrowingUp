@@ -58,7 +58,6 @@ buildServer.json
 # Secrets — never commit
 .env
 .env.*
-!.env.example
 fastlane/.env
 fastlane/.env.*
 *.p8
