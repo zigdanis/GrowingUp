@@ -1,196 +1,18 @@
 name: CI
-
 permissions:
   contents: read
-
 on:
-  push:
-    branches: [master]
-  pull_request:
   workflow_dispatch:
-    inputs:
-      run_duo_ui_tests:
-        description: Run iPhone Duo UI journeys only when explicitly requested
-        type: boolean
-        default: false
-      record_ui_video:
-        description: Record UI video only when motion itself needs review
-        type: boolean
-        default: false
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  # Swift Format and SwiftLint run on Linux with the Swift version of Xcode 27.1 (.swift-version), so a pull
-  # request takes only one macOS runner: Build & Test.
-  SWIFT_IMAGE: swift:6.4.0-noble@sha256:31d14d727f4451f25e29bac9c42563a098c39ac66415e8bad970f48038e38aca
-
 jobs:
-  release-tools:
-    name: Release Tools
-    # Pull requests run it only when fastlane, Gemfile, project, plist, entitlement or workflow files change;
-    # master pushes and manual runs always do. A skipped job still satisfies the required check.
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.release_required != 'false' }}
-    # The release tests and lane checks are plain Ruby, so they don't take one of the shared macOS runners.
-    runs-on: ubuntu-latest
-    env:
-      MATCH_GIT_URL: git@github.com:zigdanis/zigdanis-certificates.git
-      FASTLANE_SKIP_UPDATE_CHECK: 'true'
-      FASTLANE_SKIP_DOCS: 'true'
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # marketing/ holds ~800 MB of store media that no build or test reads.
-          filter: blob:none
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !/marketing/
-      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
-        with:
-          ruby-version: '3.3'
-          bundler-cache: true
-      - name: Check release state and fastlane configuration
-        env:
-          FL_REPORT_PATH: ${{ runner.temp }}
-        run: |
-          MT_NO_PLUGINS=1 ruby fastlane/tests/test_testflight_release.rb
-          bundle exec ruby fastlane/tests/test_release_signing.rb
-          bundle exec ruby fastlane/tests/test_release_archive.rb
-          bundle exec ruby fastlane/tests/test_release_distribution.rb
-          bundle exec ruby fastlane/tests/test_release_execution.rb
-          bundle exec fastlane lanes
-          bundle exec fastlane action match | ruby -e 'abort "Pinned match lacks safe expired-certificate renewal" unless STDIN.read.include?("renew_expired_certs")'
-
-  evidence-tools:
-    name: Evidence Tools
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install media tools
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Check evidence scripts
-        run: |
-          bash -n scripts/run-ui-journeys.sh
-          bash -n scripts/pr-evidence.sh
-          bash -n scripts/simulator-app.sh
-          sh -n scripts/install-swiftlint.sh
-          sh -n scripts/lint-swift.sh
-          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/tests
-
-  changes:
-    name: Detect Changes
-    runs-on: ubuntu-latest
-    outputs:
-      ios_required: ${{ steps.filter.outputs.ios_required }}
-      ui_required: ${{ steps.filter.outputs.ui_required }}
-      release_required: ${{ steps.filter.outputs.release_required }}
-      ui_matrix: ${{ steps.ui.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          filter: blob:none
-
-      - name: Check changed files
-        id: filter
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          RUN_DUO_UI_TESTS: ${{ inputs.run_duo_ui_tests }}
-        run: |
-          UI_ARGS=()
-          if [ "$RUN_DUO_UI_TESTS" = true ]; then
-            UI_ARGS+=(--run-duo-ui-tests)
-          fi
-          python3 scripts/ci-scope.py --event "$EVENT_NAME" --base "$BASE_SHA" --head "$HEAD_SHA" "${UI_ARGS[@]}" >> "$GITHUB_OUTPUT"
-
-      # Developer-requested UI journeys use Xcode 27.1 / iOS 27.1.
-      # That runtime currently supports only iPhone Duo, which boots folded. Journeys run
-      # on its outer display ("primary"); simctl needs that display named for video.
-      # iOS 18 remains supported by the app, but is not tested in CI.
-      - name: Choose UI devices
-        id: ui
-        run: |
-          MATRIX=$(jq -c '.' <<'JSON'
-          [
-            {"name": "iPhone Duo", "runner": "xcode-27", "xcode": "27.1", "runtime": "27-1",
-             "device": "iPhone-Duo", "display": "primary"}
-          ]
-          JSON
-          )
-          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
-
-  secrets:
-    name: Secret Patterns
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Check tracked files
-        run: scripts/check-secrets.sh
-
-  formatting:
-    name: Swift Format
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.ios_required != 'false' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          filter: blob:none
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !/marketing/
-            !/docs/
-
-      - name: Check formatting
-        run: |
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src "$SWIFT_IMAGE" \
-            sh -c 'swift --version && scripts/check-formatting.sh'
-
-  lint:
-    name: SwiftLint
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.ios_required != 'false' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          filter: blob:none
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !/marketing/
-            !/docs/
-
-      # The same pinned release agents install locally. The SourceKit build uses the container toolchain's
-      # SourceKit, so rules such as statement_position run too.
-      - name: Install pinned SwiftLint
-        env:
-          SWIFTLINT_BUILD: dynamic
-        run: scripts/install-swiftlint.sh "$RUNNER_TEMP/swiftlint"
-
-      - name: Run SwiftLint
-        run: |
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src" -w /src \
-            -v "$RUNNER_TEMP/swiftlint:/opt/swiftlint:ro" \
-            -e PATH=/opt/swiftlint:/usr/local/bin:/usr/bin:/bin \
-            -e LINUX_SOURCEKIT_LIB_PATH=/usr/lib \
-            "$SWIFT_IMAGE" sh -c 'swiftlint version && scripts/lint-swift.sh'
-
-  build-test:
-    name: Build & Test
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.ios_required != 'false' }}
+  probe:
+    name: Probe ${{ matrix.v }}
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        v: [control, lean-after, lean-early]
     runs-on: xcode-27
-    # A healthy job takes about ten minutes. Stop a stalled runner even outside the build and test steps.
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -199,235 +21,52 @@ jobs:
           sparse-checkout: |
             /*
             !/marketing/
-
-      - name: Select Xcode
+      - run: sudo xcode-select -switch /Applications/Xcode_27.1.app
+      - id: sim
         run: |
-          sudo xcode-select -switch /Applications/Xcode_27.1.app
-          xcodebuild -version
-
-      # On the December 16 image the first available iPhone uses iOS 27.0 and can stall the runner.
-      # Select the runtime matching Xcode 27.1 and its only supported iPhone explicitly (#209).
-      - name: Pick iOS Simulator
-        id: sim
-        shell: bash
-        run: |
-          RUNTIME=com.apple.CoreSimulator.SimRuntime.iOS-27-1
-          DEVICE_TYPE=com.apple.CoreSimulator.SimDeviceType.iPhone-Duo
-          UDID=$(xcrun simctl list devices available --json | jq -r \
-            --arg runtime "$RUNTIME" --arg device "$DEVICE_TYPE" \
-            'first(.devices[$runtime][]? | select(.isAvailable and .deviceTypeIdentifier == $device) | .udid) // empty')
-          if [ -z "$UDID" ]; then
-            echo "::error::No $DEVICE_TYPE available for $RUNTIME on $ImageOS-$ImageVersion"
-            xcrun simctl list devices available
-            exit 1
-          fi
-          echo "Using $DEVICE_TYPE on $RUNTIME ($UDID), image $ImageOS-$ImageVersion"
+          UDID=$(xcrun simctl list devices available --json | jq -r 'first(.devices["com.apple.CoreSimulator.SimRuntime.iOS-27-1"][]? | select(.deviceTypeIdentifier == "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo") | .udid)')
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-
+          FLAGS=(); while read -r J; do FLAGS+=("--disabledJob=$J"); done < scripts/probe-disabled.txt
+          printf '%s\n' "${FLAGS[@]}" > "$RUNNER_TEMP/flags"
+          cat > "$RUNNER_TEMP/boot.sh" <<EOF
+          date '+boot start %T'
+          xargs xcrun simctl boot $UDID < "$RUNNER_TEMP/flags"; date '+boot returned %T'
+          xcrun simctl bootstatus $UDID; date '+boot finished %T'
+          EOF
+          cat > "$RUNNER_TEMP/sample.sh" <<'EOF'
+          while :; do date '+== %T'; uptime; ps -Ao time,pcpu,comm -r | head -14; sleep 20; done
+          EOF
+          ps -Ao time,comm | sort -rn | head -5
+      - name: Early lean boot
+        if: ${{ matrix.v == 'lean-early' }}
+        run: nohup bash "$RUNNER_TEMP/boot.sh" > "$RUNNER_TEMP/boot.log" 2>&1 &
       - uses: ./.github/actions/swift-packages
-
-      # Xcode's content-addressed compilation cache survives a fresh checkout, unlike DerivedData timestamps.
-      # Master pushes and manual runs save it; pull requests only restore it.
-      - name: Restore compilation cache
-        id: cas
-        uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@v6
         with:
           path: ~/DerivedData/CompilationCache.noindex
           key: xcode-cas-27.1-debug-${{ github.sha }}
           restore-keys: |
             xcode-cas-27.1-debug-
-
       - name: Build for testing
-        # Usually 1–2.5 minutes; the limit leaves room for a build without the compilation cache.
-        timeout-minutes: 15
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          xcodebuild -quiet build-for-testing \
-            -project GrowingUp.xcodeproj \
-            -scheme GrowingUp \
-            -destination "id=$SIM_UDID" \
-            -derivedDataPath ~/DerivedData \
-            -clonedSourcePackagesDirPath ~/SourcePackages \
-            -disablePackageRepositoryCache \
-            -disableAutomaticPackageResolution \
-            -enableCodeCoverage NO \
-            COMPILATION_CACHE_ENABLE_CACHING=YES
-          du -sh ~/DerivedData/CompilationCache.noindex || true
-
-      # Start xcodebuild before the simulator's first-boot load spike. The generated test run
-      # lets it boot one device and run the compiled tests without resolving packages again.
+          xcodebuild -quiet build-for-testing -project GrowingUp.xcodeproj -scheme GrowingUp -destination "id=$SIM_UDID" \
+            -derivedDataPath ~/DerivedData -clonedSourcePackagesDirPath ~/SourcePackages -disablePackageRepositoryCache \
+            -disableAutomaticPackageResolution -enableCodeCoverage NO COMPILATION_CACHE_ENABLE_CACHING=YES > "$RUNNER_TEMP/build.log" 2>&1 || { tail -50 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Lean boot
+        if: ${{ matrix.v == 'lean-after' }}
+        run: bash "$RUNNER_TEMP/boot.sh"
       - name: Unit tests
-        id: unit
-        timeout-minutes: 15
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          shopt -s nullglob
-          RUNS=("$HOME"/DerivedData/Build/Products/*.xctestrun)
-          if [ "${#RUNS[@]}" -ne 1 ]; then
-            echo "::error::Expected one test run from build-for-testing, found ${#RUNS[@]}"
-            exit 1
-          fi
-          xcodebuild test-without-building \
-            -xctestrun "${RUNS[0]}" \
-            -only-testing:GrowingUpTests \
-            -destination "id=$SIM_UDID" \
-            -parallel-testing-enabled NO \
-            -collect-test-diagnostics never
-
-      - name: Describe runner after failure
-        if: ${{ failure() }}
-        timeout-minutes: 2
+          nohup bash "$RUNNER_TEMP/sample.sh" > "$RUNNER_TEMP/sample.log" 2>&1 &
+          xcodebuild test-without-building -xctestrun ~/DerivedData/Build/Products/*.xctestrun -only-testing:GrowingUpTests \
+            -destination "id=$SIM_UDID" -parallel-testing-enabled NO -collect-test-diagnostics never
+      - name: Profile
+        if: ${{ !cancelled() }}
         run: |
-          uptime
-          sysctl hw.ncpu hw.memsize vm.swapusage
-          df -h "$HOME"
-          top -l 2 -s 1 -n 8 -o cpu -stats pid,command,cpu,mem | tail -n 12
-          xcrun simctl list devices booted
-
-      - name: Shut down test simulator
-        if: ${{ !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure') }}
-        timeout-minutes: 2
-        env:
-          SIM_UDID: ${{ steps.sim.outputs.udid }}
-        run: xcrun simctl shutdown "$SIM_UDID" || echo "::warning::Could not shut down $SIM_UDID"
-
-      - name: Save compilation cache
-        if: ${{ success() && github.event_name != 'pull_request' && steps.cas.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        with:
-          path: ~/DerivedData/CompilationCache.noindex
-          key: xcode-cas-27.1-debug-${{ github.sha }}
-
-  ui-tests:
-    name: UI Tests — ${{ matrix.name }}
-    # Opt-in only: automatic PR and master CI never start Duo UI journeys.
-    needs: changes
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.run_duo_ui_tests && needs.changes.outputs.ui_required == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.changes.outputs.ui_matrix) }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@v7
-      - name: Prepare evidence directory
-        id: evidence
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          DEVICE: ${{ matrix.device }}
-          RUNTIME: ${{ matrix.runtime }}
-          XCODE: ${{ matrix.xcode }}
-        run: |
-          ARTIFACT_DIR=$(mktemp -d "$RUNNER_TEMP/ui-evidence.XXXXXX")
-          echo "directory=$ARTIFACT_DIR" >> "$GITHUB_OUTPUT"
-          jq -n --arg head "$HEAD_SHA" --arg checkout "$(git rev-parse HEAD)" \
-            --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
-            --arg device "$DEVICE" --arg runtime "$RUNTIME" --arg xcode "$XCODE" \
-            '{head_sha: $head, checkout_sha: $checkout, run_id: $run, run_attempt: $attempt,
-              device: $device, runtime: $runtime, xcode: $xcode}' \
-            > "$ARTIFACT_DIR/metadata.json"
-      - name: Select pinned Xcode
-        run: |
-          test -d "/Applications/Xcode_${{ matrix.xcode }}.app"
-          sudo xcode-select -switch "/Applications/Xcode_${{ matrix.xcode }}.app"
-          xcodebuild -version
-      - name: Prepare simulator
-        id: simulator
-        run: |
-          RUNTIME="com.apple.CoreSimulator.SimRuntime.iOS-${{ matrix.runtime }}"
-          DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.${{ matrix.device }}"
-          if ! xcrun simctl list runtimes available --json \
-            | jq -e --arg runtime "$RUNTIME" '.runtimes[] | select(.identifier == $runtime)' > /dev/null; then
-            VERSION="${{ matrix.runtime }}"
-            for ATTEMPT in 1 2 3; do
-              xcodebuild -downloadPlatform iOS -buildVersion "${VERSION//-/.}" && break
-              test "$ATTEMPT" -lt 3 || { echo "Could not download the iOS $VERSION runtime"; exit 1; }
-              sleep 30
-            done
-          fi
-          UDID=$(xcrun simctl list devices available --json \
-            | jq -r --arg runtime "$RUNTIME" --arg deviceType "$DEVICE_TYPE" \
-              '.devices[$runtime][]? | select(.isAvailable and .deviceTypeIdentifier == $deviceType) | .udid' \
-            | head -n 1)
-          # Downloaded runtimes come without devices.
-          test -n "$UDID" || UDID=$(xcrun simctl create "${{ matrix.device }}" "$DEVICE_TYPE" "$RUNTIME")
-          xcrun simctl shutdown "$UDID" 2>/dev/null || true
-          xcrun simctl erase "$UDID"
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
-      - name: Run UI journeys
-        id: journeys
-        # A step timeout fails instead of cancelling, so the evidence below is still exported.
-        timeout-minutes: 40
-        env:
-          SIM_UDID: ${{ steps.simulator.outputs.udid }}
-          SIM_DISPLAY: ${{ matrix.display }}
-          ARTIFACT_DIR: ${{ steps.evidence.outputs.directory }}
-          UI_RECORD_VIDEO: ${{ inputs.record_ui_video && '1' || '0' }}
-        run: scripts/run-ui-journeys.sh
-      - name: Export evidence for Linux review
-        id: export
-        if: ${{ !cancelled() && steps.evidence.outputs.directory != '' }}
-        env:
-          ARTIFACT_DIR: ${{ steps.evidence.outputs.directory }}
-        run: |
-          if [ -d "$ARTIFACT_DIR/UI.xcresult" ]; then
-            xcrun xcresulttool export attachments --path "$ARTIFACT_DIR/UI.xcresult" \
-              --output-path "$ARTIFACT_DIR/attachments"
-            xcrun xcresulttool get test-results summary --path "$ARTIFACT_DIR/UI.xcresult" \
-              > "$ARTIFACT_DIR/test-summary.json.tmp"
-            mv "$ARTIFACT_DIR/test-summary.json.tmp" "$ARTIFACT_DIR/test-summary.json"
-            xcrun xcresulttool get test-results tests --path "$ARTIFACT_DIR/UI.xcresult" \
-              > "$ARTIFACT_DIR/tests.json"
-          fi
-      - name: Create portable evidence report
-        if: ${{ !cancelled() && steps.evidence.outputs.directory != '' }}
-        env:
-          ARTIFACT_DIR: ${{ steps.evidence.outputs.directory }}
-          JOURNEY_OUTCOME: ${{ steps.journeys.outcome }}
-          EXPORT_OUTCOME: ${{ steps.export.outcome }}
-        run: |
-          jq --arg journeys "$JOURNEY_OUTCOME" --arg export "$EXPORT_OUTCOME" \
-            '. + {journey_outcome: $journeys, export_outcome: $export}' \
-            "$ARTIFACT_DIR/metadata.json" > "$ARTIFACT_DIR/metadata-next.json"
-          mv "$ARTIFACT_DIR/metadata-next.json" "$ARTIFACT_DIR/metadata.json"
-          python3 scripts/ui-evidence-report.py "$ARTIFACT_DIR"
-      - name: Retain video, screenshots and test results
-        id: upload
-        if: ${{ !cancelled() && steps.evidence.outputs.directory != '' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: ui-${{ matrix.device }}-${{ matrix.runtime }}-attempt-${{ github.run_attempt }}
-          path: ${{ steps.evidence.outputs.directory }}
-          if-no-files-found: error
-          retention-days: 14
-      - name: Link evidence in job summary
-        if: ${{ !cancelled() && steps.upload.outputs.artifact-url != '' }}
-        env:
-          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          DEVICE: ${{ matrix.device }}
-          RUNTIME: ${{ matrix.runtime }}
-        run: |
-          {
-            echo "### Simulator evidence: $DEVICE / iOS $RUNTIME"
-            echo
-            echo "PR head: \`$HEAD_SHA\`"
-            echo
-            echo "[Download screenshots, video and test report]($ARTIFACT_URL)"
-            echo
-            echo 'Extract the artifact and open index.html. On Linux, run scripts/pr-evidence.sh PR_NUMBER.'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Shut down test simulator
-        if: ${{ !cancelled() && steps.simulator.outputs.udid != '' }}
-        run: xcrun simctl shutdown "${{ steps.simulator.outputs.udid }}" 2>/dev/null || true
-      - name: Remove temporary evidence
-        if: ${{ !cancelled() && steps.evidence.outputs.directory != '' }}
-        env:
-          ARTIFACT_DIR: ${{ steps.evidence.outputs.directory }}
-        run: rm -rf "$ARTIFACT_DIR"
+          cat "$RUNNER_TEMP/boot.log" 2>/dev/null || true
+          echo CUMULATIVE; ps -Ao time,comm | sort -rn | head -60
+          cat "$RUNNER_TEMP/sample.log"
