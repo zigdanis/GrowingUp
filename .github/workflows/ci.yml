@@ -243,7 +243,11 @@ jobs:
         run: |
           DEVICE="$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID"
           mv "$DEVICE/data" "$RUNNER_TEMP/unused-simulator"
-          mv "$RUNNER_TEMP/booted-simulator" "$DEVICE/data"
+          mv "$RUNNER_TEMP/booted-simulator" "$DEVICE/data" || {
+            echo "::warning::Could not use the booted-once simulator; starting the image's own"
+            rm -rf "$DEVICE/data"
+            mv "$RUNNER_TEMP/unused-simulator" "$DEVICE/data"
+          }
 
       - uses: ./.github/actions/swift-packages
 
@@ -330,7 +334,8 @@ jobs:
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
-          if xcrun simctl list devices booted | grep -F "$SIM_UDID"; then exit 1; fi
+          BOOTED=$(xcrun simctl list devices booted)
+          if grep -F "$SIM_UDID" <<< "$BOOTED"; then exit 1; fi
           DATA="$HOME/Library/Developer/CoreSimulator/Devices/$SIM_UDID/data"
           # simctl uninstall loses its connection on a runner that has just run the tests, so the containers of the
           # app, its data and its group are left out by the identifier in their metadata.
