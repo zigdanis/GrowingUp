@@ -3,7 +3,7 @@ import SwiftUI
 /// The question before a restore, for the backups of one source: a picked file on Settings itself, a backup in iCloud on
 /// the list of iCloud backups. Each page asks only for its own, so the question shows on the page that is on screen.
 struct RestoreConfirmation: ViewModifier {
-	@Bindable var presenter: BackupPresenter
+	let presenter: BackupPresenter
 	let source: BackupRestoreSource
 
 	func body(content: Content) -> some View {

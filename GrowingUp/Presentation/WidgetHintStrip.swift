@@ -1,11 +1,6 @@
 import SwiftUI
 
-/// The quiet hint at the end of the mosaic that the app has a Home Screen widget: a tiny Home Screen with the real widget
-/// and the user's own people, "On your Home Screen too", a line on what the widget shows and "See how".
-///
-/// A tap anywhere but × opens the widget guide; × closes it. Either way it is gone for good. In a free slot of the last
-/// row it is a tile-sized card; after a full row it is a row as wide as the grid. VoiceOver reads it as one button with
-/// a separate "Close" action.
+/// The one-time hint at the end of the mosaic that the app has a Home Screen widget; opening or closing it removes it for good.
 struct WidgetHintStrip: View {
 	let placement: WidgetHintPlacement
 	/// The pinned people, as the widget shows them; nil while they load.

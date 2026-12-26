@@ -55,7 +55,7 @@ struct PeopleScene: View {
 
 	var body: some View {
 		GeometryReader { geometry in
-			let window = windowSize(of: geometry)
+			let window = PersonPageLayout.windowSize(of: geometry)
 			let layout = PersonPageLayout(window: window)
 			let trailingPane = TrailingPaneOnLandscape(
 				layout: layout, spansFold: layout.spansFold(idiom: idiom), window: window, trailingInset: geometry.safeAreaInsets.trailing)
@@ -202,25 +202,23 @@ struct PeopleScene: View {
 				.frame(maxHeight: .infinity)
 				.transition(.opacity)
 		} else if presenter.persons.isEmpty {
-			PeopleNotice.invitation
-				.accessory {
-					if let offer = backup.restoreOffer {
-						RestoreOfferCard(presenter: backup, offer: offer)
-							.padding(.top, 12)
-							.transition(.opacity)
-					}
+			PeopleNotice.invitation {
+				if let offer = backup.restoreOffer {
+					RestoreOfferCard(presenter: backup, offer: offer)
+						.padding(.top, 12)
+						.transition(.opacity)
 				}
-				.modifier(trailingPane)
-				.frame(maxHeight: .infinity)
-				.transition(.opacity)
+			}
+			.modifier(trailingPane)
+			.frame(maxHeight: .infinity)
+			.transition(.opacity)
 		} else {
 			PeopleMosaic(
 				persons: presenter.persons, pictures: pictures, selectedID: presenter.selectedID,
 				evenColumns: layout == .landscape && layout.spansFold(idiom: idiom), tileWidths: MosaicGridLayout.tileWidths(idiom: idiom),
 				fillsWindow: idiom == .pad,
-				isReordering: presenter.isReordering, reservesHint: presenter.reservesWidgetHint,
-				hint: presenter.reservesWidgetHint ? widgetHint : nil, zoom: zoom, now: presenter.configurator.now,
-				referenceDay: presenter.referenceClock.day, onOpen: openPerson,
+				isReordering: presenter.isReordering, hint: presenter.reservesWidgetHint ? widgetHint : nil, zoom: zoom,
+				now: presenter.configurator.now, referenceDay: presenter.referenceClock.day, onOpen: openPerson,
 				onStartReordering: presenter.startReordering, onFinishReordering: finishReordering, onMove: presenter.move,
 				onShift: presenter.shift, onSaveOrder: presenter.saveOrder
 			)
@@ -313,13 +311,6 @@ extension PeopleScene {
 			.frame(maxWidth: .infinity)
 			.modifier(trailingPane)
 			.padding(.bottom, 8)
-	}
-
-	/// The whole window, safe areas included, whose shape picks the layout like the viewer's pages.
-	fileprivate func windowSize(of geometry: GeometryProxy) -> CGSize {
-		let insets = geometry.safeAreaInsets
-		return CGSize(
-			width: geometry.size.width + insets.leading + insets.trailing, height: geometry.size.height + insets.top + insets.bottom)
 	}
 }
 

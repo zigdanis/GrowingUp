@@ -10,12 +10,6 @@ import Foundation
 
 public enum AgeCalculator {
 
-	public static func ageComponents() -> DateComponents {
-		let initial = DateComponents(year: 2018, month: 10, day: 20, hour: 15, minute: 25, second: 0)
-		let now = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date())
-		return Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: initial, to: now)
-	}
-
 	/// Age, broken into time components, from `birthday` up to `date` in `calendar`.
 	///
 	/// Both dates are truncated to whole seconds, and larger components are counted before smaller ones,

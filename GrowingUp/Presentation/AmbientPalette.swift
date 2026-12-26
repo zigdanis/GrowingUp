@@ -65,9 +65,8 @@ struct AmbientPalette: Equatable {
 	}
 
 	/// `amount` of `top` laid over `bottom` in sRGB, like CSS `color-mix`.
-	static func mix(_ bottom: UIColor, _ top: UIColor, amount: CGFloat) -> UIColor {
-		let share = min(max(amount, 0), 1)
-		let mixed = zip(rgb(of: bottom), rgb(of: top)).map { lower, upper in lower + (upper - lower) * share }
+	private static func mix(_ bottom: UIColor, _ top: UIColor, amount: CGFloat) -> UIColor {
+		let mixed = zip(rgb(of: bottom), rgb(of: top)).map { lower, upper in lower + (upper - lower) * amount }
 		return UIColor(red: mixed[0], green: mixed[1], blue: mixed[2], alpha: 1)
 	}
 

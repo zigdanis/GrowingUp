@@ -26,16 +26,6 @@
 			family == .accessoryRectangular
 		}
 
-		/// Home Screen widget sizes of a 6.3-inch iPhone; the extra large one, iPad's only, of an 11-inch iPad.
-		private var homeScreenSize: CGSize {
-			switch family {
-			case .systemSmall: CGSize(width: 170, height: 170)
-			case .systemMedium: CGSize(width: 364, height: 170)
-			case .systemExtraLarge: CGSize(width: 715, height: 342)
-			default: CGSize(width: 364, height: 382)
-			}
-		}
-
 		/// The Lock Screen widget's size on a 6.3-inch iPhone.
 		private let lockScreenSize = CGSize(width: 172, height: 76)
 
@@ -74,8 +64,9 @@
 			} else {
 				// Outside WidgetKit there is no container background, so the widget background is drawn directly.
 				// Like the widget, which disables content margins, the tiles reach the rounded edges.
+				let size = WidgetPreview.nativeSize(of: family)
 				AgeWidgetContentView(entry: entry, family: family)
-					.frame(width: homeScreenSize.width, height: homeScreenSize.height)
+					.frame(width: size.width, height: size.height)
 					.background { AgeWidgetBackground(entry: entry, family: family) }
 					.background(.background)
 					.clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))

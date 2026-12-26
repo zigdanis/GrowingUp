@@ -7,7 +7,7 @@ import SwiftUI
 struct WidgetPeoplePresentation: ViewModifier {
 	let presenter: PeoplePresenter
 	let pictures: MosaicPicturesPresenter
-	var isEnabled = true
+	let isEnabled: Bool
 	@Binding var isOnScreen: Bool
 
 	func body(content: Content) -> some View {

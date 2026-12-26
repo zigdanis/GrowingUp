@@ -6,7 +6,7 @@ struct BirthdayConfettiView: View {
 
 	init(started: Date, celebration: Int) {
 		self.started = started
-		particles = ConfettiStyle(celebration: celebration).particles(seed: UInt64(max(celebration, 0)))
+		particles = ConfettiStyle(celebration: celebration).particles(seed: UInt64(celebration))
 	}
 
 	var body: some View {

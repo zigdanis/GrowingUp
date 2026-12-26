@@ -1,4 +1,4 @@
-import UIKit
+import SwiftUI
 
 /// How a person page arranges itself in its window, measured from the window and never from the device; only whether
 /// the window spans a fold comes from the device.
@@ -33,6 +33,13 @@ enum PersonPageLayout: Equatable {
 		} else {
 			self = .widePortrait
 		}
+	}
+
+	/// The whole window, safe areas included: the pages draw under them, so the full shape picks the layout.
+	static func windowSize(of geometry: GeometryProxy) -> CGSize {
+		let insets = geometry.safeAreaInsets
+		return CGSize(
+			width: geometry.size.width + insets.leading + insets.trailing, height: geometry.size.height + insets.top + insets.bottom)
 	}
 
 	/// Whether a window of this layout may span a fold: a wide window on a phone is an iPhone Duo's, which folds down its

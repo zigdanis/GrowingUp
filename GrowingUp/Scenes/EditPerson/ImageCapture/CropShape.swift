@@ -15,20 +15,9 @@ enum CropShape {
 	/// Widget picture — circular avatar.
 	case circle
 
-	/// True when the crop window should be drawn as a circular guide. The
-	/// persisted image is still a square (see `cropCircular`); the circle is a
-	/// display-time aid only.
-	var isCircular: Bool {
-		switch self {
-		case .rectangle: return false
-		case .circle: return true
-		}
-	}
-
-	/// Always false: both slots persist opaque, non-circular images. The widget's
-	/// circle is applied as a display-time mask, so the stored file is a full square —
-	/// this avoids JPEG encoding flattening a transparent circular PNG's corners to black.
-	var cropCircular: Bool { false }
+	/// Whether the crop window is drawn as a circle. The stored image is still a full opaque square, as JPEG would turn
+	/// transparent corners black.
+	var isCircular: Bool { self == .circle }
 
 	/// Longest-side target, in pixels, for the persisted image. Downscale only —
 	/// the main picture is shown full-screen (~1800px is ample at 3x), the widget

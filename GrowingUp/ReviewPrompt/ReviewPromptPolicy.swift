@@ -10,17 +10,17 @@ import Foundation
 /// celebration and its timing says nothing about anyone's birthday. Apple shows the sheet at most three times a year and
 /// never in TestFlight; this policy asks less often: once per app version, at least 120 days apart, and again only
 /// after a few new days of use.
-struct ReviewPromptPolicy: Equatable {
-	var minimumActiveDays = 3
-	var minimumDaysSinceFirstActive = 7
-	var minimumViewerVisits = 5
+struct ReviewPromptPolicy {
+	let minimumActiveDays = 3
+	let minimumDaysSinceFirstActive = 7
+	let minimumViewerVisits = 5
 	/// How long the viewer must have shown someone for its close to count as a visit, so a tap in and out doesn't.
-	var minimumVisitDuration: TimeInterval = 3
-	var minimumPeople = 2
-	var minimumPeopleWithPhoto = 1
-	var cooldownDays = 120
-	var maximumRequestsPerYear = 3
-	var newActiveDaysBeforeAskingAgain = 3
+	let minimumVisitDuration: TimeInterval = 3
+	let minimumPeople = 2
+	let minimumPeopleWithPhoto = 1
+	let cooldownDays = 120
+	let maximumRequestsPerYear = 3
+	let newActiveDaysBeforeAskingAgain = 3
 
 	private static let secondsPerDay: TimeInterval = 86_400
 

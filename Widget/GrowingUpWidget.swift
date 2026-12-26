@@ -1,10 +1,3 @@
-//
-//  GrowingUpWidget.swift
-//  Widget
-//
-//  Entry point for the GrowingUp WidgetKit extension.
-//
-
 import Core
 import SwiftUI
 import WidgetKit

@@ -43,6 +43,7 @@ extension PeoplePresenter {
 		}
 	}
 
+	/// Everyone the store holds now: a removed person whose tile is still leaving is gone already.
 	var storedPersons: [Person] {
 		persons.filter { $0.id != leavingID }
 	}

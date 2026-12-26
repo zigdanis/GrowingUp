@@ -11,7 +11,7 @@ struct WidgetGuideSheet: View {
 	let now: () -> Date
 	@State private var playback = WidgetGuidePlayback()
 	@State private var detent = PresentationDetent.large
-	/// Restarts the beat timer, as a tap on a step or another tab does.
+	/// Restarts the beat timer after a tap on a step.
 	@State private var restarts = 0
 	@Environment(\.dismiss)
 	private var dismiss
@@ -91,12 +91,7 @@ struct WidgetGuideSheet: View {
 	}
 
 	private var tab: Binding<WidgetGuideTab> {
-		Binding(
-			get: { playback.tab },
-			set: { tab in
-				playback.show(tab)
-				restarts += 1
-			})
+		Binding(get: { playback.tab }, set: { playback.show($0) })
 	}
 
 	private var steps: [LocalizedStringKey] {

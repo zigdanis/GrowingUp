@@ -5,8 +5,6 @@ import SwiftUI
 struct PersonPicture: View {
 	let image: PersonImage?
 	let loadImage: (PersonImage) async throws -> UIImage
-	let identifier: String
-	let label: Text
 	let size: CGFloat
 	let onError: (Error) -> Void
 
@@ -16,8 +14,8 @@ struct PersonPicture: View {
 				Circle().fill(.quaternary)
 				if let loaded {
 					Image(uiImage: loaded).resizable().scaledToFill()
-						.accessibilityLabel(label)
-						.accessibilityIdentifier("editor.\(identifier).loaded")
+						.accessibilityLabel(Text("Widget picture"))
+						.accessibilityIdentifier("editor.widgetPhoto.loaded")
 				} else {
 					Image(systemName: "person.fill")
 						.font(.system(size: size * 0.45))

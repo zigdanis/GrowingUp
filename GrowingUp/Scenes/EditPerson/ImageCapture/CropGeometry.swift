@@ -26,30 +26,6 @@ struct CropGeometry {
 	let insets: EdgeInsets
 	/// The device, which decides whether a main picture's column keeps `padSideBar` beside it.
 	let idiom: UIUserInterfaceIdiom
-	/// Whether the picture must keep the whole canvas covered rather than only the crop frame, as where it is drawn edge
-	/// to edge while being framed in place. The crop still takes only the frame.
-	let coversWholeCanvas: Bool
-
-	init(
-		pixelSize: CGSize, shape: CropShape, container: CGSize, insets: EdgeInsets, idiom: UIUserInterfaceIdiom,
-		coversWholeCanvas: Bool = false
-	) {
-		self.pixelSize = pixelSize
-		self.shape = shape
-		self.container = container
-		self.insets = insets
-		self.idiom = idiom
-		self.coversWholeCanvas = coversWholeCanvas
-	}
-
-	init(
-		image: UIImage, shape: CropShape, container: CGSize, insets: EdgeInsets, idiom: UIUserInterfaceIdiom,
-		coversWholeCanvas: Bool = false
-	) {
-		self.init(
-			pixelSize: Self.pixelSize(of: image), shape: shape, container: container, insets: insets, idiom: idiom,
-			coversWholeCanvas: coversWholeCanvas)
-	}
 
 	static func pixelSize(of image: UIImage) -> CGSize {
 		if let cgImage = image.cgImage {
@@ -95,27 +71,22 @@ struct CropGeometry {
 		return max(container.width / pixelSize.width, container.height / pixelSize.height)
 	}
 
-	/// The region the picture must keep covered: the whole canvas, or just the crop frame.
-	var coveredRect: CGRect {
-		coversWholeCanvas ? CGRect(origin: .zero, size: container) : frameRect
-	}
-
 	var displaySize: CGSize {
 		CGSize(width: pixelSize.width * baseScale, height: pixelSize.height * baseScale)
 	}
 
-	/// Smallest zoom that still covers `coveredRect` (limiting side flush to the edge); capped at 1, never zooms in.
+	/// Smallest zoom that still covers the crop frame (limiting side flush to the edge); capped at 1, never zooms in.
 	var minScale: CGFloat {
 		let display = displaySize
 		guard display.width > 0, display.height > 0 else { return 1 }
-		let frame = coveredRect
+		let frame = frameRect
 		return min(max(frame.width / display.width, frame.height / display.height), 1)
 	}
 
-	/// Allowed offset range per axis so the picture keeps `coveredRect` covered.
+	/// Allowed offset range per axis so the picture keeps the crop frame covered.
 	func offsetBounds(scale: CGFloat) -> (x: ClosedRange<CGFloat>, y: ClosedRange<CGFloat>) {
 		guard container.width > 0 else { return (0...0, 0...0) }
-		let frame = coveredRect
+		let frame = frameRect
 		let display = displaySize
 		let deltaX = frame.midX - container.width / 2
 		let deltaY = frame.midY - container.height / 2
@@ -176,7 +147,7 @@ struct CropGeometry {
 		return value
 	}
 
-	/// Where the picture opens before anyone frames it: aspect-filling the canvas, centred, as far as the covered frame
+	/// Where the picture opens before anyone frames it: aspect-filling the canvas, centred, as far as the crop frame
 	/// allows.
 	var centredFraming: PhotoFraming {
 		clamp(.identity)
@@ -206,7 +177,7 @@ struct CropGeometry {
 	}
 
 	/// Where the picture sits to show `crop` in the crop frame: the region fills the frame, centred in it, as near as the
-	/// zoom limits and the covered frame allow. It undoes `crop(scale:offset:)`, so a picture framed again opens as it was
+	/// zoom limits and the crop frame allow. It undoes `crop(scale:offset:)`, so a picture framed again opens as it was
 	/// saved, on any canvas of the same shape.
 	func framing(showing crop: PhotoCrop) -> PhotoFraming {
 		let region = crop.rect(in: pixelSize)
@@ -224,5 +195,24 @@ struct CropGeometry {
 	func output(of image: UIImage, scale: CGFloat, offset: CGSize) async -> FramedPhoto {
 		let crop = crop(scale: scale, offset: offset) ?? .whole
 		return FramedPhoto(source: image, crop: crop, picture: await image.rendered(crop, maxPixelSide: shape.maxPixelSize))
+	}
+}
+
+extension CropGeometry {
+	init(image: UIImage, shape: CropShape, container: CGSize, insets: EdgeInsets, idiom: UIUserInterfaceIdiom) {
+		self.init(pixelSize: Self.pixelSize(of: image), shape: shape, container: container, insets: insets, idiom: idiom)
+	}
+
+	/// `image` filling the canvas as `framing` places it, with what falls outside clipped.
+	@MainActor
+	func placed(_ image: UIImage, framing: PhotoFraming) -> some View {
+		Image(uiImage: image)
+			.resizable()
+			.frame(width: displaySize.width, height: displaySize.height)
+			.scaleEffect(framing.scale)
+			.offset(framing.offset)
+			// Offset zero is the aspect-fill, which the clamp assumes.
+			.frame(width: container.width, height: container.height)
+			.clipped()
 	}
 }

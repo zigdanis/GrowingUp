@@ -16,8 +16,8 @@ All of these must hold:
   **visited at least once** (shown someone for 3 seconds), so it is not part of the first look around.
   Both counts are the rating prompt's (`ReviewPromptState`, see [rating prompt](rating-prompt.md)), kept
   since the first launch of the build that added it;
-- **no GrowingUp Home Screen widget is installed**: `WidgetCenter.getCurrentConfigurations` lists no widget
-  of kind `pro.ziganshin.GrowingUp.Widget` in any system size. Today View widgets report the same kind and
+- **no GrowingUp Home Screen widget is installed**: `WidgetCenter.currentConfigurations` lists no widget
+  of kind `pro.ziganshin.GrowingUp.Widget`. Today View widgets report the same kind and
   sizes, so they count too. The app asks every time it comes to the foreground; a failed lookup hides the
   strip, and a found widget ends the hint for good;
 - no alert was shown and nobody was removed since the app last came to the foreground;

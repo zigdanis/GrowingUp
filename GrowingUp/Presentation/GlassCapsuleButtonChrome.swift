@@ -6,15 +6,11 @@ struct GlassCapsuleButtonChrome: ViewModifier {
 
 	func body(content: Content) -> some View {
 		Group {
-			#if compiler(>=6.2)
-				if #available(iOS 26.0, *) {
-					if prominent { content.buttonStyle(.glassProminent) } else { content.buttonStyle(.glass) }
-				} else {
-					legacyChrome(content)
-				}
-			#else
+			if #available(iOS 26.0, *) {
+				if prominent { content.buttonStyle(.glassProminent) } else { content.buttonStyle(.glass) }
+			} else {
 				legacyChrome(content)
-			#endif
+			}
 		}
 		.buttonBorderShape(.capsule)
 	}

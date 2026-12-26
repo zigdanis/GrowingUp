@@ -26,7 +26,7 @@ enum ConfettiStyle: CaseIterable {
 	/// The first celebration of a page opens with poppers; later ones continue the rotation.
 	init(celebration: Int) {
 		let styles = Self.allCases
-		self = styles[((celebration - 1) % styles.count + styles.count) % styles.count]
+		self = styles[(celebration + styles.count - 1) % styles.count]
 	}
 
 	/// The same seed always produces the same particles, so redraws and screenshots stay stable.
