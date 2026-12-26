@@ -2,6 +2,7 @@ import importlib.util
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -18,6 +19,18 @@ SPEC.loader.exec_module(MODULE)
 
 
 class PublicationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        media = tempfile.TemporaryDirectory(prefix="growingup-publication-media-")
+        cls.addClassCleanup(media.cleanup)
+        cls.media = Path(media.name)
+        cls.ffmpeg("-f", "lavfi", "-i", "testsrc=size=640x1280:rate=5", "-frames:v", "1",
+                   str(cls.media / "checkpoint.png"))
+        cls.ffmpeg("-f", "lavfi", "-i", "testsrc=size=640x360:rate=5:duration=2", "-f", "lavfi", "-i",
+                   "sine=frequency=1000:duration=2", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264",
+                   "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "-movflags", "+faststart",
+                   str(cls.media / "demo.mp4"))
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="growingup-publication-test-")
         self.addCleanup(self.temporary.cleanup)
@@ -29,10 +42,8 @@ class PublicationTests(unittest.TestCase):
         )
         self.image = self.directory / "checkpoint.png"
         self.video = self.directory / "demo.mp4"
-        self.ffmpeg("-f", "lavfi", "-i", "testsrc=size=640x1280:rate=5", "-frames:v", "1", str(self.image))
-        self.ffmpeg("-f", "lavfi", "-i", "testsrc=size=640x360:rate=5:duration=2", "-f", "lavfi", "-i",
-                    "sine=frequency=1000:duration=2", "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264",
-                    "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "-movflags", "+faststart", str(self.video))
+        shutil.copyfile(self.media / self.image.name, self.image)
+        shutil.copyfile(self.media / self.video.name, self.video)
         self.pr = dict(
             state="open", head={"sha": "current-head"}, body="Original description\n",
             html_url="https://github.com/owner/repo/pull/42",
@@ -46,7 +57,8 @@ class PublicationTests(unittest.TestCase):
         self.upload_paths = []
         self.queried_workflows = []
 
-    def ffmpeg(self, *arguments):
+    @staticmethod
+    def ffmpeg(*arguments):
         subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", *arguments],
                        check=True, capture_output=True, text=True)
 
@@ -254,7 +266,7 @@ class PublicationTests(unittest.TestCase):
     def test_media_rejects_external_files_and_invalid_signatures(self):
         with tempfile.TemporaryDirectory(prefix="growingup-external-") as other:
             external = Path(other) / "image.png"
-            external.write_bytes(b"image")
+            external.write_bytes(self.image.read_bytes())
             with self.assertRaises(ValueError):
                 MODULE.media_file(self.directory, str(external), ".png")
         for path, invalid in ((self.image, b"not a PNG"), (self.video, b"not an MP4")):
@@ -324,13 +336,17 @@ class PublicationTests(unittest.TestCase):
 
     def test_oversized_png_source_is_compacted_and_preserved(self):
         source = self.directory / "large.png"
-        self.ffmpeg("-f", "lavfi", "-i", "nullsrc=s=4800x2400:d=1,noise=alls=100:allf=t+u",
+        # Noise barely compresses: a lower limit exercises the same path without encoding a 10 MiB frame.
+        self.assertEqual(MODULE.MAX_BYTES, 10 * 1024 * 1024)
+        limit = 256 * 1024
+        self.ffmpeg("-f", "lavfi", "-i", "nullsrc=s=960x480:d=1,noise=alls=100:allf=t+u",
                     "-frames:v", "1", str(source))
-        self.assertGreater(source.stat().st_size, MODULE.MAX_BYTES)
+        self.assertGreater(source.stat().st_size, limit)
         digest = hashlib.sha256(source.read_bytes()).digest()
-        with tempfile.TemporaryDirectory(prefix="compact-output-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="compact-output-") as temporary, \
+                patch.object(MODULE, "MAX_BYTES", limit):
             output = MODULE.compact_media(self.directory, [source.name], [], Path(temporary))[0]
-            self.assertLessEqual(output.stat().st_size, MODULE.MAX_BYTES)
+            self.assertLessEqual(output.stat().st_size, limit)
             self.assertEqual(hashlib.sha256(source.read_bytes()).digest(), digest)
 
     def test_rational_frame_timing_preserves_video_duration_and_audio_offset(self):
