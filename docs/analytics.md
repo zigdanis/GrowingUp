@@ -87,14 +87,16 @@ iOS measures hangs and Sentry sends them as `MXHangDiagnostic` events (mechanism
 through `enabledDiagnosticReports = [.hang]`. A report holds call stacks, the duration and the app, OS and
 device versions. The raw MetricKit report, which adds the device's region and the app's signposts, stays off.
 
-Sentry's own app hang tracker is off. It starts in `GrowingUpApp.init`, before `UIApplication` exists, and in a
-Release build takes a background launch for a foreground one, so a suspended process could come back as "Fatal App
-Hang" with an idle main thread ([getsentry/sentry-cocoa#10161](https://github.com/getsentry/sentry-cocoa/issues/10161),
-[#224](https://github.com/zigdanis/GrowingUp/issues/224)). Sentry recommends MetricKit instead and removes the tracker
-in version 10.
+Sentry's own app hang reports are off (`enableAppHangTracking = false`). Their detector starts in
+`GrowingUpApp.init`, before `UIApplication` exists, and in a Release build takes a background launch for a
+foreground one, so a suspended process could come back as "Fatal App Hang" with an idle main thread
+([getsentry/sentry-cocoa#10161](https://github.com/getsentry/sentry-cocoa/issues/10161),
+[#224](https://github.com/zigdanis/GrowingUp/issues/224)). Sentry recommends MetricKit instead and removes the
+tracker in version 10. Until then the detector still runs for watchdog termination tracking, which sends no
+`WatchdogTermination` event when the app died during a hang it saw.
 
 What this costs: iOS decides which hangs it reports and may deliver one only on a later launch, a report from an earlier
-run has no breadcrumbs or `app_state`, and a hang that ends with iOS killing the app no longer has an event of its own.
+run has no breadcrumbs or `app_state`, and a hang that ends with iOS killing the app has no Sentry event at all.
 Look for those kills (`0x8badf00d`) in Xcode Organizer.
 
 ## The widget
