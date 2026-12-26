@@ -24,9 +24,7 @@
 
 import Foundation
 
-open class MemoryCache<ValueType> {
-	public let name: String
-
+public final class MemoryCache<ValueType> {
 	/**
 	NSCache does not support enumeration of the keys and objects it contains. The access queue
 	is used to synchronize access to a set with keys.
@@ -35,25 +33,15 @@ open class MemoryCache<ValueType> {
 
 	private let cache = NSCache<NSString, ValueWrapper<ValueType>>()
 
-	public private(set) var keys = Set<String>()
+	private var keys = Set<String>()
 
-	public var checkExpiredInterval: TimeInterval = 2 * 60
+	private let checkExpiredInterval: TimeInterval = 2 * 60
 
-	public var shouldCheckExpired: Bool {
+	private var shouldCheckExpired: Bool {
 		return (Date().timeIntervalSince1970 - lastRemoveExpired.timeIntervalSince1970) > checkExpiredInterval
 	}
 
-	public private(set) var lastRemoveExpired = Date(timeIntervalSince1970: 0)
-
-	public init(name: String = "no.nrk.yr.cache.memory") {
-		self.name = name
-	}
-
-	public func contains(key: String) -> Bool {
-		return accessQueue.sync {
-			return keys.contains(key)
-		}
-	}
+	private var lastRemoveExpired = Date(timeIntervalSince1970: 0)
 
 	public func value(forKey key: String) -> ValueType? {
 		return accessQueue.sync {
@@ -82,50 +70,6 @@ open class MemoryCache<ValueType> {
 	public func removeValue(forKey key: String) {
 		accessQueue.sync {
 			removeValueNoSync(for: key)
-		}
-	}
-
-	public func removeAll() {
-		accessQueue.sync {
-			cache.removeAllObjects()
-			keys.removeAll()
-		}
-	}
-
-	public func removeExpired() {
-		accessQueue.sync {
-			removeExpiredItems()
-		}
-	}
-
-	public func expirationDate(forKey key: String) -> Date? {
-		return accessQueue.sync {
-			if let wrapper = wrapper(for: key) {
-				return wrapper.expiration
-			}
-			return nil
-		}
-	}
-
-	public func setExpirationDate(_ date: Date?, forKey key: String) {
-		accessQueue.sync {
-			if let wrapper = wrapper(for: key) {
-				wrapper.expiration = date
-			}
-		}
-	}
-
-	public func removeItems(olderThan date: Date) {
-		accessQueue.sync {
-			for key in keys {
-				guard let wrapper = wrapper(for: key) else {
-					keys.remove(key)
-					continue
-				}
-				if wrapper.created <= date {
-					removeValueNoSync(for: key)
-				}
-			}
 		}
 	}
 

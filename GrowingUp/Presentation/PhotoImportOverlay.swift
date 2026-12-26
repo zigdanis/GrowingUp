@@ -21,7 +21,7 @@ struct PhotoImportOverlay: View {
 		VStack(spacing: 12) {
 			Text("Adding photos")
 				.font(.headline)
-			ProgressView(value: progress.fraction)
+			ProgressView(value: Double(progress.done), total: Double(progress.total))
 				.progressViewStyle(.linear)
 				.frame(width: 180)
 				.accessibilityHidden(true)

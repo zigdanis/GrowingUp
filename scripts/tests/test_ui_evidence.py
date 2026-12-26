@@ -140,6 +140,11 @@ class EvidenceTests(unittest.TestCase):
                 path = directory / command
                 path.write_text(STUB)
                 path.chmod(0o755)
+            # The script polls once a second: a shorter tick finishes sooner, the log keeps the requested seconds.
+            sleeps = directory / "sleeps.log"
+            sleep = directory / "sleep"
+            sleep.write_text(f'#!/bin/sh\necho "$1" >> "{sleeps}"\nexec /bin/sleep 0.2\n')
+            sleep.chmod(0o755)
             environment = dict(
                 os.environ,
                 PATH=f"{directory}:{os.environ['PATH']}",
@@ -150,12 +155,12 @@ class EvidenceTests(unittest.TestCase):
                 MOCK_RECORD_STATUS=str(record_status),
                 UI_RECORD_VIDEO="1" if video else "0",
             )
-            if record_status == 2:  # Only the recorder that never stops; a healthy one keeps the full budget.
-                environment["RECORDER_STOP_SECONDS"] = "1"
             result = subprocess.run(
                 ["bash", str(SCRIPTS / "run-ui-journeys.sh")],
                 env=environment, capture_output=True, timeout=20,
             )
+            requested = sum(map(float, sleeps.read_text().split())) if sleeps.exists() else 0
+            self.assertLessEqual(requested, 40, "a hung recorder must not stall CI beyond its 30 s + 10 s limits")
             video = directory / "journeys.mp4"
             return result.returncode, video.read_bytes() if video.exists() else None
 

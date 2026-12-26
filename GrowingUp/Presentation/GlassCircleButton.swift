@@ -12,7 +12,7 @@ struct GlassCircleButton: View {
 			Image(systemName: systemImage)
 				.font(.title3.weight(.semibold))
 				.frame(width: Self.diameter, height: Self.diameter)
-				.background { TimeTravelGlass(shape: Circle()) }
+				.background { MosaicGlass(shape: Circle(), castsShadow: true) }
 				.contentShape(Circle())
 		}
 		.buttonStyle(.plain)

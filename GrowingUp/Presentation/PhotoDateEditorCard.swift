@@ -129,9 +129,6 @@ struct PhotoDateEditorCard: View {
 	private func months(_ draft: PersonPhotoDraft) -> some View {
 		let dates = mode.editor.photoDates
 		let years = dates.years
-		let formatter = DateFormatter()
-		formatter.locale = locale
-		let symbols: [String] = formatter.shortStandaloneMonthSymbols
 		return VStack(spacing: 10) {
 			HStack {
 				Button("Previous year", systemImage: "chevron.left") { monthGridYear -= 1 }
@@ -148,7 +145,9 @@ struct PhotoDateEditorCard: View {
 			.padding(.horizontal, 8)
 			LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
 				ForEach(1...12, id: \.self) { month in
-					choice(symbols[month - 1], isSelected: draft.date.isMonth(month, of: monthGridYear)) {
+					let firstDay = CalendarDay(year: monthGridYear, month: month, day: 1)
+					let title = TimeTravelFormat.shortMonth(firstDay, locale: locale, calendar: mode.calendar)
+					choice(title, isSelected: draft.date.isMonth(month, of: monthGridYear)) {
 						mode.editor.setPhotoDate(id: photoID, to: .month(month, of: monthGridYear))
 					}
 					.disabled(!dates.allowsMonth(month, of: monthGridYear))

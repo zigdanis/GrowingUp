@@ -9,9 +9,7 @@ struct KeyboardFocusAnchor: UIViewRepresentable {
 	let commands: [KeyboardCommand]
 
 	func makeUIView(context: Context) -> KeyboardFocusAnchorView {
-		let view = KeyboardFocusAnchorView()
-		view.commands = commands
-		return view
+		KeyboardFocusAnchorView()
 	}
 
 	func updateUIView(_ uiView: KeyboardFocusAnchorView, context: Context) {

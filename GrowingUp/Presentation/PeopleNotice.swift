@@ -12,19 +12,7 @@ struct PeopleNotice<Accessory: View>: View {
 	let message: LocalizedStringKey
 	/// The prefix of the accessibility identifiers of the headline and the message.
 	let identifier: String
-	let accessory: Accessory
-
-	init(title: LocalizedStringKey, message: LocalizedStringKey, identifier: String, @ViewBuilder accessory: () -> Accessory) {
-		self.title = title
-		self.message = message
-		self.identifier = identifier
-		self.accessory = accessory()
-	}
-
-	/// The notice with `accessory` below its message.
-	func accessory<Other: View>(@ViewBuilder _ accessory: () -> Other) -> PeopleNotice<Other> {
-		PeopleNotice<Other>(title: title, message: message, identifier: identifier, accessory: accessory)
-	}
+	@ViewBuilder let accessory: Accessory
 
 	var body: some View {
 		ViewThatFits(in: .vertical) {
@@ -54,22 +42,21 @@ struct PeopleNotice<Accessory: View>: View {
 	}
 }
 
-extension PeopleNotice where Accessory == EmptyView {
-	init(title: LocalizedStringKey, message: LocalizedStringKey, identifier: String) {
-		self.init(title: title, message: message, identifier: identifier) { EmptyView() }
-	}
-
-	/// The empty mosaic's short invitation.
-	static var invitation: PeopleNotice {
+extension PeopleNotice {
+	/// The empty mosaic's short invitation, with `accessory` below its message.
+	static func invitation(@ViewBuilder accessory: () -> Accessory) -> PeopleNotice {
 		PeopleNotice(
 			title: "Who is growing up?", message: "Add someone you love and watch their age count up, live to the second.",
-			identifier: "people.invitation")
+			identifier: "people.invitation", accessory: accessory)
 	}
+}
 
+extension PeopleNotice where Accessory == EmptyView {
 	/// The people could not be read, so nothing invites a first person as if there were none.
 	static var unavailable: PeopleNotice {
 		PeopleNotice(
 			title: "Couldn't load your people", message: "The app couldn't read them just now. Try again in a moment.",
-			identifier: "people.unavailable")
+			identifier: "people.unavailable"
+		) { EmptyView() }
 	}
 }

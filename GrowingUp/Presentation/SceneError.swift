@@ -1,8 +1,7 @@
 import Core
 import Foundation
 
-struct SceneError: Identifiable, Equatable {
-	let id = UUID()
+struct SceneError: Equatable {
 	let title: String
 	let message: String
 

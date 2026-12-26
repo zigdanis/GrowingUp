@@ -47,6 +47,7 @@
 		E17C03D5439DC5A37DCA2E99 /* WidgetPeoplePresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2861BFA06B166C496D627550 /* WidgetPeoplePresenter.swift */; };
 		D56705F2C8AB087086357A5B /* PeoplePresenter+Viewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCBCC9A9ADFA41A69AD9D47B /* PeoplePresenter+Viewer.swift */; };
 		72831D34A6114C6CE29C05E5 /* BackupPresenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 305A893317A5612B99D5FE4D /* BackupPresenterTests.swift */; };
+		A7C0FFEE00000000000000E4 /* BackupImportSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000E3 /* BackupImportSessionTests.swift */; };
 		BD7329BAF14DC98DAA8B4F69 /* BackupArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12D41029B054A1D865874664 /* BackupArchiveTests.swift */; };
 		B271BEC9D9B3AE867108BEC8 /* CoreDataPeopleBackupGatewayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C51F069E91ED49B7E61DCEF /* CoreDataPeopleBackupGatewayTests.swift */; };
 		0CCC1DB9856F3924685C069E /* BackupCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFE7C1477A481634C4C159A /* BackupCodecTests.swift */; };
@@ -54,6 +55,7 @@
 		2125F3778DF0498D48E24EF1 /* BackupLibraryFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2896218ED7BB1B2F8A9B8AF0 /* BackupLibraryFixture.swift */; };
 		C4E1B0A0000000000000A003 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = C4E1B0A0000000000000A002 /* ZIPFoundation */; };
 		6B62AE527311F398A9522402 /* BackupPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69C3875E7487C2D587FCA06 /* BackupPresenter.swift */; };
+		A7C0FFEE00000000000000E2 /* BackupImportSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000E1 /* BackupImportSession.swift */; };
 		4DD98B48D63C3D07B271A659 /* BackupAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1350147F5D866FA0BB38FF0 /* BackupAlert.swift */; };
 		0774CC888D7E4D26224DA641 /* PendingRestore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AF5C4AE59591F54BDC75B5B /* PendingRestore.swift */; };
 		AEDE1F79E79F514979BEC525 /* BackupRestoreSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = B16E54106E90C67EC2370156 /* BackupRestoreSource.swift */; };
@@ -120,11 +122,9 @@
 		C2B000000000000000000010 /* ReviewPromptPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B00000000000000000000F /* ReviewPromptPolicyTests.swift */; };
 		C2B000000000000000000012 /* ReviewPrompterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B000000000000000000011 /* ReviewPrompterTests.swift */; };
 		C2B000000000000000000014 /* PeopleReviewPromptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2B000000000000000000013 /* PeopleReviewPromptTests.swift */; };
-		B1A000000000000000000003 /* HapticImpact.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000000000000000000002 /* HapticImpact.swift */; };
 		A265EA47490FD78244DF9232 /* KeyboardCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5554FA6520391E07FE91343 /* KeyboardCommandTests.swift */; };
 		D83B0424086BCA2C03D4F456 /* KeyboardCommand+Lists.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCC9BD4F4BF48C8B2340F3A6 /* KeyboardCommand+Lists.swift */; };
 		679B15AFB5E3B561F4904DFC /* EditModeColumnWidthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6A9E5F97AFF616FDBB5AB79 /* EditModeColumnWidthTests.swift */; };
-		B1A000000000000000000005 /* HapticNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000000000000000000004 /* HapticNotification.swift */; };
 		B1A000000000000000000007 /* HapticFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000000000000000000006 /* HapticFeedback.swift */; };
 		B1A000000000000000000009 /* HapticEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A000000000000000000008 /* HapticEvent.swift */; };
 		B1A00000000000000000000B /* HapticThrottle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A00000000000000000000A /* HapticThrottle.swift */; };
@@ -194,19 +194,12 @@
 		A5000000000000000000000F /* AgeWidgetContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5000000000000000000000E /* AgeWidgetContentView.swift */; };
 		A50000000000000000000001 /* AgeWidgetContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5000000000000000000000E /* AgeWidgetContentView.swift */; };
 		A50000000000000000000002 /* AgeEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62F0C37505B97098594764C3 /* AgeEntry.swift */; };
-		A50000000000000000000003 /* EmptyWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0DBBC2301D979FD19D3228A /* EmptyWidgetView.swift */; };
 		A50000000000000000000005 /* WidgetPerson.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44CBA49908C60651E19B76C4 /* WidgetPerson.swift */; };
-		A50000000000000000000006 /* WidgetAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 09051B4D21C55A13008A99C6 /* WidgetAssets.xcassets */; };
 		A50000000000000000000007 /* UITestWidgetPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50000000000000000000008 /* UITestWidgetPreview.swift */; };
 		B60000000000000000000007 /* WidgetPersonLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000005 /* WidgetPersonLoader.swift */; };
 		B6000000000000000000000A /* LockScreenEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000008 /* LockScreenEntry.swift */; };
 		B6000000000000000000000D /* LockScreenWidgetContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6000000000000000000000B /* LockScreenWidgetContentView.swift */; };
 		B60000000000000000000013 /* RectangularAgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000011 /* RectangularAgeView.swift */; };
-		B60000000000000000000019 /* LockScreenEmptyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000017 /* LockScreenEmptyView.swift */; };
-		C7000000000000000000000C /* LockScreenUnavailableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7000000000000000000000A /* LockScreenUnavailableView.swift */; };
-		C7000000000000000000000B /* LockScreenUnavailableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7000000000000000000000A /* LockScreenUnavailableView.swift */; };
-		C70000000000000000000009 /* UnavailableWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000007 /* UnavailableWidgetView.swift */; };
-		C70000000000000000000008 /* UnavailableWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000007 /* UnavailableWidgetView.swift */; };
 		C70000000000000000000006 /* WidgetRetrySchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000004 /* WidgetRetrySchedule.swift */; };
 		C70000000000000000000005 /* WidgetRetrySchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000004 /* WidgetRetrySchedule.swift */; };
 		C70000000000000000000003 /* WidgetLoadResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000001 /* WidgetLoadResult.swift */; };
@@ -216,7 +209,6 @@
 		00E087903EB74A2CA66C8965 /* UITestFailureGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41A01AE5DBF9E2D0608649AC /* UITestFailureGateway.swift */; };
 		0858960C48C00017CB65127B /* ContinuationGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99981D3EA4AC347D5BE6E6BC /* ContinuationGate.swift */; };
 		09051B4821C558DB008A99C6 /* Widget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 09051B3B21C558DB008A99C6 /* Widget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		09051B4E21C55A13008A99C6 /* WidgetAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 09051B4D21C55A13008A99C6 /* WidgetAssets.xcassets */; };
 		09051B5A21C55EB6008A99C6 /* Core.h in Headers */ = {isa = PBXBuildFile; fileRef = 09051B5821C55EB6008A99C6 /* Core.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		09051B5D21C55EB6008A99C6 /* Core.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 09051B5621C55EB6008A99C6 /* Core.framework */; };
 		09051B5E21C55EB6008A99C6 /* Core.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 09051B5621C55EB6008A99C6 /* Core.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -227,7 +219,6 @@
 		0916535E223ECBC40081FB10 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 09165323223ECBC40081FB10 /* Assets.xcassets */; };
 		09165361223ECBC40081FB10 /* UIColor+Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09165328223ECBC40081FB10 /* UIColor+Extensions.swift */; };
 		09165363223ECBC40081FB10 /* UIImage+Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0916532A223ECBC40081FB10 /* UIImage+Extensions.swift */; };
-		09165366223ECBC40081FB10 /* Date+Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0916532D223ECBC40081FB10 /* Date+Extensions.swift */; };
 		09165367223ECBC40081FB10 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0916532F223ECBC40081FB10 /* InfoPlist.strings */; };
 		0916536C223ECBC40081FB10 /* GrowingUpApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09165339223ECBC40081FB10 /* GrowingUpApp.swift */; };
 		091BEEB5223D61F600A3D057 /* PersonsGatewaySpy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 091BEEB4223D61F600A3D057 /* PersonsGatewaySpy.swift */; };
@@ -286,10 +277,8 @@
 		B60000000000000000000009 /* LockScreenEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000008 /* LockScreenEntry.swift */; };
 		B6000000000000000000000C /* LockScreenWidgetContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6000000000000000000000B /* LockScreenWidgetContentView.swift */; };
 		B60000000000000000000012 /* RectangularAgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000011 /* RectangularAgeView.swift */; };
-		B60000000000000000000018 /* LockScreenEmptyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000017 /* LockScreenEmptyView.swift */; };
 		B6000000000000000000001B /* LockScreenWidgetProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6000000000000000000001A /* LockScreenWidgetProvider.swift */; };
 		B6000000000000000000001D /* GrowingUpLockScreenWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6000000000000000000001C /* GrowingUpLockScreenWidget.swift */; };
-		B6000000000000000000001F /* LockScreenWidgetEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6000000000000000000001E /* LockScreenWidgetEntryView.swift */; };
 		B60000000000000000000021 /* LockScreenWidgetPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60000000000000000000020 /* LockScreenWidgetPreviews.swift */; };
 		23B57E20419711EC7A32EB4B /* UITestStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3E2FFFFA1FF06532CE31DC1 /* UITestStore.swift */; };
 		24409618EE10220459E7C0D8 /* AppComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = E76A20096A409E8AA71BA5C6 /* AppComposition.swift */; };
@@ -326,7 +315,6 @@
 		648F8DDDB53544007C495303 /* GrowingUpWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85F86BF7E1D6CCE36B185DBE /* GrowingUpWidgetBundle.swift */; };
 		6E98A4F04191EE4F68AA877A /* CameraSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99060B5830237EC7DDBDA31E /* CameraSessionController.swift */; };
 		70A8453F43E1FA07B19B1791 /* CameraSessionWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 701D5F8308378A9531D176F8 /* CameraSessionWorker.swift */; };
-		7137377D7FA4F961F833CDFA /* PersonImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2352944A067948DFD24D8DFB /* PersonImages.swift */; };
 		71B4A629EB430499CE5C7679 /* CameraFlashMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9A1140DBA952B80486F09B3 /* CameraFlashMode.swift */; };
 		73216BAB019414662978A519 /* FetchPersonsUseCaseImplementation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B59021019FEA8B7F3983226 /* FetchPersonsUseCaseImplementation.swift */; };
 		739A5DDA2FD811EDB0B7E468 /* SystemPhotoPickerCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2791A25502BBBE7477684966 /* SystemPhotoPickerCoordinator.swift */; };
@@ -381,7 +369,6 @@
 		CD07596BD66BA84904B5B14F /* AgeEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62F0C37505B97098594764C3 /* AgeEntry.swift */; };
 		CDD9615EB5FE87A3391FBEE0 /* ImageCaptureSelectionOrigin.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBE5CE1753B219FDF797F5F7 /* ImageCaptureSelectionOrigin.swift */; };
 		D3EF4855D8FA50027A872FEA /* PhotoAuthState.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDE7546BFE10608147B0CB77 /* PhotoAuthState.swift */; };
-		D8394461090803E7C9C8C51E /* EmptyWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0DBBC2301D979FD19D3228A /* EmptyWidgetView.swift */; };
 		D9CAD945858A939CE1A2A6E5 /* PreviewPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43D7813F4BD212B2A4A194C9 /* PreviewPhotos.swift */; };
 		DA5ADAD9BAAD778F3FC5C30B /* JourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97ABEB737086B8C5A490A11D /* JourneyTests.swift */; };
 		ED1992571BDE2A7E068C8041 /* PhotoFramingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED193D5E7744922E6C5F1D1A /* PhotoFramingTests.swift */; };
@@ -402,7 +389,6 @@
 		34BD497A0BCE9840DAE1E651 /* PersonPagePhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59BC05D6386C3BCA4782F57 /* PersonPagePhoto.swift */; };
 		A836FA28249D03BCF8FBD996 /* TimeTravelControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DDADC5C6D4459CBB430C0B3 /* TimeTravelControls.swift */; };
 		B7B7D9BC23822DC9A4D27E88 /* TimeTravelCalendarOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2846FBCE3659D6ACB8631D0D /* TimeTravelCalendarOverlay.swift */; };
-		30E7E4872613B09855AD3A62 /* TimeTravelGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31EE58AB719F6D6E7311C9EF /* TimeTravelGlass.swift */; };
 		1A00404BD818FE34D33A6F93 /* TimeTravelFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53EACD5DE288073E51D206D8 /* TimeTravelFormat.swift */; };
 		6F853191F855C03BDCA74619 /* TimeTravelDockState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF8764380B0965B0F118364A /* TimeTravelDockState.swift */; };
 		CD2698FA228C3283C22CD42C /* TimeTravelDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */; };
@@ -680,12 +666,14 @@
 		2861BFA06B166C496D627550 /* WidgetPeoplePresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPeoplePresenter.swift; sourceTree = "<group>"; };
 		BCBCC9A9ADFA41A69AD9D47B /* PeoplePresenter+Viewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PeoplePresenter+Viewer.swift"; sourceTree = "<group>"; };
 		305A893317A5612B99D5FE4D /* BackupPresenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupPresenterTests.swift; sourceTree = "<group>"; };
+		A7C0FFEE00000000000000E3 /* BackupImportSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupImportSessionTests.swift; sourceTree = "<group>"; };
 		12D41029B054A1D865874664 /* BackupArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupArchiveTests.swift; sourceTree = "<group>"; };
 		9C51F069E91ED49B7E61DCEF /* CoreDataPeopleBackupGatewayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataPeopleBackupGatewayTests.swift; sourceTree = "<group>"; };
 		FEFE7C1477A481634C4C159A /* BackupCodecTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCodecTests.swift; sourceTree = "<group>"; };
 		163D00C02C977EE2CC246938 /* PeopleBackupGatewaySpy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleBackupGatewaySpy.swift; sourceTree = "<group>"; };
 		2896218ED7BB1B2F8A9B8AF0 /* BackupLibraryFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupLibraryFixture.swift; sourceTree = "<group>"; };
 		B69C3875E7487C2D587FCA06 /* BackupPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupPresenter.swift; sourceTree = "<group>"; };
+		A7C0FFEE00000000000000E1 /* BackupImportSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupImportSession.swift; sourceTree = "<group>"; };
 		C1350147F5D866FA0BB38FF0 /* BackupAlert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupAlert.swift; sourceTree = "<group>"; };
 		5AF5C4AE59591F54BDC75B5B /* PendingRestore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingRestore.swift; sourceTree = "<group>"; };
 		B16E54106E90C67EC2370156 /* BackupRestoreSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupRestoreSource.swift; sourceTree = "<group>"; };
@@ -752,8 +740,6 @@
 		C2B00000000000000000000F /* ReviewPromptPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPromptPolicyTests.swift; sourceTree = "<group>"; };
 		C2B000000000000000000011 /* ReviewPrompterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPrompterTests.swift; sourceTree = "<group>"; };
 		C2B000000000000000000013 /* PeopleReviewPromptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleReviewPromptTests.swift; sourceTree = "<group>"; };
-		B1A000000000000000000002 /* HapticImpact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticImpact.swift; sourceTree = "<group>"; };
-		B1A000000000000000000004 /* HapticNotification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticNotification.swift; sourceTree = "<group>"; };
 		B1A000000000000000000006 /* HapticFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticFeedback.swift; sourceTree = "<group>"; };
 		B1A000000000000000000008 /* HapticEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticEvent.swift; sourceTree = "<group>"; };
 		B1A00000000000000000000A /* HapticThrottle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticThrottle.swift; sourceTree = "<group>"; };
@@ -822,7 +808,6 @@
 		08484233110DE426675C4EA7 /* PhotoThumbnailCell.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhotoThumbnailCell.swift; sourceTree = "<group>"; };
 		09051B3B21C558DB008A99C6 /* Widget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Widget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		09051B4521C558DB008A99C6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		09051B4D21C55A13008A99C6 /* WidgetAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = WidgetAssets.xcassets; sourceTree = "<group>"; };
 		09051B5021C55BA3008A99C6 /* Widget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Widget.entitlements; sourceTree = "<group>"; };
 		09051B5621C55EB6008A99C6 /* Core.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Core.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		09051B5821C55EB6008A99C6 /* Core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Core.h; sourceTree = "<group>"; };
@@ -838,7 +823,6 @@
 		09165328223ECBC40081FB10 /* UIColor+Extensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "UIColor+Extensions.swift"; sourceTree = "<group>"; };
 		0916532A223ECBC40081FB10 /* UIImage+Extensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "UIImage+Extensions.swift"; sourceTree = "<group>"; };
 		0916532C223ECBC40081FB10 /* CoreError.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CoreError.swift; sourceTree = "<group>"; };
-		0916532D223ECBC40081FB10 /* Date+Extensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "Date+Extensions.swift"; sourceTree = "<group>"; };
 		09165335223ECBC40081FB10 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		09165336223ECBC40081FB10 /* GrowingUp.entitlements */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.entitlements; path = GrowingUp.entitlements; sourceTree = "<group>"; };
 		09165338223ECBC40081FB10 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -900,7 +884,6 @@
 		ED19F7990D20FD632466DD45 /* PhotoCropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCropTests.swift; sourceTree = "<group>"; };
 		12E7C3C28D10E4DA16EF2EFC /* AVAuthorizationStatus+ImageCapture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "AVAuthorizationStatus+ImageCapture.swift"; sourceTree = "<group>"; };
 		137D448D5CF902A194D9AA4E /* AgeWidgetProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AgeWidgetProvider.swift; sourceTree = "<group>"; };
-		2352944A067948DFD24D8DFB /* PersonImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonImages.swift; sourceTree = "<group>"; };
 		2791A25502BBBE7477684966 /* SystemPhotoPickerCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemPhotoPickerCoordinator.swift; sourceTree = "<group>"; };
 		29037B6372771E13BB915F6A /* PersonEditorPresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PersonEditorPresenter.swift; sourceTree = "<group>"; };
 		2C1E304222C36896704B86B7 /* CropShape.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CropShape.swift; sourceTree = "<group>"; };
@@ -926,14 +909,10 @@
 		B60000000000000000000008 /* LockScreenEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenEntry.swift; sourceTree = "<group>"; };
 		B6000000000000000000000B /* LockScreenWidgetContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenWidgetContentView.swift; sourceTree = "<group>"; };
 		B60000000000000000000011 /* RectangularAgeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RectangularAgeView.swift; sourceTree = "<group>"; };
-		B60000000000000000000017 /* LockScreenEmptyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenEmptyView.swift; sourceTree = "<group>"; };
-		C7000000000000000000000A /* LockScreenUnavailableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenUnavailableView.swift; sourceTree = "<group>"; };
-		C70000000000000000000007 /* UnavailableWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnavailableWidgetView.swift; sourceTree = "<group>"; };
 		C70000000000000000000004 /* WidgetRetrySchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetRetrySchedule.swift; sourceTree = "<group>"; };
 		C70000000000000000000001 /* WidgetLoadResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLoadResult.swift; sourceTree = "<group>"; };
 		B6000000000000000000001A /* LockScreenWidgetProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenWidgetProvider.swift; sourceTree = "<group>"; };
 		B6000000000000000000001C /* GrowingUpLockScreenWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrowingUpLockScreenWidget.swift; sourceTree = "<group>"; };
-		B6000000000000000000001E /* LockScreenWidgetEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenWidgetEntryView.swift; sourceTree = "<group>"; };
 		B60000000000000000000020 /* LockScreenWidgetPreviews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenWidgetPreviews.swift; sourceTree = "<group>"; };
 		490F862FFF09FCB1C34DD314 /* PermissionExplainerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PermissionExplainerView.swift; sourceTree = "<group>"; };
 		ED196345E6E7396D5D6B76EF /* FramedPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramedPhoto.swift; sourceTree = "<group>"; };
@@ -996,7 +975,6 @@
 		C8886045F47F9DA2385E8F28 /* SelectionProgressOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectionProgressOverlay.swift; sourceTree = "<group>"; };
 		CB7506D68F8EDD15535AF218 /* CameraSourceModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CameraSourceModel.swift; sourceTree = "<group>"; };
 		CDBB2FEEC51DA642BC75A89D /* AppLaunchMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLaunchMode.swift; sourceTree = "<group>"; };
-		D0DBBC2301D979FD19D3228A /* EmptyWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyWidgetView.swift; sourceTree = "<group>"; };
 		D5A049498DF599C96FA2807B /* CancelledSaveGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CancelledSaveGateway.swift; sourceTree = "<group>"; };
 		D709780AF10F557CB4110DF1 /* SceneError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneError.swift; sourceTree = "<group>"; };
 		D9A1140DBA952B80486F09B3 /* CameraFlashMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraFlashMode.swift; sourceTree = "<group>"; };
@@ -1021,7 +999,6 @@
 		D59BC05D6386C3BCA4782F57 /* PersonPagePhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonPagePhoto.swift; sourceTree = "<group>"; };
 		8DDADC5C6D4459CBB430C0B3 /* TimeTravelControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelControls.swift; sourceTree = "<group>"; };
 		2846FBCE3659D6ACB8631D0D /* TimeTravelCalendarOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelCalendarOverlay.swift; sourceTree = "<group>"; };
-		31EE58AB719F6D6E7311C9EF /* TimeTravelGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelGlass.swift; sourceTree = "<group>"; };
 		53EACD5DE288073E51D206D8 /* TimeTravelFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelFormat.swift; sourceTree = "<group>"; };
 		AF8764380B0965B0F118364A /* TimeTravelDockState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelDockState.swift; sourceTree = "<group>"; };
 		9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeTravelDock.swift; sourceTree = "<group>"; };
@@ -1255,6 +1232,7 @@
 			isa = PBXGroup;
 			children = (
 				305A893317A5612B99D5FE4D /* BackupPresenterTests.swift */,
+				A7C0FFEE00000000000000E3 /* BackupImportSessionTests.swift */,
 				12D41029B054A1D865874664 /* BackupArchiveTests.swift */,
 				9C51F069E91ED49B7E61DCEF /* CoreDataPeopleBackupGatewayTests.swift */,
 				FEFE7C1477A481634C4C159A /* BackupCodecTests.swift */,
@@ -1272,6 +1250,7 @@
 			isa = PBXGroup;
 			children = (
 				B69C3875E7487C2D587FCA06 /* BackupPresenter.swift */,
+				A7C0FFEE00000000000000E1 /* BackupImportSession.swift */,
 				C1350147F5D866FA0BB38FF0 /* BackupAlert.swift */,
 				84ABE1A915971FA882FBD761 /* BackupPassScheduler.swift */,
 				346E5289E485E433D6C8976A /* BackupStatusText.swift */,
@@ -1367,8 +1346,6 @@
 		B1A000000000000000000001 /* Haptics */ = {
 			isa = PBXGroup;
 			children = (
-				B1A000000000000000000002 /* HapticImpact.swift */,
-				B1A000000000000000000004 /* HapticNotification.swift */,
 				B1A000000000000000000006 /* HapticFeedback.swift */,
 				B1A000000000000000000008 /* HapticEvent.swift */,
 				B1A00000000000000000000A /* HapticThrottle.swift */,
@@ -1398,7 +1375,6 @@
 				09051B5021C55BA3008A99C6 /* Widget.entitlements */,
 				09051B4521C558DB008A99C6 /* Info.plist */,
 				09051B7021C569EE008A99C6 /* InfoPlist.strings */,
-				09051B4D21C55A13008A99C6 /* WidgetAssets.xcassets */,
 				7018955E31694F6F80D6537D /* GrowingUpWidget.swift */,
 				137D448D5CF902A194D9AA4E /* AgeWidgetProvider.swift */,
 				A5000000000000000000000A /* Localizable.strings */,
@@ -1406,7 +1382,6 @@
 				A5000000000000000000000E /* AgeWidgetContentView.swift */,
 				0D0152D8644F410D39D6D67A /* AgeWidgetEntryView.swift */,
 				62F0C37505B97098594764C3 /* AgeEntry.swift */,
-				D0DBBC2301D979FD19D3228A /* EmptyWidgetView.swift */,
 				85F86BF7E1D6CCE36B185DBE /* GrowingUpWidgetBundle.swift */,
 				DB8E4ADC94B5F16A85B345C9 /* AgeWidgetBackground.swift */,
 				8F534C5903772A74D4B5DAE0 /* PersonPhotoBackground.swift */,
@@ -1421,14 +1396,10 @@
 				B60000000000000000000008 /* LockScreenEntry.swift */,
 				B6000000000000000000000B /* LockScreenWidgetContentView.swift */,
 				B60000000000000000000011 /* RectangularAgeView.swift */,
-				B60000000000000000000017 /* LockScreenEmptyView.swift */,
-				C7000000000000000000000A /* LockScreenUnavailableView.swift */,
-				C70000000000000000000007 /* UnavailableWidgetView.swift */,
 				C70000000000000000000004 /* WidgetRetrySchedule.swift */,
 				C70000000000000000000001 /* WidgetLoadResult.swift */,
 				B6000000000000000000001A /* LockScreenWidgetProvider.swift */,
 				B6000000000000000000001C /* GrowingUpLockScreenWidget.swift */,
-				B6000000000000000000001E /* LockScreenWidgetEntryView.swift */,
 				B60000000000000000000020 /* LockScreenWidgetPreviews.swift */,
 			);
 			path = Widget;
@@ -1557,7 +1528,6 @@
 				9532B678D8A0E34A0E535F07 /* BackupPhoto.swift */,
 				6B634A7680F00D07023E2ED8 /* BackupPerson.swift */,
 				486757E11FC391EE53FBECA7 /* PreservedStoreCause.swift */,
-				2352944A067948DFD24D8DFB /* PersonImages.swift */,
 				EE76CB100AF1DD46DC154B0E /* PhotoDatePrecision.swift */,
 				FA396F878AC983F74CDCDFBC /* PhotoDateSource.swift */,
 				DF199C0B1A59EDCF6AF75AB3 /* PersonPhoto.swift */,
@@ -1573,7 +1543,6 @@
 				09165328223ECBC40081FB10 /* UIColor+Extensions.swift */,
 				0916532A223ECBC40081FB10 /* UIImage+Extensions.swift */,
 				FF9EF834D54930F3456DC636 /* UIImage+AverageColor.swift */,
-				0916532D223ECBC40081FB10 /* Date+Extensions.swift */,
 			);
 			path = Others;
 			sourceTree = "<group>";
@@ -1999,7 +1968,6 @@
 				D59BC05D6386C3BCA4782F57 /* PersonPagePhoto.swift */,
 				8DDADC5C6D4459CBB430C0B3 /* TimeTravelControls.swift */,
 				2846FBCE3659D6ACB8631D0D /* TimeTravelCalendarOverlay.swift */,
-				31EE58AB719F6D6E7311C9EF /* TimeTravelGlass.swift */,
 				53EACD5DE288073E51D206D8 /* TimeTravelFormat.swift */,
 				AF8764380B0965B0F118364A /* TimeTravelDockState.swift */,
 				9475E47356CAABAD6B8861C4 /* TimeTravelDock.swift */,
@@ -2406,7 +2374,6 @@
 			files = (
 				A50000000000000000000009 /* Localizable.strings in Resources */,
 				9D9F4D044A85D60A5BED0B06 /* Widget.strings in Resources */,
-				09051B4E21C55A13008A99C6 /* WidgetAssets.xcassets in Resources */,
 				09051B6E21C569EE008A99C6 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2433,7 +2400,6 @@
 			files = (
 				0978FDE7227256ED00487BC2 /* Localizable.strings in Resources */,
 				0916534C223ECBC40081FB10 /* LaunchScreen.storyboard in Resources */,
-				A50000000000000000000006 /* WidgetAssets.xcassets in Resources */,
 				788DE405402CE74376AD1024 /* Widget.strings in Resources */,
 				0916535E223ECBC40081FB10 /* Assets.xcassets in Resources */,
 				09165367223ECBC40081FB10 /* InfoPlist.strings in Resources */,
@@ -2482,7 +2448,6 @@
 				A5000000000000000000000F /* AgeWidgetContentView.swift in Sources */,
 				EAE2963EA11113B78E118398 /* AgeWidgetEntryView.swift in Sources */,
 				CD07596BD66BA84904B5B14F /* AgeEntry.swift in Sources */,
-				D8394461090803E7C9C8C51E /* EmptyWidgetView.swift in Sources */,
 				648F8DDDB53544007C495303 /* GrowingUpWidgetBundle.swift in Sources */,
 				DC8E1FCA2579CD6C177A7B3D /* PersonTile.swift in Sources */,
 				A6A0189F74C35172B3B04AAC /* PersonTileContent.swift in Sources */,
@@ -2497,14 +2462,10 @@
 				B60000000000000000000009 /* LockScreenEntry.swift in Sources */,
 				B6000000000000000000000C /* LockScreenWidgetContentView.swift in Sources */,
 				B60000000000000000000012 /* RectangularAgeView.swift in Sources */,
-				B60000000000000000000018 /* LockScreenEmptyView.swift in Sources */,
-				C7000000000000000000000B /* LockScreenUnavailableView.swift in Sources */,
-				C70000000000000000000008 /* UnavailableWidgetView.swift in Sources */,
 				C70000000000000000000005 /* WidgetRetrySchedule.swift in Sources */,
 				C70000000000000000000002 /* WidgetLoadResult.swift in Sources */,
 				B6000000000000000000001B /* LockScreenWidgetProvider.swift in Sources */,
 				B6000000000000000000001D /* GrowingUpLockScreenWidget.swift in Sources */,
-				B6000000000000000000001F /* LockScreenWidgetEntryView.swift in Sources */,
 				B60000000000000000000021 /* LockScreenWidgetPreviews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2561,7 +2522,6 @@
 				09F6B52623535E26003A1A01 /* MemoryCache.swift in Sources */,
 				09E75944227735E9005025AD /* UUID+Extensions.swift in Sources */,
 				0983E764226D9652007EC8D2 /* AddPersonUseCase.swift in Sources */,
-				7137377D7FA4F961F833CDFA /* PersonImages.swift in Sources */,
 				93FD87F27D684E64797A6BF5 /* DiskImageStore.swift in Sources */,
 				8728325D9E08427193ACD184 /* SerialAsyncQueue.swift in Sources */,
 				ED194B4E97268FAC77C109F3 /* OriginalPhotoFile.swift in Sources */,
@@ -2631,6 +2591,7 @@
 				05BD967EC0DA4F56A725D6BC /* SQLiteStoreBackupTests.swift in Sources */,
 				C610195F536767E86B2824DA /* PreservedStoreLibraryTests.swift in Sources */,
 				72831D34A6114C6CE29C05E5 /* BackupPresenterTests.swift in Sources */,
+				A7C0FFEE00000000000000E4 /* BackupImportSessionTests.swift in Sources */,
 				BD7329BAF14DC98DAA8B4F69 /* BackupArchiveTests.swift in Sources */,
 				B271BEC9D9B3AE867108BEC8 /* CoreDataPeopleBackupGatewayTests.swift in Sources */,
 				0CCC1DB9856F3924685C069E /* BackupCodecTests.swift in Sources */,
@@ -2788,7 +2749,6 @@
 				717652D8E842D301AAE46EA7 /* PersonMonogram.swift in Sources */,
 				A50000000000000000000001 /* AgeWidgetContentView.swift in Sources */,
 				A50000000000000000000002 /* AgeEntry.swift in Sources */,
-				A50000000000000000000003 /* EmptyWidgetView.swift in Sources */,
 				FE04D3B6442C611B7D1DAEC1 /* PersonTile.swift in Sources */,
 				CF72D8C399272D69A96B8E11 /* PersonTileContent.swift in Sources */,
 				2340E4CB53BAB3DE5B682AAD /* PersonPhotoBackground.swift in Sources */,
@@ -2802,15 +2762,11 @@
 				B6000000000000000000000A /* LockScreenEntry.swift in Sources */,
 				B6000000000000000000000D /* LockScreenWidgetContentView.swift in Sources */,
 				B60000000000000000000013 /* RectangularAgeView.swift in Sources */,
-				B60000000000000000000019 /* LockScreenEmptyView.swift in Sources */,
-				C7000000000000000000000C /* LockScreenUnavailableView.swift in Sources */,
-				C70000000000000000000009 /* UnavailableWidgetView.swift in Sources */,
 				C70000000000000000000006 /* WidgetRetrySchedule.swift in Sources */,
 				C70000000000000000000003 /* WidgetLoadResult.swift in Sources */,
 				A50000000000000000000007 /* UITestWidgetPreview.swift in Sources */,
 				0916536C223ECBC40081FB10 /* GrowingUpApp.swift in Sources */,
 				09165361223ECBC40081FB10 /* UIColor+Extensions.swift in Sources */,
-				09165366223ECBC40081FB10 /* Date+Extensions.swift in Sources */,
 				09165363223ECBC40081FB10 /* UIImage+Extensions.swift in Sources */,
 				2A4C24DFC6617D3A116F55F7 /* UIImage+AverageColor.swift in Sources */,
 				15D4457235609D2DFCAD162F /* CropShape.swift in Sources */,
@@ -2843,6 +2799,7 @@
 				26851528EB15B0530A3A53AF /* HomeCornerButton.swift in Sources */,
 				FFBC268A358F522BB8367C99 /* PreservedDataView.swift in Sources */,
 				6B62AE527311F398A9522402 /* BackupPresenter.swift in Sources */,
+				A7C0FFEE00000000000000E2 /* BackupImportSession.swift in Sources */,
 				4DD98B48D63C3D07B271A659 /* BackupAlert.swift in Sources */,
 				3D155C652CCBCEF34672506C /* BackupPassScheduler.swift in Sources */,
 				4DAFCB8D396E9CD624D35DF8 /* BackupStatusText.swift in Sources */,
@@ -2913,7 +2870,6 @@
 				34BD497A0BCE9840DAE1E651 /* PersonPagePhoto.swift in Sources */,
 				A836FA28249D03BCF8FBD996 /* TimeTravelControls.swift in Sources */,
 				B7B7D9BC23822DC9A4D27E88 /* TimeTravelCalendarOverlay.swift in Sources */,
-				30E7E4872613B09855AD3A62 /* TimeTravelGlass.swift in Sources */,
 				1A00404BD818FE34D33A6F93 /* TimeTravelFormat.swift in Sources */,
 				6F853191F855C03BDCA74619 /* TimeTravelDockState.swift in Sources */,
 				CD2698FA228C3283C22CD42C /* TimeTravelDock.swift in Sources */,
@@ -2993,8 +2949,6 @@
 				FD5281911EFC9D3357CFDD5B /* GlassCapsuleButtonChrome.swift in Sources */,
 				A7A100000000000000000003 /* AnalyticsContext.swift in Sources */,
 				A7A100000000000000000005 /* AnalyticsEvent.swift in Sources */,
-				B1A000000000000000000003 /* HapticImpact.swift in Sources */,
-				B1A000000000000000000005 /* HapticNotification.swift in Sources */,
 				B1A000000000000000000007 /* HapticFeedback.swift in Sources */,
 				B1A000000000000000000009 /* HapticEvent.swift in Sources */,
 				B1A00000000000000000000B /* HapticThrottle.swift in Sources */,
@@ -3474,7 +3428,7 @@
 		098E561D21C409E400E4CA1E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				EXCLUDED_SOURCE_FILE_NAMES = "UITestWidgetPreview.swift LockScreenEntry.swift LockScreenWidgetContentView.swift RectangularAgeView.swift LockScreenEmptyView.swift LockScreenUnavailableView.swift";
+				EXCLUDED_SOURCE_FILE_NAMES = "UITestWidgetPreview.swift LockScreenEntry.swift LockScreenWidgetContentView.swift RectangularAgeView.swift";
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ANALYZER_LOCALIZABILITY_EMPTY_CONTEXT = NO;

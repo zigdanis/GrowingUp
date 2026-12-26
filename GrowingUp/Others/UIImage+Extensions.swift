@@ -12,55 +12,6 @@ import UIKit
 
 extension UIImage {
 
-	func squareImage(for size: CGSize) -> UIImage {
-		assert(size.width > 0 && size.height > 0, "You cannot safely scale an image to a zero width or height")
-		let side = min(size.width, size.height)
-		let isWide = self.size.width > self.size.height
-		let resizeFactor = isWide ? side / self.size.height : side / self.size.width
-		let scaledSize = CGSize(
-			width: self.size.width * resizeFactor,
-			height: self.size.height * resizeFactor)
-		let origin = CGPoint(
-			x: (side - scaledSize.width) / 2.0,
-			y: (side - scaledSize.height) / 2.0)
-
-		UIGraphicsBeginImageContextWithOptions(size, true, 0.0)
-		draw(in: CGRect(origin: origin, size: scaledSize))
-		let scaledImage = UIGraphicsGetImageFromCurrentImageContext() ?? self
-		UIGraphicsEndImageContext()
-
-		return scaledImage
-	}
-
-	func circleImage(for size: CGSize) -> UIImage {
-		let radius = min(size.width, size.height) / 2.0
-		let square = squareImage(for: size)
-		let squareRect = CGRect(origin: CGPoint.zero, size: square.size)
-
-		UIGraphicsBeginImageContextWithOptions(square.size, false, 0.0)
-		let clippingPath = UIBezierPath(roundedRect: squareRect, cornerRadius: radius)
-		clippingPath.addClip()
-		square.draw(in: squareRect)
-		drawShadeOnTop(in: squareRect)
-		let roundedImage = UIGraphicsGetImageFromCurrentImageContext()!
-		UIGraphicsEndImageContext()
-
-		return roundedImage
-	}
-
-	func drawShadeOnTop(in rect: CGRect) {
-		guard let context = UIGraphicsGetCurrentContext() else { return }
-		context.setFillColor(#colorLiteral(red: 0, green: 0, blue: 0, alpha: 0.5040713028))
-		context.fill(rect)
-	}
-
-	func scaled(to size: CGSize) -> UIImage {
-		UIGraphicsBeginImageContextWithOptions(size, true, 0)
-		defer { UIGraphicsEndImageContext() }
-		draw(in: CGRect(origin: .zero, size: size))
-		return UIGraphicsGetImageFromCurrentImageContext()!
-	}
-
 	/// Downscale so the longest side is at most `maxPixelSide` pixels, preserving
 	/// aspect ratio. Never upscales. Renders at scale 1 so the result's pixel
 	/// dimensions equal its point dimensions — a deterministic on-disk size.
@@ -70,7 +21,7 @@ extension UIImage {
 	}
 
 	/// Drawn into opaque pixels of its own, scaled down like `downsized(maxPixelSide:)` when larger: every stored picture
-	/// is opaque (see `CropShape.cropCircular`). A cropped image only references the photo it was cut from, so redrawing
+	/// is opaque (see `CropShape.isCircular`). A cropped image only references the photo it was cut from, so redrawing
 	/// it lets that photo's pixels go.
 	func redrawn(maxPixelSide: CGFloat) -> UIImage {
 		let pixelWidth = size.width * scale
@@ -110,7 +61,7 @@ extension UIImage {
 	}
 
 	/// The photo drawn with its orientation applied, at its own pixel size.
-	private func upright() -> UIImage {
+	func upright() -> UIImage {
 		let format = UIGraphicsImageRendererFormat.default()
 		format.scale = 1
 		let pixelSize = CGSize(width: size.width * scale, height: size.height * scale)

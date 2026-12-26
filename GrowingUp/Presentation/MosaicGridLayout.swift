@@ -47,7 +47,7 @@ struct MosaicGridLayout: Equatable {
 		let widest = max(1, min(maximumTileWidth, heightLimit))
 		let narrowest = min(minimumTileWidth, widest)
 		var fitting = max(Self.minimumColumns, Int((width + Self.spacing) / (narrowest + Self.spacing)))
-		if evenColumns, fitting > 1 { fitting -= fitting % 2 }
+		if evenColumns { fitting -= fitting % 2 }
 		let area = CGSize(width: width, height: max(0, size.height - 2 * Self.spacing))
 		if fillsWindow,
 			let fit = Self.largestFit(
@@ -77,7 +77,6 @@ struct MosaicGridLayout: Equatable {
 		guard count > 0, area.width > 0, area.height > 0 else { return nil }
 		var best: (columns: Int, width: CGFloat)?
 		let fewest = count < minimumColumns ? 1 : minimumColumns
-		guard fitting >= fewest else { return nil }
 		for columns in fewest...fitting where !evenColumns || columns % 2 == 0 {
 			let rows = (count + columns - 1) / columns
 			let byWidth = (area.width - CGFloat(columns - 1) * spacing) / CGFloat(columns)
@@ -124,6 +123,6 @@ struct MosaicGridLayout: Equatable {
 	}
 
 	private func leadingMargin(width: CGFloat) -> CGFloat {
-		(width - CGFloat(columns) * tileWidth - CGFloat(columns - 1) * Self.spacing) / 2
+		(width - contentWidth) / 2
 	}
 }

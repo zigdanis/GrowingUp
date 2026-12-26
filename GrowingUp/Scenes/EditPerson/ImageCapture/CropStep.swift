@@ -118,64 +118,37 @@ struct CropStep: View {
 		ZStack {
 			Color.black
 			if containerSize.width > 0 {
-				imageLayer
+				geometry.placed(source, framing: gesture.framing)
 				surround
 			}
 		}
 	}
 
-	private var imageLayer: some View {
-		let display = geometry.displaySize
-		return Image(uiImage: source)
-			.resizable()
-			.frame(width: display.width, height: display.height)
-			.scaleEffect(gesture.framing.scale)
-			.offset(gesture.framing.offset)
-			// Pin the footprint to the screen, clip overflow (offset 0 == aspect-fill, which the clamp assumes).
-			.frame(width: containerSize.width, height: containerSize.height)
-			.clipped()
-	}
-
-	@ViewBuilder private var surround: some View {
+	private var surround: some View {
 		let frame = geometry.frameRect
-		if shape.isCircular {
-			ZStack {
-				// Dark mask everywhere except the circular crop window.
+		let window = shape.isCircular ? AnyShape(Circle()) : AnyShape(Rectangle())
+		return ZStack {
+			// Dark mask everywhere except the crop window; a main picture that fills the screen has none.
+			if shape.isCircular || frame.width < containerSize.width {
 				Path { path in
 					path.addRect(CGRect(origin: .zero, size: containerSize))
-					path.addEllipse(in: frame)
+					path.addPath(window.path(in: frame))
 				}
 				.fill(Color.black.opacity(0.5), style: FillStyle(eoFill: true))
-				Circle()
+				window
 					.stroke(.white.opacity(0.9), lineWidth: 1)
 					.frame(width: frame.width, height: frame.height)
 					.position(x: frame.midX, y: frame.midY)
 			}
-			.allowsHitTesting(false)
-		} else {
-			ZStack {
-				// A column narrower than the window gets the circle guide's mask and outline.
-				if frame.width < containerSize.width {
-					Path { path in
-						path.addRect(CGRect(origin: .zero, size: containerSize))
-						path.addRect(frame)
-					}
-					.fill(Color.black.opacity(0.5), style: FillStyle(eoFill: true))
-					Rectangle()
-						.stroke(.white.opacity(0.9), lineWidth: 1)
-						.frame(width: frame.width, height: frame.height)
-						.position(x: frame.midX, y: frame.midY)
-				}
-				// A thirds guide while the picture moves.
-				if isGesturing {
-					ThirdsGrid()
-						.stroke(.white.opacity(0.5), lineWidth: 0.5)
-						.frame(width: frame.width, height: frame.height)
-						.position(x: frame.midX, y: frame.midY)
-				}
+			// A thirds guide while the picture moves.
+			if isGesturing, !shape.isCircular {
+				ThirdsGrid()
+					.stroke(.white.opacity(0.5), lineWidth: 0.5)
+					.frame(width: frame.width, height: frame.height)
+					.position(x: frame.midX, y: frame.midY)
 			}
-			.allowsHitTesting(false)
 		}
+		.allowsHitTesting(false)
 	}
 
 	private var topBar: some View {

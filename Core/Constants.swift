@@ -6,15 +6,11 @@
 //  Copyright © 2019-2026 Danis Ziganshin.
 //
 
-import Foundation
-
 public enum Constants {
 	public static let bundleIdentifier = "pro.ziganshin.Core"
 	public static let appGroupId = "group.pro.ziganshin.aging"
-	public static let widgetBundle = "pro.ziganshin.GrowingUp.Widget"
 	/// The kind of the Home Screen widget, which the app looks for to tell whether one is installed.
 	public static let homeScreenWidgetKind = "pro.ziganshin.GrowingUp.Widget"
 	public static let widgetPeopleLimit = 6
 	public static let photosPerPersonLimit = 24
-	public static let openPersonNotification = Notification.Name(rawValue: "pro.ziganshin.GrowingUp.openPersonWithIndex")
 }

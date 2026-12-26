@@ -3,9 +3,7 @@
 import argparse
 import hashlib
 import json
-import plistlib
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -37,16 +35,13 @@ def main():
     parser.add_argument('--udid', required=True)
     parser.add_argument('--device', required=True)
     parser.add_argument('--family', required=True, choices=('dynamic-island', 'face-id', 'home-button', 'duo-outer', 'ipad-13'))
-    parser.add_argument('--runtime', help='Simulator runtime such as 27-1; defaults to the runtime of --udid')
-    parser.add_argument('--xcode', help='Xcode version recorded as evidence; defaults to the active Xcode')
     parser.add_argument('--width', required=True, type=int)
     parser.add_argument('--height', required=True, type=int)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--derived-data', required=True, type=Path)
-    parser.add_argument('--built-products', type=Path, help='Reuse the same compiled app on another native simulator')
     args = parser.parse_args()
-    args.xcode = args.xcode or subprocess.check_output(['xcodebuild', '-version'], text=True).split()[1]
-    args.runtime = args.runtime or runtime_of(args.udid)
+    xcode = subprocess.check_output(['xcodebuild', '-version'], text=True).split()[1]
+    runtime = runtime_of(args.udid)
     output = args.output.resolve()
     if output == ROOT or ROOT in output.parents:
         parser.error('Capture evidence must be outside the repository')
@@ -57,21 +52,12 @@ def main():
         for path in sorted((ROOT / folder).rglob('*')):
             if path.is_file():
                 hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
-    metadata = {'workflow': 'local-screenshot-only', 'head_sha':head, 'checkout_sha':head,
-                'run_id':output.name, 'run_attempt':'1', 'device':args.device,
-                'simulator_udid':args.udid, 'family':args.family, 'runtime':args.runtime,
-                'xcode':args.xcode, 'native_width':args.width, 'native_height':args.height,
+    metadata = {'workflow': 'local-screenshot-only', 'head_sha':head,
+                'run_id':output.name, 'device':args.device,
+                'simulator_udid':args.udid, 'family':args.family, 'runtime':runtime,
+                'xcode':xcode, 'native_width':args.width, 'native_height':args.height,
                 'capture_input_hashes':hashes}
     (output / 'metadata.json').write_text(json.dumps(metadata,indent=2)+'\n')
-    products = None
-    if args.built_products:
-        products = output / 'build-products'
-        shutil.copytree(args.built_products.resolve(), products)
-        configurations = list(products.glob('*.xctestrun'))
-        if len(configurations) != 1:
-            raise ValueError('Expected exactly one reusable test configuration')
-        configuration_path = configurations[0]
-        configuration = plistlib.loads(configuration_path.read_bytes())
     base=['xcodebuild','-project','GrowingUp.xcodeproj','-scheme','GrowingUpUI',
           '-derivedDataPath',str(args.derived_data.resolve()),'-destination',f'id={args.udid}',
           '-parallel-testing-enabled','NO','-collect-test-diagnostics','never',
@@ -82,19 +68,9 @@ def main():
         folder=output / locale; folder.mkdir()
         (folder/'metadata.json').write_text(json.dumps(metadata | {'locale':locale},indent=2)+'\n')
         print(f'{args.device}: {locale} build-for-testing; {folder}',flush=True)
-        if products:
-            configuration['GrowingUpUITests']['EnvironmentVariables']['GROWINGUP_APP_STORE_LOCALE'] = locale
-            configuration_path.write_bytes(plistlib.dumps(configuration))
-            (folder/'build.log').write_text(f'Reused compiled native app from {args.built_products}\n')
-        else:
-            run(base[:1]+['build-for-testing']+base[1:]+[f'GROWINGUP_APP_STORE_LOCALE={locale}'],folder/'build.log')
+        run(base[:1]+['build-for-testing']+base[1:]+[f'GROWINGUP_APP_STORE_LOCALE={locale}'],folder/'build.log')
         print(f'{args.device}: {locale} capture started',flush=True)
-        if products:
-            test = ['xcodebuild','test-without-building','-xctestrun',str(configuration_path),
-                    '-destination',f'id={args.udid}','-parallel-testing-enabled','NO','-collect-test-diagnostics','never',
-                    '-only-testing:GrowingUpUITests/AppStoreScreenshotTests/testCaptureAppStoreScreenshots']
-        else:
-            test = base[:1]+['test-without-building']+base[1:]+[f'GROWINGUP_APP_STORE_LOCALE={locale}']
+        test = base[:1]+['test-without-building']+base[1:]+[f'GROWINGUP_APP_STORE_LOCALE={locale}']
         run(test+['-resultBundlePath',str(folder/'UI.xcresult')],folder/'xcodebuild.log')
         run(['xcrun','xcresulttool','export','attachments','--path',str(folder/'UI.xcresult'),
              '--output-path',str(folder/'attachments')])

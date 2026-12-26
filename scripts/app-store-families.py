@@ -9,7 +9,6 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
-import subprocess
 import sys
 import time
 
@@ -17,8 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location('store_metadata', ROOT / 'scripts/app-store-metadata.py')
 m = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(m)
-APP_INPUTS = ('GrowingUp', 'Core', 'Widget', 'GrowingUpUITests', 'GrowingUp.xcodeproj',
-              'docs/app-store-demo-photos', 'marketing/fonts')
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -51,26 +48,19 @@ def read_sets(manifest, catalog, only_groups=None):
         capture = source['capture']
         if capture['device'] != entry['device'] or capture['runtime'] != entry['runtime']:
             raise ValueError('Manifest device/runtime differs from capture evidence')
-        if capture.get('workflow') == 'local-screenshot-only':
-            renderer = source.get('renderer', 'scripts/render-app-store-screenshots.py')
-            if source['renderer_sha256'] != digest(ROOT / renderer):
-                raise ValueError('Renderer changed after composition')
-            if source.get('base_renderer_sha256', digest(ROOT / 'scripts/render-app-store-screenshots.py')) != digest(ROOT / 'scripts/render-app-store-screenshots.py'):
-                raise ValueError('Shared renderer changed after composition')
-            for relative,sha in capture['capture_input_hashes'].items():
-                if digest(ROOT / relative) != sha:
-                    raise ValueError('App/photo input changed after native capture')
-            for locale,inputs in source['inputs'].items():
-                for name,sha in inputs.items():
-                    native = ROOT / 'marketing/app-store/native-captures' / entry['slug'] / locale / f'{name}.png'
-                    if digest(native) != sha:
-                        raise ValueError('Retained native source does not match composition')
-        else:
-            sha = capture['head_sha']
-            subprocess.run(['git','merge-base','--is-ancestor',sha,'HEAD'],cwd=ROOT,check=True,
-                           stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            subprocess.run(['git','diff','--quiet',sha,'HEAD','--',*APP_INPUTS],cwd=ROOT,check=True)
-            subprocess.run(['git','diff','--quiet','HEAD','--',*APP_INPUTS],cwd=ROOT,check=True)
+        renderer = source.get('renderer', 'scripts/render-app-store-screenshots.py')
+        if source['renderer_sha256'] != digest(ROOT / renderer):
+            raise ValueError('Renderer changed after composition')
+        if source.get('base_renderer_sha256', digest(ROOT / 'scripts/render-app-store-screenshots.py')) != digest(ROOT / 'scripts/render-app-store-screenshots.py'):
+            raise ValueError('Shared renderer changed after composition')
+        for relative,sha in capture['capture_input_hashes'].items():
+            if digest(ROOT / relative) != sha:
+                raise ValueError('App/photo input changed after native capture')
+        for locale,inputs in source['inputs'].items():
+            for name,sha in inputs.items():
+                native = ROOT / 'marketing/app-store/native-captures' / entry['slug'] / locale / f'{name}.png'
+                if digest(native) != sha:
+                    raise ValueError('Retained native source does not match composition')
         sets.append(entry | {'images':images})
     if len({s['group'] for s in sets}) != len(sets):
         raise ValueError('Duplicate target groups')

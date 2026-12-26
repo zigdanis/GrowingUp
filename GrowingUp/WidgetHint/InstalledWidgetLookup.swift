@@ -6,23 +6,6 @@ import WidgetKit
 enum InstalledWidgetLookup {
 	/// Whether a GrowingUp Home Screen widget of any size is installed; nil when WidgetKit can't say.
 	static func isHomeScreenWidgetInstalled() async -> Bool? {
-		await withCheckedContinuation { continuation in
-			WidgetCenter.shared.getCurrentConfigurations { result in
-				switch result {
-				case .success(let widgets):
-					continuation.resume(returning: widgets.contains { isHomeScreenWidget(kind: $0.kind, family: $0.family) })
-				case .failure:
-					continuation.resume(returning: nil)
-				}
-			}
-		}
-	}
-
-	static func isHomeScreenWidget(kind: String, family: WidgetFamily) -> Bool {
-		guard kind == Constants.homeScreenWidgetKind else { return false }
-		switch family {
-		case .systemSmall, .systemMedium, .systemLarge, .systemExtraLarge: return true
-		default: return false
-		}
+		try? await WidgetCenter.shared.currentConfigurations().contains { $0.kind == Constants.homeScreenWidgetKind }
 	}
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum UITestAppearance: String, Codable, CaseIterable {
+enum UITestAppearance: String, Codable {
 	case light
 	case dark
 

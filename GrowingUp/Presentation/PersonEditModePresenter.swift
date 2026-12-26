@@ -248,13 +248,10 @@ final class PersonEditModePresenter {
 		if isLoadedPhotoCurrent { return }
 		let loaded = await editor.loadFramingSource()
 		guard !Task.isCancelled, editor.selectedPhotoID == targetTimelineID else { return }
-		let isAnotherPhoto = loaded == nil || targetTimelineID != loadedTimelinePhotoID
 		photo = loaded
 		loadedTimelinePhotoID = loaded == nil ? nil : targetTimelineID
-		if isAnotherPhoto {
-			savedFraming = loaded.flatMap(geometry(of:)).map(framingOfSavedPicture(in:)) ?? .identity
-			restAtSavedFraming()
-		}
+		savedFraming = loaded.flatMap(geometry(of:)).map(framingOfSavedPicture(in:)) ?? .identity
+		gesture.rest(at: savedFraming)
 		guard loaded == nil else {
 			backdrop = nil
 			showsMonogram = false
@@ -275,7 +272,7 @@ final class PersonEditModePresenter {
 		guard isLoadedPhotoCurrent, let geometry = photo.flatMap(geometry(of:)) else { return }
 		savedFraming = framingOfSavedPicture(in: geometry)
 		guard wasReframed else {
-			restAtSavedFraming()
+			gesture.rest(at: savedFraming)
 			return
 		}
 		gesture.settle(in: geometry)
@@ -324,10 +321,6 @@ extension PersonEditModePresenter {
 	/// Puts the photo back as the viewer showed it.
 	func resetFraming() {
 		guard isLoadedPhotoCurrent else { return }
-		restAtSavedFraming()
-	}
-
-	private func restAtSavedFraming() {
 		gesture.rest(at: savedFraming)
 	}
 }

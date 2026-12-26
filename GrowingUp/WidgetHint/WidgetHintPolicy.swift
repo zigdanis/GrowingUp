@@ -8,12 +8,12 @@ import Foundation
 /// day and someone was visited in the viewer, so it is not part of the first look around. Days and visits are the ones
 /// the rating prompt counts (`ReviewPromptState`). It stays out of the way of the rating request, a birthday celebration
 /// and anything that went wrong, and it ends for good after a tap, ×, an installed widget, or ten launches without a tap.
-struct WidgetHintPolicy: Equatable {
-	var minimumActiveDays = 2
-	var minimumViewerVisits = 1
-	var maximumShownLaunches = 10
+struct WidgetHintPolicy {
+	let minimumActiveDays = 2
+	let minimumViewerVisits = 1
+	let maximumShownLaunches = 10
 	/// How long after a rating request the strip stays away, so the two never meet.
-	var quietAfterRatingRequest: TimeInterval = 86_400
+	let quietAfterRatingRequest: TimeInterval = 86_400
 
 	/// Whether the stored state and the use of the app allow the strip on this launch.
 	func allowsLaunch(_ state: WidgetHintState, usage: ReviewPromptState, now: Date) -> Bool {

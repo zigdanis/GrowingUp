@@ -15,9 +15,9 @@ stop_recording() {
   if [ -n "$RECORDER_PID" ]; then
     kill -INT "$RECORDER_PID" 2>/dev/null || true
     # An unresponsive simctl must not turn a 30-second recording failure into a 40-minute CI timeout.
-    for ((ATTEMPT = 0; ATTEMPT < ${RECORDER_STOP_SECONDS:-10} * 10; ATTEMPT++)); do
+    for ATTEMPT in {1..10}; do
       kill -0 "$RECORDER_PID" 2>/dev/null || break
-      sleep 0.1
+      sleep 1
     done
     kill -KILL "$RECORDER_PID" 2>/dev/null || true
     local RECORD_STATUS=0
@@ -38,10 +38,10 @@ xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 ${SIM_DISPLAY:+"--display=$
 RECORDER_PID=$!
 
 # Wait for simctl to attach before allowing the first app interaction.
-for ATTEMPT in {1..300}; do
+for ATTEMPT in {1..30}; do
   grep -q 'Recording started' "$ARTIFACT_DIR/recording.log" && break
   kill -0 "$RECORDER_PID" 2>/dev/null || { cat "$ARTIFACT_DIR/recording.log" >&2; exit 1; }
-  sleep 0.1
+  sleep 1
 done
 grep -q 'Recording started' "$ARTIFACT_DIR/recording.log" \
   || { echo 'Simulator video recording did not start within 30 seconds.' >&2; exit 1; }

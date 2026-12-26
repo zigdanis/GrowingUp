@@ -13,7 +13,7 @@ struct EditModePhoto: View {
 		ZStack {
 			if let photo = mode.photo, let geometry = mode.geometry(of: photo) {
 				Color.black
-				framed(photo, geometry: geometry)
+				geometry.placed(photo, framing: mode.framing)
 					// One element the size of the window, which stays put however far the photo is zoomed or moved.
 					.accessibilityElement(children: .ignore)
 					.accessibilityAddTraits(.isImage)
@@ -51,18 +51,6 @@ struct EditModePhoto: View {
 			onDoubleTap: { withAnimation(settle) { mode.resetFraming() } }
 		)
 		.accessibilityHidden(true)
-	}
-
-	private func framed(_ photo: UIImage, geometry: CropGeometry) -> some View {
-		let display = geometry.displaySize
-		return Image(uiImage: photo)
-			.resizable()
-			.frame(width: display.width, height: display.height)
-			.scaleEffect(mode.framing.scale)
-			.offset(mode.framing.offset)
-			// Offset zero is the aspect-fill the viewer shows, which the clamp assumes.
-			.frame(width: window.width, height: window.height)
-			.clipped()
 	}
 
 	/// The widget picture filling the window as the viewer's page fills it; the gestures leave it as it is.

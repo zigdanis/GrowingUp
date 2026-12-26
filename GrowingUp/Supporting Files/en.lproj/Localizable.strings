@@ -6,7 +6,7 @@
   Copyright © 2019-2026 Danis Ziganshin.
 */
 
-/* "Title for the button on new person screen" */
+/* Floating button of the mosaic */
 "Add person" = "Add person";
 
 /* Title for the person's name value */
@@ -18,40 +18,28 @@
 /* Title for the person's time of birth */
 "Time of birth" = "Time of birth";
 
-/* Title for the person's combined date and time of birth */
-"Birthday" = "Birthday";
-
-/* Title for Error Alerts */
-"Alert" = "Alert";
-
 /* Error title */
 "Error" = "Error";
 
-/* Cropping image screen's Cancel button title */
+/* Cancel button shared by many screens */
 "Cancel" = "Cancel";
-
-/* Cropping image screen's Use button title */
-"Use" = "Use";
 
 /* Title for Button (that deletes Person) on Edit Person Page */
 "Remove" = "Remove";
 
 /* MARK: Image capture flow (photo library & permissions) */
 
-/* Navigation title for the photo library grid */
+/* Photo menu item that opens the photo grid */
 "Photos" = "Photos";
 
 /* Source-menu action that opens the camera */
 "Camera" = "Camera";
 
-/* Control that returns to the image source menu */
+/* Closes the photo picker or the camera permission screen */
 "Back" = "Back";
 
 /* Control that opens the system photo picker */
 "All Photos" = "All Photos";
-
-/* Button that confirms the single selected photo */
-"Select photo" = "Select photo";
 
 /* Limited-access banner shown above the grid when the user granted access to a subset of photos */
 "You've allowed access to a limited set of photos." = "You've allowed access to a limited set of photos.";
@@ -142,7 +130,7 @@
 
 "Selected photo" = "Selected photo";
 
-/* Birthday indicator and countdown popover. */
+/* VoiceOver label of the birthday confetti */
 "Happy birthday!" = "Happy birthday!";
 
 /* Person page (overview) */

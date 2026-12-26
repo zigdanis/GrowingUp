@@ -17,3 +17,5 @@
 **Widget picture**: the round picture of a person on the widgets. It is framed from one photo and stands only while that photo is the person's latest; otherwise the widgets show the latest photo's portrait.
 
 **File export**: a file the app writes so the person can share or save it, either all their data or a preserved library. It belongs to the sheet that offers it and goes when that sheet closes.
+
+**Backup import**: a backup on its way into the library, from a picked file or iCloud: read, confirmed by the person, then restored. Its unpacked files belong to it and go when it fails, is turned down or is done.
