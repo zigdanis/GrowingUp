@@ -36,7 +36,7 @@ struct PreservedStoreArchiver {
 				files.append(copied)
 			}
 			guard files.contains(where: { $0.path == "Store/\(storeFileName)" }) else { throw CocoaError(.fileNoSuchFile) }
-			for source in photos.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+			for source in photos {
 				let destination = photosFolder.appendingPathComponent(source.lastPathComponent)
 				try FileManager.default.linkOrCopyItem(at: source, to: destination)
 				files.append(try ArchivedFile(at: destination, path: "Photos/\(source.lastPathComponent)"))

@@ -12,12 +12,9 @@ extension ICloudBackupService {
 	/// In Debug, `GROWINGUP_BACKUP=local` backs up to `Application Support/DebugBackups` on the device instead, so the
 	/// backup screens can be walked on a simulator without an iCloud account; `GROWINGUP_BACKUP=local-new-install` also
 	/// gives every launch a new install folder, so backups of earlier launches show as another device's, ready to restore.
-	static func live(
-		gateway: PeopleBackupGateway, analytics: AnalyticsGateway,
-		environment: [String: String] = ProcessInfo.processInfo.environment
-	) -> ICloudBackupService {
+	static func live(gateway: PeopleBackupGateway, analytics: AnalyticsGateway) -> ICloudBackupService {
 		#if DEBUG
-			if let mode = environment["GROWINGUP_BACKUP"], mode == "local" || mode == "local-new-install" {
+			if let mode = ProcessInfo.processInfo.environment["GROWINGUP_BACKUP"], mode == "local" || mode == "local-new-install" {
 				return local(gateway: gateway, analytics: analytics, isNewInstall: mode == "local-new-install")
 			}
 		#endif

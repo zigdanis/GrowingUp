@@ -7,8 +7,6 @@ extension FileManager {
 		do {
 			try linkItem(at: source, to: destination)
 		} catch {
-			// A link that failed half way must not stop the copy.
-			if fileExists(atPath: destination.path) { throw error }
 			try copyItem(at: source, to: destination)
 		}
 	}

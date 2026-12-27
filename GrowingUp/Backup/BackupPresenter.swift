@@ -24,8 +24,6 @@ final class BackupPresenter {
 	@ObservationIgnored private let exportSession: FileExportSession
 	/// "Import from file" and the restores from iCloud, from the pick to the removal of the unpacked files.
 	@ObservationIgnored private let importSession: BackupImportSession
-	/// The restore under way, which tests wait for.
-	@ObservationIgnored private(set) var restoreTask: Task<Void, Never>?
 
 	init(
 		gateway: PeopleBackupGateway?, iCloud: ICloudBackupService? = nil, archive: BackupArchive = .temporary,
@@ -66,7 +64,9 @@ final class BackupPresenter {
 		let archive = archive
 		var peopleCount = 0
 		let result = await exportSession.run {
-			let snapshot = try await gateway.snapshot(createdAt: createdAt, appVersion: Self.appVersion, deviceModel: Self.deviceModel)
+			// The kind of device, never its name, which is personal.
+			let snapshot = try await gateway.snapshot(
+				createdAt: createdAt, appVersion: AppVersion.current.display, deviceModel: UIDevice.current.model)
 			peopleCount = snapshot.document.people.count
 			return try await Task.detached(priority: .userInitiated) { try archive.export(snapshot) }.value
 		}
@@ -172,9 +172,7 @@ final class BackupPresenter {
 			alert = .restoreFailed
 			return nil
 		}
-		let task = importSession.restore { await self.restore(pending, with: gateway) }
-		restoreTask = task
-		return task
+		return importSession.restore { await self.restore(pending, with: gateway) }
 	}
 
 	private func restore(_ pending: PendingRestore, with gateway: PeopleBackupGateway) async {
@@ -209,10 +207,4 @@ final class BackupPresenter {
 		exportSession.abandon()
 		importSession.abandon()
 	}
-
-	/// The version and build that writes a backup, such as `3.2 (50)`.
-	static var appVersion: String { AppVersion.current.display }
-
-	/// The kind of device, such as `iPhone` or `iPad`; never its name.
-	static var deviceModel: String { UIDevice.current.model }
 }

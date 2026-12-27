@@ -33,7 +33,7 @@ struct BackupArchive: Sendable {
 			var added = Set<String>()
 			for photo in snapshot.document.photos where added.insert(photo.file).inserted {
 				guard let source = snapshot.photoSources[photo.file] else { throw CocoaError(.fileNoSuchFile) }
-				total += try Self.size(of: source)
+				total += UInt64(photo.size)
 				guard total <= maximumSize else { throw BackupError.tooLarge }
 				// Photos are compressed already; storing them keeps the export quick.
 				try archive.addEntry(with: BackupFolder.photosFolderName + "/" + photo.file, fileURL: source, compressionMethod: .none)
@@ -62,15 +62,13 @@ struct BackupArchive: Sendable {
 			document.uncompressedSize <= UInt64(BackupCodec.maximumDocumentSize)
 		else { throw BackupError.notABackup }
 		let prefix = String(document.path.dropLast(BackupFolder.documentName.count))
-		let taken = entries.filter { entry in
-			guard entry.path.hasPrefix(prefix), let relative = Self.relativePath(of: entry.path) else { return false }
-			return String(entry.path.dropFirst(prefix.count)) == relative
-		}
 		// The sizes a zip declares can lie: what is written is counted as it is unpacked.
 		let maximumSize = try freeSpace(folder) / 2
 		var total: UInt64 = 0
-		for entry in taken {
-			guard let relative = Self.relativePath(of: entry.path) else { continue }
+		for entry in entries {
+			guard entry.path.hasPrefix(prefix), let relative = Self.relativePath(of: entry.path),
+				entry.path.dropFirst(prefix.count) == relative
+			else { continue }
 			// Every entry, the document too, fits in what is left, so the total never passes the limit.
 			let remaining = maximumSize - total
 			let documentLimit = UInt64(BackupCodec.maximumDocumentSize)
@@ -88,12 +86,6 @@ struct BackupArchive: Sendable {
 		if let important = values.volumeAvailableCapacityForImportantUsage { return UInt64(max(0, important)) }
 		// Without a reading the volume does not bound the backup; a full disk still fails the write itself.
 		return values.volumeAvailableCapacity.map { UInt64(max(0, $0)) } ?? .max
-	}
-
-	private static func size(of url: URL) throws -> UInt64 {
-		let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-		guard let size = attributes[.size] as? NSNumber else { throw CocoaError(.fileReadUnknown) }
-		return size.uint64Value
 	}
 
 	/// Unpacks `entry` into a new file at `destination`, failing with `overflow` as soon as it grows beyond `limit` bytes,

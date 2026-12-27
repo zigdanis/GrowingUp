@@ -9,15 +9,10 @@ struct ArchivedFile: Codable, Equatable {
 	/// The SHA-256 of the file's bytes, in lowercase hexadecimal.
 	let sha256: String
 
-	init(path: String, size: Int, sha256: String) {
-		self.path = path
-		self.size = size
-		self.sha256 = sha256
-	}
-
 	init(at url: URL, path: String) throws {
-		let size = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int
-		self.init(path: path, size: size ?? 0, sha256: try Self.digest(of: url))
+		self.path = path
+		size = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int ?? 0
+		sha256 = try Self.digest(of: url)
 	}
 
 	/// Reads the file a megabyte at a time, so a large photo never sits in memory whole.

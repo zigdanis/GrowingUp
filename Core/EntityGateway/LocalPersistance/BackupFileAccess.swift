@@ -10,14 +10,9 @@ public struct BackupFileAccess: Sendable {
 	/// Coordinated, for the app's iCloud container.
 	public static let iCloud = BackupFileAccess(usesFileCoordination: true)
 
-	public let usesFileCoordination: Bool
+	let usesFileCoordination: Bool
 	/// How long a read may wait for iCloud to download a file before it fails: without a network it would wait for good.
-	public let readTimeout: TimeInterval
-
-	public init(usesFileCoordination: Bool, readTimeout: TimeInterval = 30) {
-		self.usesFileCoordination = usesFileCoordination
-		self.readTimeout = readTimeout
-	}
+	private static let readTimeout: TimeInterval = 30
 
 	/// Whether there is a file at `url`, downloaded or not.
 	func exists(_ url: URL) -> Bool {
@@ -58,7 +53,7 @@ public struct BackupFileAccess: Sendable {
 		try? FileManager.default.startDownloadingUbiquitousItem(at: url)
 		let coordinator = NSFileCoordinator(filePresenter: nil)
 		let timeout = DispatchWorkItem { coordinator.cancel() }
-		DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + readTimeout, execute: timeout)
+		DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + Self.readTimeout, execute: timeout)
 		defer { timeout.cancel() }
 		var coordinationError: NSError?
 		var result: Result<Value, Error> = .failure(CocoaError(.fileReadUnknown))
