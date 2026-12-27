@@ -37,10 +37,11 @@ struct PhotoThumbnailCell: View {
 		.accessibilityIdentifier("photo.thumbnail")
 		.task(id: asset.id) {
 			let pixels = side * displayScale
-			image = await viewModel.thumbnail(
-				for: asset,
-				targetSize: CGSize(width: pixels, height: pixels)
-			)
+			let targetSize = CGSize(width: pixels, height: pixels)
+			for await thumbnail in viewModel.thumbnails(for: asset, targetSize: targetSize) {
+				// A cell back on screen keeps its image until a sharp one arrives.
+				if image == nil || !thumbnail.isDegraded { image = thumbnail.image }
+			}
 		}
 	}
 }
