@@ -3618,7 +3618,7 @@
 			repositoryURL = "https://github.com/PostHog/posthog-ios";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 4.1.1;
+				minimumVersion = 4.7.0;
 			};
 		};
 		A7A100000000000000000036 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
@@ -3626,7 +3626,7 @@
 			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 9.36.0;
+				minimumVersion = 9.38.0;
 			};
 		};
 		C4E1B0A0000000000000A001 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
