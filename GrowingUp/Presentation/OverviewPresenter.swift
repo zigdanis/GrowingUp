@@ -10,16 +10,8 @@ final class OverviewPresenter {
 	private(set) var activePhotoID: UUID?
 	/// Whether no photo of the person loads, so the page shows their monogram, as their tile does.
 	private(set) var showsMonogram = false
-	/// The milestone age shown in large type; minutes are its finest unit, so only `tickerText` changes every second.
-	private(set) var summary: AgeSummary?
-	/// "and 3 months" under the milestone, or "Turns 6 years old today 🎂" on a birthday; `nil` without a second unit.
-	private(set) var secondaryText: String?
-	/// The exact remainder, such as "12 days · 04:07:33".
-	private(set) var tickerText = ""
-	/// The next birthday, such as "Birthday in 14 days"; empty when birthday tracking is disabled.
-	private(set) var birthdayText = ""
-	/// The age and next birthday as one spoken phrase, such as "5 years and 3 months, Birthday in 12 days".
-	private(set) var accessibilityAge = ""
+	/// What the page says about the age; nil until the first tick.
+	private var text: PersonPageText?
 	private(set) var celebrationID = 0
 	private var wasCelebrating = false
 	/// The person on the chosen day; nil in the present.
@@ -37,6 +29,11 @@ final class OverviewPresenter {
 		self.locale = locale
 	}
 
+	var summary: AgeSummary? { text?.summary }
+	var secondaryText: String? { text?.secondaryText }
+	var tickerText: String { text?.tickerText ?? "" }
+	var birthdayText: String { text?.birthdayText ?? "" }
+	var accessibilityAge: String { text?.accessibilityAge ?? "" }
 	var primaryValue: String { summary?.localizedPrimaryValue(locale: locale) ?? "" }
 	var primaryUnit: String { summary?.localizedPrimaryUnit(locale: locale) ?? "" }
 
@@ -87,22 +84,19 @@ final class OverviewPresenter {
 
 	func tick(person: Person, now: Date, referenceDay: CalendarDay? = nil, today: CalendarDay = .today(), isSelected: Bool = false) {
 		guard let referenceDay else {
-			let status = BirthdayStatus(birthday: person.birthday, now: now, calendar: calendar)
 			shown = nil
-			tickLive(person: person, now: now, status: status, isSelected: isSelected)
+			celebrateIfNeeded(person: person, now: now, isSelected: isSelected)
+			text = PersonPageText(person, now: now, calendar: calendar, locale: locale)
 			return
 		}
 		let shown = PersonOnDay(person: person, day: referenceDay, calendar: calendar)
 		self.shown = shown
 		wasCelebrating = false
-		if shown.isUnborn {
-			updateBeforeBirth(shown)
-		} else {
-			updateAge(shown, today: today)
-		}
+		text = PersonPageText(shown, today: today, locale: locale)
 	}
 
-	private func tickLive(person: Person, now: Date, status: BirthdayStatus, isSelected: Bool) {
+	private func celebrateIfNeeded(person: Person, now: Date, isSelected: Bool) {
+		let status = BirthdayStatus(birthday: person.birthday, now: now, calendar: calendar)
 		// A visible birthday starts a new celebration on every page arrival, at midnight, and when the person's
 		// celebrations are turned back on. People who opted out get neither the countdown nor confetti.
 		let isCelebrating = isSelected && status.isToday && person.celebratesBirthdays
@@ -110,77 +104,6 @@ final class OverviewPresenter {
 			celebrationID += 1
 		}
 		wasCelebrating = isCelebrating
-		updateAge(person: person, now: now, status: status)
-	}
-
-	/// Derives the milestone age, its ticker and the next-birthday line in the presenter's calendar and locale.
-	private func updateAge(person: Person, now: Date, status: BirthdayStatus) {
-		let summary = AgeSummary(birthday: person.birthday, now: now, finestUnit: .minutes, calendar: calendar)
-		self.summary = summary
-		tickerText = AgeTicker.text(birthday: person.birthday, now: now, summary: summary, calendar: calendar, locale: locale)
-		birthdayText = person.celebratesBirthdays ? BirthdayCountdown.text(for: status, locale: locale) : ""
-		let age = summary.primary.localizedString(locale: locale)
-		// The day someone is born is not a birthday they turn an age on.
-		let turning = calendar.component(.year, from: status.date) - calendar.component(.year, from: person.birthday)
-		if status.isToday, turning > 0 {
-			let years = AgeUnitValue(value: turning, unit: .years).localizedString(locale: locale)
-			let turns = String(localized: "Turns \(years) today 🎂", locale: locale)
-			secondaryText = turns
-			accessibilityAge = "\(age), \(turns)"
-		} else {
-			let secondary = andSecondary(summary)
-			secondaryText = secondary
-			accessibilityAge = [age, secondary].compactMap { $0 }.joined(separator: " ")
-			if person.celebratesBirthdays { accessibilityAge += ", \(birthdayText)" }
-		}
-	}
-
-	private func updateBeforeBirth(_ shown: PersonOnDay) {
-		let summary = shown.summary
-		self.summary = summary
-		secondaryText = andSecondary(summary)
-		tickerText = TimeTravelFormat.onDate(shown.day, locale: locale, calendar: calendar)
-		birthdayText = ""
-		accessibilityAge = "\(String(localized: "born in \(summary.localizedCompact(locale: locale))", locale: locale)), \(tickerText)"
-	}
-
-	private func updateAge(_ shown: PersonOnDay, today: CalendarDay) {
-		let day = shown.day
-		let birthday = shown.person.birthday
-		let end = day.endOfDay(in: calendar)
-		let summary = shown.summary
-		self.summary = summary
-		birthdayText = ""
-		let date = TimeTravelFormat.onDate(day, locale: locale, calendar: calendar)
-		if let phrase = shown.milestone.map({ milestoneText($0, isPast: day < today) }) {
-			secondaryText = phrase
-			tickerText = date
-			accessibilityAge = "\(phrase), \(date)"
-		} else {
-			secondaryText = andSecondary(summary)
-			let finestShown = summary.secondary?.unit ?? summary.primary.unit
-			let remaining = AgeCalculator.ageComponents(from: birthday, to: end, calendar: calendar).day ?? 0
-			let days = finestShown > .days ? AgeUnitValue(value: remaining, unit: .days).localizedString(locale: locale) : nil
-			tickerText = [days, date].compactMap { $0 }.joined(separator: " · ")
-			let age = [summary.primary.localizedString(locale: locale), secondaryText].compactMap { $0 }.joined(separator: " ")
-			accessibilityAge = "\(age), \(date)"
-		}
-	}
-
-	/// The line naming a day of birth or a birthday, which has passed or is still ahead.
-	private func milestoneText(_ milestone: PersonOnDay.Milestone, isPast: Bool) -> String {
-		switch milestone {
-		case .dayOfBirth:
-			return String(localized: "Day of birth 🎂", locale: locale)
-		case .birthday(let years):
-			let age = AgeUnitValue(value: years, unit: .years).localizedString(locale: locale)
-			return isPast ? String(localized: "Turned \(age) 🎂", locale: locale) : String(localized: "Turns \(age) 🎂", locale: locale)
-		}
-	}
-
-	/// The finer part of an age, such as "and 3 months".
-	private func andSecondary(_ summary: AgeSummary) -> String? {
-		summary.localizedSecondary(locale: locale).map { String(localized: "and \($0)", locale: locale) }
 	}
 
 	/// When the shown photo was taken: its age while it is from later than the shown day, its date otherwise.
