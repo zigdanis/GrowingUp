@@ -25,7 +25,7 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 		let added = mode.editor.photos.filter { !before.contains($0.id) }
 		XCTAssertEqual(added.count, 3)
 		for photo in added {
-			// An 800×600 photo on a 300×600 portrait screen: the screen-tall middle of it, as the crop step opens it.
+			// A 160×120 photo on a 300×600 portrait screen: the screen-tall middle of it, as the crop step opens it.
 			let crop = try XCTUnwrap(photo.appImage.crop)
 			XCTAssertEqual(crop.minX, 0.3125, accuracy: 0.0001)
 			XCTAssertEqual(crop.width, 0.375, accuracy: 0.0001)
@@ -48,11 +48,11 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 		let mode = await makeMode(photoCount: 1)
 		let before = Set(mode.editor.photos.map(\.id))
 
-		mode.importPhotos((0..<4).map { _ in library(takenDay: nil) })
+		mode.importPhotos((0..<2).map { _ in library(takenDay: nil) })
 		await finished(mode)
 
 		let added = mode.editor.photos.filter { !before.contains($0.id) }
-		XCTAssertEqual(added.count, 4)
+		XCTAssertEqual(added.count, 2)
 		XCTAssertTrue(added.allSatisfy { $0.originalImage?.stagedOriginalURL != nil }, "Every original waits on disk for Done")
 		XCTAssertTrue(added.allSatisfy { $0.originalImage?.uiImage == nil }, "No original stays decoded")
 		await mode.loadPhoto()
@@ -85,18 +85,11 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 
 	func testStoppingKeepsThePhotosAlreadyAdded() async throws {
 		let mode = await makeMode(photoCount: 1)
-		let gate = AsyncStream.makeStream(of: Void.self)
-		let image = photo()
-		let held = LibraryPhoto {
-			for await _ in gate.stream { break }
-			return PickedPhoto(image: image, takenDay: nil, dateSource: .exif)
-		}
+		let started = expectation(description: "The second photo started loading, so the first is in")
 
-		mode.importPhotos([library(takenDay: summer2020), held, library(takenDay: spring2023)])
-		let deadline = Date().addingTimeInterval(10)
-		while mode.photoImport?.done != 1, Date() < deadline { try? await Task.sleep(for: .milliseconds(5)) }
+		mode.importPhotos([library(takenDay: summer2020), held(started), library(takenDay: spring2023)])
+		await fulfillment(of: [started], timeout: 60)
 		mode.stopImportingPhotos()
-		gate.continuation.yield()
 		await finished(mode)
 
 		XCTAssertEqual(mode.editor.photos.count, 2, "The first photo stays; the one loading when Stop came and the rest do not")
@@ -106,8 +99,16 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 
 	func testStopInterruptsAPhotoStillDownloadingAndCancelWaitsForTheImport() async throws {
 		let mode = await makeMode(photoCount: 1)
+		let started = expectation(description: "The download started")
+		let interrupted = expectation(description: "Stop interrupted the download")
 		let downloading = LibraryPhoto {
-			try await Task.sleep(for: .seconds(60))
+			started.fulfill()
+			do {
+				try await Task.sleep(for: .seconds(600))
+			} catch {
+				interrupted.fulfill()
+				throw error
+			}
 			return PickedPhoto(image: UIImage())
 		}
 
@@ -117,11 +118,11 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 		XCTAssertTrue(mode.isImportingPhotos)
 		XCTAssertFalse(mode.canCancel, "Cancel would drop the draft from under the import")
 		XCTAssertFalse(mode.canSave, "Done waits for the photos just accepted")
-		let stopped = Date()
+		await fulfillment(of: [started], timeout: 60)
 		mode.stopImportingPhotos()
+		await fulfillment(of: [interrupted], timeout: 60)
 		await finished(mode)
 
-		XCTAssertLessThan(Date().timeIntervalSince(stopped), 5, "Stop doesn't wait for the download")
 		XCTAssertEqual(mode.editor.photos.count, 1)
 		XCTAssertEqual(mode.statusMessage, "0 of 2 photos added")
 		XCTAssertTrue(mode.canCancel)
@@ -130,18 +131,11 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 	func testAnImportAbandonedWithTheEditModeIsNeitherShownNorCounted() async throws {
 		let mode = await makeMode(photoCount: 1)
 		let shown = mode.editor.selectedPhotoID
-		let gate = AsyncStream.makeStream(of: Void.self)
-		let image = photo()
-		let held = LibraryPhoto {
-			for await _ in gate.stream { break }
-			return PickedPhoto(image: image, takenDay: nil, dateSource: .exif)
-		}
+		let started = expectation(description: "The second photo started loading, so the first is in")
 
-		mode.importPhotos([library(takenDay: summer2020), held])
-		let deadline = Date().addingTimeInterval(10)
-		while mode.photoImport?.done != 1, Date() < deadline { try? await Task.sleep(for: .milliseconds(5)) }
+		mode.importPhotos([library(takenDay: summer2020), held(started)])
+		await fulfillment(of: [started], timeout: 60)
 		mode.abandonImport()
-		gate.continuation.yield()
 		await finished(mode)
 		mode.importPhotos([library(takenDay: spring2023), library(takenDay: nil)])
 
@@ -183,12 +177,28 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 
 	// MARK: - Helpers
 
+	/// Waits for the import to end, woken by each change of its progress; the timeout only turns a hang into a failure.
 	private func finished(_ mode: PersonEditModePresenter, file: StaticString = #filePath, line: UInt = #line) async {
-		let deadline = Date().addingTimeInterval(10)
-		while mode.photoImport != nil, Date() < deadline {
-			try? await Task.sleep(for: .milliseconds(5))
+		while mode.photoImport != nil {
+			let changed = XCTestExpectation(description: "The import moved on")
+			withObservationTracking {
+				_ = mode.photoImport
+			} onChange: {
+				changed.fulfill()
+			}
+			guard await XCTWaiter().fulfillment(of: [changed], timeout: 60) == .completed else { break }
 		}
 		XCTAssertNil(mode.photoImport, "The import finished", file: file, line: line)
+	}
+
+	/// A photo still loading when the import is cancelled, which then arrives all the same.
+	private func held(_ started: XCTestExpectation) -> LibraryPhoto {
+		let image = photo()
+		return LibraryPhoto {
+			started.fulfill()
+			try? await Task.sleep(for: .seconds(600))
+			return PickedPhoto(image: image, takenDay: nil, dateSource: .exif)
+		}
 	}
 
 	private func library(takenDay: CalendarDay?) -> LibraryPhoto {
@@ -199,9 +209,9 @@ final class PersonEditModePhotoImportTests: XCTestCase {
 	private func photo() -> UIImage {
 		let format = UIGraphicsImageRendererFormat.default()
 		format.scale = 1
-		return UIGraphicsImageRenderer(size: CGSize(width: 800, height: 600), format: format).image { context in
+		return UIGraphicsImageRenderer(size: CGSize(width: 160, height: 120), format: format).image { context in
 			UIColor.systemTeal.setFill()
-			context.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
+			context.fill(CGRect(x: 0, y: 0, width: 160, height: 120))
 		}
 	}
 

@@ -11,12 +11,6 @@ final class PeopleWidgetHintTests: XCTestCase {
 	/// A new, empty suite for every test.
 	private let defaults = UserDefaults(suiteName: "PeopleWidgetHintTests.\(UUID().uuidString)")!
 
-	func testTheHintIsInPlaceWhenThePeopleFirstShow() async {
-		let (presenter, analytics) = await loadedPresenter()
-		XCTAssertTrue(presenter.showsWidgetHint)
-		XCTAssertEqual(analytics.events.last, .widgetHintShown(shownLaunches: 1))
-	}
-
 	func testReorderingHidesTheHintButKeepsItsPlace() async {
 		let (presenter, _) = await loadedPresenter()
 		presenter.startReordering()

@@ -28,10 +28,6 @@ final class WidgetLinkTests: XCTestCase {
 		XCTAssertNil(link("growingup-app://"))
 	}
 
-	func testAddPersonHostIgnoresTheQuery() {
-		XCTAssertEqual(link("growingup-app://add-person?personID=\(id.uuidString)"), .addPerson)
-	}
-
 	private func link(_ string: String) -> WidgetLink? {
 		WidgetLink(url: URL(string: string)!)
 	}

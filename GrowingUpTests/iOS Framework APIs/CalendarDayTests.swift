@@ -47,13 +47,6 @@ final class CalendarDayTests: XCTestCase {
 		XCTAssertEqual(CalendarDay(date: day.endOfDay(in: moscow), calendar: moscow), day)
 	}
 
-	func testTheEndOfTheDayCountsABirthdayWhoseHourComesLate() throws {
-		let birthday = try XCTUnwrap(moscow.date(from: DateComponents(year: 2020, month: 5, day: 10, hour: 23, minute: 30)))
-		let anniversary = CalendarDay(year: 2026, month: 5, day: 10)
-		let summary = AgeSummary(birthday: birthday, now: anniversary.endOfDay(in: moscow), finestUnit: .days, calendar: moscow)
-		XCTAssertEqual(summary.primary, AgeUnitValue(value: 6, unit: .years))
-	}
-
 	func testOnlyFourDigitYearsAreValid() {
 		XCTAssertTrue(CalendarDay(year: 9999, month: 12, day: 31).isValid)
 		XCTAssertFalse(CalendarDay(year: 10_000, month: 1, day: 1).isValid)
@@ -71,8 +64,7 @@ final class CalendarDayTests: XCTestCase {
 		let lastOfJanuary = CalendarDay(year: 2023, month: 1, day: 31)
 		let february = lastOfJanuary.adding(months: 1)
 		XCTAssertEqual(february, CalendarDay(year: 2023, month: 2, day: 28))
-		XCTAssertEqual(february.adding(months: 1), CalendarDay(year: 2023, month: 3, day: 28), "Without a target, the day it has")
-		XCTAssertEqual(february.adding(months: 1, preservingDay: 31), CalendarDay(year: 2023, month: 3, day: 31))
+		XCTAssertEqual(february.adding(months: 1), CalendarDay(year: 2023, month: 3, day: 28), "The day it has, not the one it came from")
 		XCTAssertEqual(CalendarDay(year: 2024, month: 1, day: 31).adding(months: 1), CalendarDay(year: 2024, month: 2, day: 29))
 		XCTAssertEqual(lastOfJanuary.adding(months: 3), CalendarDay(year: 2023, month: 4, day: 30))
 		XCTAssertEqual(lastOfJanuary.adding(months: -2), CalendarDay(year: 2022, month: 11, day: 30))

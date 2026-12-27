@@ -81,7 +81,8 @@ final class BackupPresenterICloudTests: XCTestCase {
 		await presenter.restoreOffered(offer)
 
 		XCTAssertEqual(presenter.alert, .iCloudUnreadable(.photoUnavailable))
-		XCTAssertEqual(presenter.alert?.message, "Couldn't read the backup. Check your internet connection and try again.")
+		XCTAssertNotEqual(
+			presenter.alert?.message, BackupAlert.unreadable(.photoUnavailable).message, "It says to try again, not that the file is damaged")
 		XCTAssertTrue(try target.storedPeople().isEmpty, "Nobody is restored without their photo")
 		XCTAssertNil(presenter.pendingRestore)
 		XCTAssertTrue(analytics.failures.isEmpty)

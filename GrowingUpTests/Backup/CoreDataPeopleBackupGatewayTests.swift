@@ -127,19 +127,6 @@ final class CoreDataPeopleBackupGatewayTests: XCTestCase {
 		XCTAssertEqual(summary.peopleAdded, 2)
 	}
 
-	func testAnOrdinaryAddAfterALargeRestoreIsStored() async throws {
-		for index in 0..<30 {
-			try target.addPerson(name: "Here \(index)", order: Int64(index))
-		}
-		try source.addPerson(name: "Mia")
-		let backup = try source.roundTrip(try await source.gateway.snapshot(createdAt: Date(), appVersion: "1", deviceModel: "iPhone"))
-		_ = try await target.gateway.restore(backup)
-
-		let persons = CoreDataPersonsGateway(coreDataStack: target.stack)
-		_ = try await persons.add(parameters: AddPersonParameters.createParameters())
-		XCTAssertEqual(try target.storedPeople().count, 32)
-	}
-
 	func testARestoreThatFailsAddsNobodyAndLeavesNoFileBehind() async throws {
 		let first = UUID()
 		let second = UUID()

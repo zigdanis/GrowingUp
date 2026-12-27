@@ -8,8 +8,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 ENTRY = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;', re.MULTILINE)
-TABLES = sorted(p for p in ROOT.glob("*/**/en.lproj/*.strings") if ".git" not in p.parts)
-PLURAL_TABLES = sorted(p for p in ROOT.glob("*/**/en.lproj/*.stringsdict") if ".git" not in p.parts)
+TARGETS = ("GrowingUp", "Core", "Widget")
+TABLES = sorted(p for target in TARGETS for p in (ROOT / target).glob("**/en.lproj/*.strings"))
+PLURAL_TABLES = sorted(p for target in TARGETS for p in (ROOT / target).glob("**/en.lproj/*.stringsdict"))
 
 
 def entries(path):
@@ -18,10 +19,8 @@ def entries(path):
 
 
 class StringsParityTests(unittest.TestCase):
-    def test_tables_exist(self):
-        self.assertGreaterEqual(len(TABLES), 6)
-
     def test_russian_tables_have_the_english_keys(self):
+        self.assertGreaterEqual(len(TABLES), 6)
         for english in TABLES:
             russian = english.parent.parent / "ru.lproj" / english.name
             with self.subTest(table=str(english.relative_to(ROOT))):

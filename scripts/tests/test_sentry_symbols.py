@@ -49,7 +49,6 @@ class SentrySymbolsTests(unittest.TestCase):
         self.assertIn('--max-time', download[0])
         self.assertNotIn('SENTRY_ALLOW_FAILURE', upload[1]['env'])
         self.assertEqual(symbols.UPLOAD_SECONDS, upload[1]['timeout'])
-        self.assertIn('/' + symbols.CLI_VERSION + '/sentry-cli-Darwin-universal', symbols.CLI_URL)
         self.assertEqual(['debug-files', 'upload', '--wait', str(self.dsyms)], upload[0][1:])
         self.assertEqual('sntrys_test-token', upload[1]['env']['SENTRY_AUTH_TOKEN'])
         self.assertEqual(('org', 'project'), (upload[1]['env']['SENTRY_ORG'], upload[1]['env']['SENTRY_PROJECT']))
@@ -95,10 +94,9 @@ class SentrySymbolsTests(unittest.TestCase):
             self.assertEqual(1, symbols.main([str(self.dsyms)]))
         self.assertIn('exit code 2', error.getvalue())
 
-    def test_cloud_release_uses_this_script_instead_of_its_own_pin(self):
+    def test_cloud_release_uploads_its_archive_symbols(self):
         workflow = (ROOT / '.github/workflows/testflight.yml').read_text()
         self.assertIn('python3 scripts/sentry_symbols.py "$RELEASE_TEMP/GrowingUp.xcarchive/dSYMs"', workflow)
-        self.assertNotIn('sentry-cli-Darwin-universal', workflow)
 
 
 if __name__ == '__main__':

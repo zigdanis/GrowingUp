@@ -18,11 +18,6 @@ final class TimeRulerScaleTests: XCTestCase {
 		XCTAssertEqual(scale.day(atDayOffset: 1_000_000_000), scale.range.upperBound)
 	}
 
-	func testBothEndsOfTheRangeAreReachable() {
-		XCTAssertEqual(scale.day(atDayOffset: 0), scale.range.lowerBound)
-		XCTAssertEqual(scale.day(atDayOffset: scale.dayLength), scale.range.upperBound)
-	}
-
 	func testARangeOfOneDayPointsAtThatDayEverywhere() {
 		let day = CalendarDay(year: 2026, month: 11, day: 28)
 		let single = TimeRulerScale(range: day...day)

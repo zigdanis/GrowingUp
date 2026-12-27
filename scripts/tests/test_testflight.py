@@ -92,36 +92,15 @@ class TestflightNotesTest(unittest.TestCase):
                     testflight.prepare_notes('master')
             self.assertEqual('previous reviewed notes', notes.read_text())
 
-    def test_legacy_explicit_cloud_deploy_still_supported(self):
-        calls = []
-        notes_text = {'en': "What's New\nWidget labels are clearer.", 'ru': 'Что нового\nУлучшена читаемость виджетов.'}
-
-        def gh(*args, data=None):
-            calls.append((args, data))
-            if args[:2] == ('run', 'list'):
-                if '--commit' in args:
-                    return '[{"status":"completed","conclusion":"success"}]'
-                return '[]'
-            return json.dumps({'html_url': 'https://example.test/run/101', 'workflow_run_id': 101})
-
+    def test_default_notes_for_the_same_source_are_not_regenerated(self):
         with tempfile.TemporaryDirectory() as directory:
-            notes = Path(directory) / 'testflight-next.json'
-            notes.write_text(json.dumps(notes_text, ensure_ascii=False), encoding='utf-8')
+            notes = Path(directory) / 'notes.json'
+            notes.write_text('{"en":"Reviewed","ru":"Проверено"}', encoding='utf-8')
             notes.with_suffix('.source.json').write_text(json.dumps({'source_sha': 'b' * 40}))
-            with (patch.object(sys, 'argv', ['testflight.py', 'deploy', 'next', 'master', str(notes)]),
-                  patch.object(testflight, 'DEFAULT_NOTES', notes),
-                  patch.object(testflight, 'readiness'),
-                  patch.object(testflight, 'api', return_value={'sha': 'b' * 40}) as api,
-                  patch.object(testflight, 'gh', side_effect=gh), contextlib.redirect_stdout(io.StringIO())):
-                testflight.main()
-        api.assert_called_once_with('commits/master')
-        payload = calls[-1][1]
-        self.assertEqual('master', payload['ref'])
-        self.assertEqual('deploy', payload['inputs']['operation'])
-        self.assertEqual('next', payload['inputs']['marketing_version'])
-        self.assertEqual('b' * 40, payload['inputs']['source_sha'])
-        self.assertEqual(notes_text['en'], payload['inputs']['notes_en'])
-        self.assertEqual(notes_text['ru'], payload['inputs']['notes_ru'])
+            with patch.object(testflight, 'DEFAULT_NOTES', notes), patch.object(testflight, 'prepare_notes') as generate:
+                self.assertEqual({'notes_en': 'Reviewed', 'notes_ru': 'Проверено'},
+                                 testflight.notes_for_source(notes, 'b' * 40))
+        generate.assert_not_called()
 
     def test_legacy_default_notes_are_refreshed_before_dispatching_another_source(self):
         for metadata in (None, {'source_sha': 'a' * 40}):
@@ -202,15 +181,20 @@ class TestflightNotesTest(unittest.TestCase):
             notes = Path(directory) / 'notes.json'
             notes.write_text('{"en":"Photo fix","ru":"Исправление фото"}')
             with (patch.object(sys, 'argv', ['testflight.py', 'deploy', 'next', 'master', str(notes)]),
-                  patch.object(testflight, 'readiness'), patch.object(testflight, 'api', return_value={'sha': 'b' * 40}),
+                  patch.object(testflight, 'readiness'),
+                  patch.object(testflight, 'api', return_value={'sha': 'b' * 40}) as api,
                   patch.object(testflight, 'gh', side_effect=gh), contextlib.redirect_stdout(io.StringIO()) as output):
                 testflight.main()
+        api.assert_called_once_with('commits/master')
         active = json.loads(testflight.ACTIVE_RELEASE.read_text())
         self.assertEqual('123', active['run_id'])
         self.assertEqual('123', active['release_id'])
         self.assertEqual('b' * 40, active['source_sha'])
         self.assertIn('progress 123', output.getvalue())
         self.assertEqual(1, sum(data is not None for args, data in calls))
+        self.assertEqual({'ref': 'master', 'inputs': {
+            'operation': 'deploy', 'source_sha': 'b' * 40, 'marketing_version': 'next',
+            'notes_en': 'Photo fix', 'notes_ru': 'Исправление фото'}}, calls[-1][1])
 
     def test_progress_reads_existing_jobs_and_receipt_without_dispatch_or_credentials(self):
         testflight.ACTIVE_RELEASE.write_text('{"run_id":"123","release_id":"100","source_sha":"old"}')

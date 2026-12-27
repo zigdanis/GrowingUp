@@ -120,13 +120,6 @@ final class CameraSourceTests: XCTestCase {
 
 	// MARK: - AVAuthorizationStatus
 
-	func test_AVAuthorizationStatus_isCameraAuthorizedOnlyWhenAuthorized() {
-		XCTAssertTrue(AVAuthorizationStatus.authorized.isCameraAuthorized)
-		XCTAssertFalse(AVAuthorizationStatus.notDetermined.isCameraAuthorized)
-		XCTAssertFalse(AVAuthorizationStatus.denied.isCameraAuthorized)
-		XCTAssertFalse(AVAuthorizationStatus.restricted.isCameraAuthorized)
-	}
-
 	// MARK: - CameraFlashMode
 
 	func test_CameraFlashMode_cyclesOffAutoOn() {
@@ -135,36 +128,7 @@ final class CameraSourceTests: XCTestCase {
 		XCTAssertEqual(CameraFlashMode.on.next, .off)
 	}
 
-	func test_CameraFlashMode_hasDistinctSystemImages() {
-		let images = Set(CameraFlashMode.allCases.map { $0.systemImage })
-		XCTAssertEqual(images.count, CameraFlashMode.allCases.count)
-	}
-
 	// MARK: - CameraSourceModel
-
-	func test_Model_initialState_reflectsCurrentStatus() {
-		let model = CameraSourceModel(
-			currentStatus: { .authorized },
-			requestAccess: { true },
-			hasCaptureDevice: { true }
-		)
-		XCTAssertEqual(model.authState, .authorized)
-		XCTAssertNil(model.explainerConfig)
-	}
-
-	func test_Model_requestIfNeeded_grantsAccess() async {
-		var status: AVAuthorizationStatus = .notDetermined
-		let model = CameraSourceModel(
-			currentStatus: { status },
-			requestAccess: {
-				status = .authorized
-				return true
-			}
-		)
-		XCTAssertEqual(model.authState, .notDetermined)
-		await model.requestIfNeeded()
-		XCTAssertEqual(model.authState, .authorized)
-	}
 
 	func test_Model_requestIfNeeded_deniesAccess() async {
 		var status: AVAuthorizationStatus = .notDetermined

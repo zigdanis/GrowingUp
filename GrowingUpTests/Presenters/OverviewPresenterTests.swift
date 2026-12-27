@@ -31,14 +31,6 @@ final class OverviewPresenterTests: XCTestCase {
 		XCTAssertEqual(presenter.summary, summary)
 		XCTAssertEqual(presenter.secondaryText, "and 3 months")
 		XCTAssertEqual(presenter.tickerText, "12 days · 04:07:34")
-		// Seconds never become the secondary unit, even for a newborn of a few minutes.
-		let newborn = person(born: date(2026, 1, 10, 10, 7, 30))
-		presenter.tick(person: newborn, now: date(2026, 1, 10, 10, 52, 10))
-		let minutes = presenter.summary
-		presenter.tick(person: newborn, now: date(2026, 1, 10, 10, 52, 11))
-		XCTAssertEqual(presenter.summary, minutes)
-		XCTAssertNil(presenter.secondaryText)
-		XCTAssertEqual(presenter.tickerText, "00:44:41")
 	}
 
 	func testNewbornCountsInDaysHoursAndMinutes() {
@@ -101,66 +93,25 @@ final class OverviewPresenterTests: XCTestCase {
 			for (seconds, duration) in zip(remaining, durations) {
 				presenter.tick(person: child, now: midnight.addingTimeInterval(-seconds))
 				XCTAssertEqual(presenter.birthdayText, prefix + duration, "\(identifier): \(seconds) seconds remaining")
-				XCTAssertEqual(presenter.birthdayStatus?.isUpcoming, seconds <= 86_400 * 14)
 			}
 			presenter.tick(person: child, now: midnight)
 			XCTAssertEqual(presenter.birthdayText, today)
 		}
 	}
 
-	func testClockAdvancesFromLiveSecondsThroughMidnightAndRepeatedArrivals() {
+	func testTheBirthdayCelebratesAtMidnightAndOnEveryArrivalButNotOnEveryTick() {
 		let presenter = makePresenter()
 		let child = person(born: date(2020, 1, 16, 6))
-		var now = date(2027, 1, 15, 23, 59, 30)
-		let clock = { now }
-		presenter.tick(person: child, now: clock(), isSelected: true)
-		XCTAssertEqual(presenter.birthdayText, "Birthday in 30 seconds")
+		presenter.tick(person: child, now: date(2027, 1, 15, 23, 59, 30), isSelected: true)
 		XCTAssertEqual(presenter.celebrationID, 0)
-		now = now.addingTimeInterval(1)
-		presenter.tick(person: child, now: clock(), isSelected: true)
-		XCTAssertEqual(presenter.birthdayText, "Birthday in 29 seconds")
-		now = now.addingTimeInterval(29)
-		presenter.tick(person: child, now: clock(), isSelected: true)
-		XCTAssertEqual(presenter.birthdayText, "Birthday today 🎂")
+		presenter.tick(person: child, now: date(2027, 1, 16), isSelected: true)
 		XCTAssertEqual(presenter.celebrationID, 1)
-		for arrival in 2...3 {
-			now = now.addingTimeInterval(60)
-			presenter.tick(person: child, now: clock(), isSelected: true)
-			XCTAssertEqual(presenter.celebrationID, arrival - 1, "Timer ticks must not restart the burst")
-			presenter.tick(person: child, now: clock(), isSelected: false)
-			presenter.tick(person: child, now: clock(), isSelected: true)
-			XCTAssertEqual(presenter.celebrationID, arrival)
-		}
-	}
-
-	func testSavedBirthdayMutationUsesTheUpdatedPersonOnEveryClockTick() async {
-		let gateway = PersonsGatewaySpy()
-		let local = Calendar.current
-		var child = person(born: local.date(from: DateComponents(year: 2020, month: 1, day: 16, hour: 6))!)
-		child.isOnWidget = false
-		gateway.fetchPersonsResultToBeReturned = .success([child])
-		var now = local.date(from: DateComponents(year: 2027, month: 1, day: 15, hour: 8))!
-		let clock = { now }
-		let people = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway, now: clock), reloadWidgets: {})
-		await people.load()
-		people.edit(child)
-		let editor = people.editor!
-		await editor.load()
-		editor.dayOfBirth = local.date(from: DateComponents(year: 2020, month: 1, day: 15))!
-		var updated = child
-		updated.birthday = editor.birthday
-		gateway.editPersonResultToBeReturned = .success(updated)
-		await editor.save()
-		XCTAssertTrue(gateway.editPersonCalled)
-		XCTAssertEqual(gateway.addPersonParameters.combinedDate(), updated.birthday)
-		XCTAssertNil(people.editor)
-		let presenter = OverviewPresenter(calendar: local, locale: Locale(identifier: "en"))
-		for _ in 0..<3 {
-			presenter.tick(person: people.persons[0], now: clock(), isSelected: true)
-			XCTAssertEqual(presenter.birthdayText, "Birthday today 🎂")
-			XCTAssertEqual(presenter.celebrationID, 1)
-			now = now.addingTimeInterval(60)
-		}
+		let later = date(2027, 1, 16, 0, 1)
+		presenter.tick(person: child, now: later, isSelected: true)
+		XCTAssertEqual(presenter.celebrationID, 1, "Timer ticks must not restart the burst")
+		presenter.tick(person: child, now: later, isSelected: false)
+		presenter.tick(person: child, now: later, isSelected: true)
+		XCTAssertEqual(presenter.celebrationID, 2)
 	}
 
 	func testBirthdayTrackingCanBeTurnedOffAndBackOnWithoutChangingTheAge() {

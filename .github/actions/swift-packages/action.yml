@@ -1,5 +1,5 @@
 name: Swift packages
-description: Restore the pinned Swift package checkouts from cache and resolve them into ~/SourcePackages.
+description: Restore the pinned Swift package checkouts into ~/SourcePackages, resolving them only when they changed.
 
 # Pass `-clonedSourcePackagesDirPath ~/SourcePackages -disablePackageRepositoryCache` to later xcodebuild calls
 # that load the project so they reuse these checkouts. The global SwiftPM cache is disabled because it duplicated
@@ -8,14 +8,16 @@ runs:
   using: composite
   steps:
     - name: Cache Swift packages
+      id: packages
       uses: actions/cache@v6
       with:
         path: ~/SourcePackages
-        key: spm-v2-${{ hashFiles('GrowingUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+        key: spm-v3-${{ hashFiles('GrowingUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
         restore-keys: |
-          spm-v2-
+          spm-v3-
 
     - name: Resolve packages
+      if: ${{ steps.packages.outputs.cache-hit != 'true' }}
       shell: bash
       run: |
         xcodebuild -resolvePackageDependencies \
@@ -24,3 +26,13 @@ runs:
           -clonedSourcePackagesDirPath ~/SourcePackages \
           -disablePackageRepositoryCache \
           -onlyUsePackageVersionsFromResolvedFile
+
+    # Sentry ships six more builds of its framework, 3 GB that the app never links. SwiftPM only checks that they
+    # are there, so the cache keeps their Info.plist.
+    - name: Drop unused Sentry builds
+      if: ${{ steps.packages.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: |
+        find ~/SourcePackages/artifacts/sentry-cocoa -mindepth 3 -maxdepth 3 \
+          -not -path '*/Sentry/Sentry.xcframework/*' -not -name Info.plist -exec rm -rf {} +
+        du -sh ~/SourcePackages

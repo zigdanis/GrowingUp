@@ -22,7 +22,7 @@ final class PersonEditorPhotoSessionTests: XCTestCase {
 		XCTAssertEqual(waiting.stagedOriginalURL, staged)
 		editor.selectPhoto(first)
 		let reloaded = await editor.loadFramingSource()
-		XCTAssertEqual(reloaded.map { CropGeometry.pixelSize(of: $0) }, CGSize(width: 900, height: 1200), "Framed again from its file")
+		XCTAssertEqual(reloaded.map { CropGeometry.pixelSize(of: $0) }, CGSize(width: 90, height: 120), "Framed again from its file")
 	}
 
 	func testTheStagedFolderGoesWithItsSession() async throws {
@@ -35,7 +35,8 @@ final class PersonEditorPhotoSessionTests: XCTestCase {
 	}
 
 	private func stagedURL(of id: UUID, in editor: PersonEditorPresenter) async throws -> URL {
-		for _ in 0..<500 {
+		let deadline = ContinuousClock.now + .seconds(60)
+		while ContinuousClock.now < deadline {
 			if let url = editor.photos.first(where: { $0.id == id })?.originalImage?.stagedOriginalURL { return url }
 			try await Task.sleep(for: .milliseconds(10))
 		}
@@ -52,7 +53,7 @@ final class PersonEditorPhotoSessionTests: XCTestCase {
 	}
 
 	private func framed(takenOn day: CalendarDay? = nil) -> FramedPhoto {
-		let photo = Self.image(width: 900, height: 1200)
+		let photo = Self.image(width: 90, height: 120)
 		return FramedPhoto(source: photo, crop: .whole, picture: photo, takenDay: day, dateSource: .exif)
 	}
 

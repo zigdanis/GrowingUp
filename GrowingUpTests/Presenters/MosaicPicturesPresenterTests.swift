@@ -116,7 +116,7 @@ final class MosaicPicturesPresenterTests: XCTestCase {
 			return Self.photo(.systemTeal)
 		})
 		let stale = Task { await presenter.load([person, renamed]) }
-		while gate == nil { await Task.yield() }
+		await yieldUntil { gate != nil }
 		person.appPicId = UUID()
 		renamed.name = "Renamed"
 		await presenter.load([person, renamed])
@@ -134,7 +134,7 @@ final class MosaicPicturesPresenterTests: XCTestCase {
 			return Self.photo(.systemTeal)
 		})
 		let stale = Task { await presenter.load([person]) }
-		while gate == nil { await Task.yield() }
+		await yieldUntil { gate != nil }
 		await presenter.load([])
 		gate?.resume()
 		await stale.value
@@ -150,7 +150,7 @@ final class MosaicPicturesPresenterTests: XCTestCase {
 			return Self.photo(.systemTeal)
 		})
 		let stale = Task { await presenter.load([person]) }
-		while gate == nil { await Task.yield() }
+		await yieldUntil { gate != nil }
 		stale.cancel()
 		gate?.resume()
 		await stale.value

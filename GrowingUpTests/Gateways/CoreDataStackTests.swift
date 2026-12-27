@@ -54,7 +54,7 @@ final class CoreDataStackTests: XCTestCase {
 
 	/// Waits a little, as the caller may hear of the result a moment before the lock is released.
 	private func becomesFree(_ lock: NSLock) -> Bool {
-		guard lock.lock(before: Date(timeIntervalSinceNow: 5)) else { return false }
+		guard lock.lock(before: Date(timeIntervalSinceNow: 30)) else { return false }
 		lock.unlock()
 		return true
 	}

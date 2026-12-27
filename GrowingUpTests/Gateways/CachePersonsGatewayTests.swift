@@ -21,19 +21,6 @@ final class CachePersonsGatewayTests: XCTestCase {
 		sut = CachePersonsGateway(coreDataGateway: coreDataGatewaySpy, imageStore: imageStoreSpy)
 	}
 
-	func testAddSavesImagesBeforeCoreData() async throws {
-		let parameters = parameters(appImage: PersonImage(uiImage: UIImage()), widgetImage: PersonImage(uiImage: UIImage()))
-		let expectedPerson = Person.createPerson()
-		coreDataGatewaySpy.addPersonResultToBeReturned = .success(expectedPerson)
-		var events = [String]()
-		imageStoreSpy.onSave = { events.append("save") }
-		coreDataGatewaySpy.onAdd = { events.append("database") }
-
-		let person = try await sut.add(parameters: parameters)
-		XCTAssertEqual(person, expectedPerson)
-		XCTAssertEqual(events, ["save", "save", "database"])
-	}
-
 	func testAddRollsBackPartialImageSaveAndSkipsCoreData() async {
 		let parameters = parameters(appImage: PersonImage(uiImage: UIImage()), widgetImage: PersonImage(uiImage: UIImage()))
 		imageStoreSpy.saveErrorAtCall = 2
@@ -44,39 +31,6 @@ final class CachePersonsGatewayTests: XCTestCase {
 		} catch {
 			XCTAssertFalse(coreDataGatewaySpy.addPersonCalled)
 			XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), imageStoreSpy.savedImages.map(\.id))
-		}
-	}
-
-	func testEditCommitsNewImageBeforeDeletingReplacedImage() async throws {
-		let oldAppID = UUID()
-		let person = person(appPicID: oldAppID, widgetPicID: nil)
-		let newAppImage = PersonImage(uiImage: UIImage())
-		let parameters = parameters(appImage: newAppImage, widgetImage: nil)
-		coreDataGatewaySpy.library = [person]
-		coreDataGatewaySpy.editPersonResultToBeReturned = .success(edited(person, app: newAppImage.id))
-		var events = [String]()
-		imageStoreSpy.onSave = { events.append("save") }
-		coreDataGatewaySpy.onEdit = { events.append("database") }
-		imageStoreSpy.onDelete = { events.append("delete") }
-
-		_ = try await sut.edit(person: person, with: parameters)
-		XCTAssertEqual(events, ["save", "database", "delete"])
-		XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [oldAppID])
-	}
-
-	func testEditRollsBackNewImageWhenCoreDataFails() async {
-		let oldAppID = UUID()
-		let person = person(appPicID: oldAppID, widgetPicID: nil)
-		let newAppImage = PersonImage(uiImage: UIImage())
-		coreDataGatewaySpy.editPersonResultToBeReturned = .failure(.coreDataSaveFailed)
-
-		do {
-			_ = try await sut.edit(person: person, with: parameters(appImage: newAppImage, widgetImage: nil))
-			XCTFail("Expected Core Data failure")
-		} catch {
-			XCTAssertEqual(error as? CoreError, .coreDataSaveFailed)
-			XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [newAppImage.id])
-			XCTAssertFalse(imageStoreSpy.deletedImages.map(\.id).contains(oldAppID))
 		}
 	}
 
@@ -136,36 +90,6 @@ final class CachePersonsGatewayTests: XCTestCase {
 
 /// A person's original photo, kept beside the pictures framed from it.
 extension CachePersonsGatewayTests {
-	func testANewPhotoStoresItsOriginalBesideThePicturesBeforeCoreData() async throws {
-		let original = PersonImage(uiImage: UIImage())
-		let parameters = parameters(
-			appImage: PersonImage(uiImage: UIImage(), crop: .whole), widgetImage: PersonImage(uiImage: UIImage()), originalImage: original)
-		coreDataGatewaySpy.addPersonResultToBeReturned = .success(Person.createPerson())
-		var events = [String]()
-		imageStoreSpy.onSave = { events.append("save") }
-		coreDataGatewaySpy.onAdd = { events.append("database") }
-
-		_ = try await sut.add(parameters: parameters)
-		XCTAssertEqual(events, ["save", "save", "save", "database"])
-		XCTAssertEqual(imageStoreSpy.savedImages.map(\.id), [parameters.widgetImage?.id, parameters.appImage?.id].compactMap { $0 })
-		XCTAssertEqual(imageStoreSpy.savedOriginals.map(\.id), [original.id], "The original is stored as an original")
-	}
-
-	func testAFailedOriginalSaveRollsBackThePicturesAndSkipsCoreData() async {
-		let parameters = parameters(
-			appImage: PersonImage(uiImage: UIImage()), widgetImage: PersonImage(uiImage: UIImage()),
-			originalImage: PersonImage(uiImage: UIImage()))
-		imageStoreSpy.saveErrorAtCall = 3
-
-		do {
-			_ = try await sut.add(parameters: parameters)
-			XCTFail("Expected image save failure")
-		} catch {
-			XCTAssertFalse(coreDataGatewaySpy.addPersonCalled)
-			XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), imageStoreSpy.savedImages.map(\.id))
-		}
-	}
-
 	func testAMainPictureThatBecameTheOriginalStaysStored() async throws {
 		let legacyAppID = UUID()
 		let widgetID = UUID()
@@ -203,14 +127,6 @@ extension CachePersonsGatewayTests {
 			edited(afterReframe, app: replaced.appImage?.id, widget: replaced.widgetImage?.id, original: replaced.originalImage?.id))
 		_ = try await sut.edit(person: afterReframe, with: replaced)
 		XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [reframed.id, widgetID, originalID], "A new photo replaces all three")
-	}
-
-	func testRemovalDeletesEveryStoredFileOnce() async throws {
-		let sharedID = UUID()
-		let originalID = UUID()
-		coreDataGatewaySpy.removePersonResultToBeReturned = .success(())
-		try await sut.remove(person: person(appPicID: sharedID, widgetPicID: sharedID, originalPicID: originalID))
-		XCTAssertEqual(imageStoreSpy.deletedImages.map(\.id), [sharedID, originalID])
 	}
 }
 

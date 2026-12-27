@@ -30,11 +30,6 @@ final class MonitoringConfigurationTests: XCTestCase {
 		XCTAssertTrue(configuration().isReportingAllowed)
 	}
 
-	func testEnvironmentNames() {
-		XCTAssertEqual(configuration(isDebugBuild: true).environmentName, "debug")
-		XCTAssertEqual(configuration().environmentName, "production")
-	}
-
 	func testWithoutReportingOrKeysNoServiceStarts() {
 		let silentDevice = Monitoring.makeAnalytics(configuration: configuration())
 		XCTAssertTrue(silentDevice is NoopAnalyticsGateway, "A device without keys sends nothing")

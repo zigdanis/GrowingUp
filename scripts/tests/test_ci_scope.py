@@ -14,9 +14,43 @@ SCRIPT = Path(__file__).resolve().parents[1] / "ci-scope.py"
 SPEC = importlib.util.spec_from_file_location("ci_scope", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+# The developer's own git settings, such as commit signing, must not reach the fixture repositories.
+ENVIRONMENT = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+               "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+               "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
+
+
+class ScopeRuleTests(unittest.TestCase):
+    def test_app_assets_project_packages_tests_harness_workflows_and_unknown_paths_need_ios(self):
+        for path in ("Core/Person.swift", "GrowingUp/Assets.xcassets/icon.png", "GrowingUp.xcodeproj/project.pbxproj",
+                     "GrowingUp.xcodeproj/xcshareddata/swiftpm/Package.resolved", "GrowingUpTests/PersonTests.swift",
+                     "GrowingUpUITests/JourneyTests.swift", "scripts/run-ui-journeys.sh",
+                     "scripts/run-local-app-store-screenshots.py", "scripts/ci-scope.py", "scripts/tests/test_ci_scope.py",
+                     ".github/workflows/ci.yml", "docs/app-store-demo-photos/baby-girl.png", "unknown/tool.py",
+                     "marketing/app-store/screenshots/new.swift", "Gemfile", ".swiftlint.yml"):
+            with self.subTest(path=path):
+                self.assertTrue(MODULE.ios_required([path]))
+
+    def test_pull_requests_run_release_tools_only_for_release_inputs(self):
+        for path, expected in (("fastlane/Fastfile", True), ("Gemfile.lock", True),
+                               ("GrowingUp.xcodeproj/project.pbxproj", True), ("scripts/testflight.py", True),
+                               ("scripts/testflight-ci-gate.py", True), (".github/workflows/ci.yml", True),
+                               ("GrowingUp/Supporting Files/Info.plist", True), ("Widget/Widget.entitlements", True),
+                               ("GrowingUp/App.swift", False), ("Core/Person.swift", False), ("docs/guide.md", False),
+                               ("scripts/app-store-metadata.py", False)):
+            with self.subTest(path=path):
+                self.assertEqual(MODULE.release_required("pull_request", [path]), expected)
+
+    def test_ui_journeys_require_manual_event_and_explicit_request(self):
+        for event in ("pull_request", "push", "workflow_dispatch", "unknown"):
+            for requested in (False, True):
+                with self.subTest(event=event, requested=requested):
+                    self.assertEqual(MODULE.ui_required(event, requested), event == "workflow_dispatch" and requested)
 
 
 class CIScopeTests(unittest.TestCase):
+    """The command line over real git history."""
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory(prefix="growingup-ci-scope-")
         self.addCleanup(self.directory.cleanup)
@@ -24,15 +58,13 @@ class CIScopeTests(unittest.TestCase):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.root)
         self.git("init", "-q")
-        self.git("config", "user.email", "fixture@example.invalid")
-        self.git("config", "user.name", "Fixture")
         for path in ("scripts/app-store-metadata.py", "scripts/tests/test_app_store_metadata.py",
                      "GrowingUp/App.swift", "docs/guide.md"):
             self.write(path, "base\n")
         self.base = self.commit()
 
     def git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.root, check=True, stdout=subprocess.PIPE,
+        return subprocess.run(["git", *args], cwd=self.root, env=ENVIRONMENT, check=True, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE).stdout.decode().strip()
 
     def write(self, path, content="changed\n"):
@@ -59,8 +91,8 @@ class CIScopeTests(unittest.TestCase):
     def classify(self, event="pull_request", base=None, head=None):
         return self.outputs(event, base, head)[0]
 
-    def classify_ui(self, event="pull_request", base=None, head=None, requested=False):
-        return self.outputs(event, base, head, requested)[1]
+    def classify_release(self, event="pull_request", base=None, head=None):
+        return self.outputs(event, base, head)[2]
 
     def test_uploader_tests_docs_and_committed_screenshots_need_only_tool_checks(self):
         for path in ("scripts/app-store-metadata.py", "scripts/tests/test_app_store_metadata.py",
@@ -73,30 +105,7 @@ class CIScopeTests(unittest.TestCase):
         for event in ("pull_request", "push"):
             with self.subTest(event=event):
                 self.assertEqual(self.classify(event), "ios_required=false")
-
-    def test_app_assets_project_packages_tests_harness_workflows_and_unknown_paths_need_ios(self):
-        for path in ("Core/Person.swift", "GrowingUp/Assets.xcassets/icon.png", "GrowingUp.xcodeproj/project.pbxproj",
-                     "GrowingUp.xcodeproj/xcshareddata/swiftpm/Package.resolved", "GrowingUpTests/PersonTests.swift",
-                     "GrowingUpUITests/JourneyTests.swift", "scripts/run-ui-journeys.sh",
-                     "scripts/run-local-app-store-screenshots.py", "scripts/ci-scope.py", "scripts/tests/test_ci_scope.py",
-                     ".github/workflows/ci.yml", "docs/app-store-demo-photos/baby-girl.png", "unknown/tool.py",
-                     "marketing/app-store/screenshots/new.swift", "Gemfile", ".swiftlint.yml"):
-            with self.subTest(path=path):
-                self.git("reset", "--hard", self.base)
-                self.write(path)
-                self.commit()
-                self.assertEqual(self.classify(), "ios_required=true")
-
-    def test_mixed_tool_and_app_changes_need_ios(self):
-        self.write("scripts/app-store-metadata.py")
-        self.write("GrowingUp/App.swift")
-        self.commit()
-        self.assertEqual(self.classify(), "ios_required=true")
-
-    def test_deleting_app_input_needs_ios(self):
-        (self.root / "GrowingUp/App.swift").unlink()
-        self.commit()
-        self.assertEqual(self.classify(), "ios_required=true")
+        self.assertEqual(self.classify_release("pull_request"), "release_required=false")
 
     def test_both_sides_of_renames_are_classified(self):
         for old, new in (("GrowingUp/App.swift", "docs/archived.md"), ("docs/guide.md", "GrowingUp/New.swift")):
@@ -129,47 +138,10 @@ class CIScopeTests(unittest.TestCase):
         self.assertEqual(self.classify("pull_request", base_tip, head), "ios_required=false")
         self.assertEqual(self.classify("push", base_tip, head), "ios_required=true")
 
-    def test_automatic_events_skip_ui_journeys_even_for_app_changes(self):
-        for path in ("GrowingUp/App.swift", "Core/Person.swift", "Widget/Widget.swift",
-                     "GrowingUpUITests/Journey.swift", "GrowingUp.xcodeproj/project.pbxproj",
-                     "scripts/run-ui-journeys.sh"):
-            with self.subTest(path=path):
-                self.git("reset", "--hard", self.base)
-                self.write(path)
-                self.commit()
-                for event in ("pull_request", "push"):
-                    self.assertEqual(self.classify_ui(event), "ui_required=false")
-
-    def test_ui_journeys_require_manual_event_and_explicit_request(self):
-        self.write("GrowingUpTests/PersonTests.swift")
-        self.commit()
-        for event in ("pull_request", "push", "workflow_dispatch", "unknown"):
-            for requested in (False, True):
-                with self.subTest(event=event, requested=requested):
-                    expected = event == "workflow_dispatch" and requested
-                    self.assertEqual(self.classify_ui(event, base="", requested=requested),
-                                     f"ui_required={str(expected).lower()}")
-
-    def test_tool_only_changes_skip_ui_journeys(self):
-        self.write("docs/guide.md")
-        self.commit()
-        self.assertEqual(self.outputs("push"), ["ios_required=false", "ui_required=false", "release_required=true"])
-
-    def classify_release(self, event="pull_request", base=None, head=None):
-        return self.outputs(event, base, head)[2]
-
-    def test_pull_requests_run_release_tools_only_for_release_inputs(self):
-        for path, expected in (("fastlane/Fastfile", True), ("Gemfile.lock", True),
-                               ("GrowingUp.xcodeproj/project.pbxproj", True), ("scripts/testflight.py", True),
-                               ("scripts/testflight-ci-gate.py", True), (".github/workflows/ci.yml", True),
-                               ("GrowingUp/Supporting Files/Info.plist", True), ("Widget/Widget.entitlements", True),
-                               ("GrowingUp/App.swift", False), ("Core/Person.swift", False), ("docs/guide.md", False),
-                               ("scripts/app-store-metadata.py", False)):
-            with self.subTest(path=path):
-                self.git("reset", "--hard", self.base)
-                self.write(path)
-                self.commit()
-                self.assertEqual(self.classify_release(), f"release_required={str(expected).lower()}")
+    def test_manual_run_starts_ui_journeys_only_with_the_flag(self):
+        for requested in (False, True):
+            self.assertEqual(self.outputs("workflow_dispatch", base="", requested=requested)[1],
+                             f"ui_required={str(requested).lower()}")
 
     def test_pushes_manual_runs_and_untrusted_diffs_always_run_release_tools(self):
         self.write("GrowingUp/App.swift")

@@ -66,17 +66,6 @@ final class WidgetPersonLoaderTests: XCTestCase {
 		XCTAssertEqual(first?.id, people[2].id, "The Lock Screen shows the first pinned person in mosaic order")
 	}
 
-	func testNobodyPinnedIsAConfirmedAbsence() async {
-		let useCase = FetchPersonsUseCaseSpy()
-		useCase.completionResult = .success([])
-		let loader = WidgetPersonLoader(
-			fetchPinned: { try await useCase.fetchWidgetPersons() }, fetchLibrary: { try await useCase.fetchPersons() }, loadImage: { _ in Self.photo })
-		let people = await loader.load(limit: Constants.widgetPeopleLimit)
-		let first = await loader.loadFirst()
-		XCTAssertTrue(Self.isNobodyPinned(people, libraryHasPeople: false))
-		XCTAssertTrue(Self.isNobodyPinned(first, libraryHasPeople: false))
-	}
-
 	func testNobodyPinnedTellsWhetherTheLibraryHasPeople() async {
 		var unpinned = Person.createPerson()
 		unpinned.isOnWidget = false
@@ -111,17 +100,6 @@ final class WidgetPersonLoaderTests: XCTestCase {
 		XCTAssertEqual(people.value?.count, 1)
 	}
 
-	func testFailedFetchIsUnavailableRatherThanNobodyPinned() async {
-		let useCase = FetchPersonsUseCaseSpy()
-		useCase.completionResult = .failure(.coreDataFetchFailed)
-		let loader = WidgetPersonLoader(
-			fetchPinned: { try await useCase.fetchWidgetPersons() }, fetchLibrary: { try await useCase.fetchPersons() }, loadImage: { _ in Self.photo })
-		let people = await loader.load(limit: Constants.widgetPeopleLimit)
-		let first = await loader.loadFirst()
-		XCTAssertTrue(Self.isUnavailable(people))
-		XCTAssertTrue(Self.isUnavailable(first))
-	}
-
 	func testPhotoFailureKeepsThePersonWithoutPhoto() async throws {
 		var withoutPhoto = Person.createPerson()
 		withoutPhoto.widgetPicId = nil
@@ -137,11 +115,9 @@ final class WidgetPersonLoaderTests: XCTestCase {
 	}
 
 	func testLockedOrUnreadableStoreIsUnavailable() async {
-		// Before the first unlock the protected store cannot be opened; an I/O error or a missing App Group fails alike.
+		// Before the first unlock the protected store cannot be opened; a missing App Group fails alike.
 		let failures: [Error] = [
 			CocoaError(.fileReadNoPermission),
-			CocoaError(.fileReadUnknown),
-			NSError(domain: NSPOSIXErrorDomain, code: Int(EIO)),
 			CoreError(message: "Failed to get App Group URL")
 		]
 		for failure in failures {

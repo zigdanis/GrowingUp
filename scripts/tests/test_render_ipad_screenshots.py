@@ -5,7 +5,7 @@ import unittest
 
 try:
     from PIL import Image
-except ImportError:  # The renderer needs Pillow; the Linux checks skip it.
+except ImportError:  # The renderer needs Pillow.
     Image = None
 
 ROOT = Path(__file__).parents[2]
@@ -25,6 +25,7 @@ class IPadCardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.ipad = load('ipad_renderer', 'render-ipad-app-store-screenshots.py')
+        cls.cards = {}
 
     def inputs(self):
         screens = ('mosaic', 'mia', 'editor', 'mango', 'teddy', 'leo-fireworks-1900')
@@ -33,22 +34,27 @@ class IPadCardTests(unittest.TestCase):
             native[name] = (Image.new('RGBA', (points[0] * 2, points[1] * 2), (255, 0, 255, 255)), Path(name))
         return native
 
+    def render(self, index):
+        """The English card; the locale changes only the copy, which has its own test."""
+        if index not in self.cards:
+            self.cards[index] = self.ipad.compose_image(self.inputs(), 'en', index)
+        return self.cards[index]
+
     def magenta(self, card, points):
         return any((lambda p: p[0] > 200 and p[1] < 60 and p[2] > 200)(card.getpixel(point)) for point in points)
 
     def test_every_card_has_the_display_size_and_no_alpha(self):
         self.assertEqual(len(self.ipad.CARDS), len(self.ipad.base.FILES))
         for index in range(len(self.ipad.CARDS)):
-            for locale in ('en', 'ru'):
-                card = self.ipad.compose_image(self.inputs(), locale, index)
-                self.assertEqual((card.size, card.mode), (self.ipad.SIZE, 'RGB'))
+            card = self.render(index)
+            self.assertEqual((card.size, card.mode), (self.ipad.SIZE, 'RGB'))
 
     def test_every_device_stays_whole_inside_the_card(self):
         width, height = self.ipad.SIZE
+        screen = self.inputs()['mia'][0]
         for index, devices in enumerate(self.ipad.CARDS):
             image = Image.new('RGBA', self.ipad.SIZE)
             for name, center_x, device_width, angle, top in devices:
-                screen = self.inputs()['mia'][0]
                 (left, upper), (box_width, box_height) = self.ipad.device(image, screen, center_x, device_width, angle, top)
                 self.assertGreaterEqual(left, 40, f'card {index + 1} {name}')
                 self.assertLessEqual(left + box_width, width - 40, f'card {index + 1} {name}')
@@ -58,7 +64,7 @@ class IPadCardTests(unittest.TestCase):
     def test_main_screens_show_the_whole_screen_above_the_bottom_margin(self):
         width, height = self.ipad.SIZE
         for card_name in ('mosaic', 'editor', 'widgets'):
-            card = self.ipad.compose_image(self.inputs(), 'en', self.ipad.base.CARDS.index(card_name))
+            card = self.render(self.ipad.base.CARDS.index(card_name))
             self.assertFalse(self.magenta(card, [(x, y) for x in range(0, width, 4) for y in range(height - 60, height)]), card_name)
             if card_name != 'widgets':  # The widget card's screen is the faux Home Screen's gradient.
                 self.assertTrue(self.magenta(card, [(width // 2, self.ipad.FULL_BOTTOM - 80)]), card_name)

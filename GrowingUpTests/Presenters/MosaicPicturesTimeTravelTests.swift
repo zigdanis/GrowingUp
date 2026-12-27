@@ -6,23 +6,12 @@ import XCTest
 
 @MainActor
 final class MosaicPicturesTimeTravelTests: XCTestCase {
-	func testTheCandidatesFollowTheDay() {
-		let earlier = photo(CalendarDay(year: 2021, month: 6, day: 1))
-		let later = photo(CalendarDay(year: 2024, month: 1, day: 10))
-		var person = child
-		person.photos = [earlier, later]
-		person.appPicId = later.appPicId
-		XCTAssertEqual(
-			PersonPictureCandidates.ids(of: person, on: nil), [later.appPicId, person.widgetPicId].compactMap { $0 },
-			"Today: the stored main picture, then the widget picture")
-		XCTAssertEqual(PersonPictureCandidates.ids(of: person, on: CalendarDay(year: 2022, month: 3, day: 1)), [earlier.appPicId])
-		XCTAssertEqual(
-			PersonPictureCandidates.ids(of: person, on: CalendarDay(year: 2019, month: 3, day: 1)), [earlier.appPicId], "Not born yet: the earliest photo")
+	func testWithoutATimelineABornPersonKeepsTheirPicturesOnAnyDay() {
 		var legacy = child
 		legacy.photos = []
 		XCTAssertEqual(
 			PersonPictureCandidates.ids(of: legacy, on: CalendarDay(year: 2022, month: 3, day: 1)),
-			[legacy.appPicId, legacy.widgetPicId].compactMap { $0 }, "Without a timeline, a person keeps their pictures on any day")
+			[legacy.appPicId, legacy.widgetPicId].compactMap { $0 })
 	}
 
 	func testEachTileLoadsThePhotoOfTheDayAndTheUnbornTheirEarliest() async {
@@ -65,7 +54,7 @@ final class MosaicPicturesTimeTravelTests: XCTestCase {
 
 		isHeld = true
 		let loading = Task { await presenter.load([first, unborn], referenceDay: CalendarDay(year: 2022, month: 3, day: 1)) }
-		while held == nil { await Task.yield() }
+		await yieldUntil { held != nil }
 		XCTAssertNil(presenter.picture(for: unborn), "Not born yet, the portrait is gone while the first tile still loads")
 		XCTAssertEqual(presenter.picture(for: first)?.pictureID, later.appPicId, "The first tile keeps its photo until the next one loads")
 

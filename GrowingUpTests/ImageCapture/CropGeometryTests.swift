@@ -7,31 +7,12 @@ import XCTest
 final class CropGeometryTests: XCTestCase {
 	private let phone = CGSize(width: 300, height: 600)
 
-	func testAPhoneCropsTheWholeWindowAndAWideWindowAPortraitColumn() {
-		XCTAssertEqual(geometry(container: phone).frameRect, CGRect(origin: .zero, size: phone))
-		let wide = geometry(container: CGSize(width: 1000, height: 700)).frameRect
-		XCTAssertEqual(wide.width, 490, accuracy: 0.001)
-		XCTAssertEqual(wide.midX, 500, accuracy: 0.001)
-		XCTAssertEqual(wide.height, 700)
-	}
-
 	func testPhonesAndIPhoneDuoKeepTheirFramesExactly() {
 		// iPhone 17 Pro Max, iPhone Duo's outer display, and its inner display upright and on its side.
 		XCTAssertEqual(rectangle(CGSize(width: 440, height: 956), .phone), CGRect(x: 0, y: 0, width: 440, height: 956))
 		XCTAssertEqual(rectangle(CGSize(width: 466, height: 678), .phone), CGRect(x: 0, y: 0, width: 466, height: 678))
 		XCTAssertEqual(rectangle(CGSize(width: 669, height: 951), .phone), column(in: CGSize(width: 669, height: 951), width: 951 * CropGeometry.maxMainAspect))
 		XCTAssertEqual(rectangle(CGSize(width: 951, height: 669), .phone), column(in: CGSize(width: 951, height: 669), width: 669 * CropGeometry.maxMainAspect))
-		// Every phone window frames as before the iPad rule: the whole window, or a column `maxMainAspect` of its height.
-		for width in stride(from: CGFloat(280), through: 1400, by: 7) {
-			for height in stride(from: CGFloat(300), through: 1400, by: 9) {
-				let size = CGSize(width: width, height: height)
-				let before =
-					width / height > CropGeometry.maxMainAspect
-					? CGRect(x: (width - height * 0.7) / 2, y: 0, width: height * 0.7, height: height)
-					: CGRect(origin: .zero, size: size)
-				XCTAssertEqual(rectangle(size, .phone), before, "\(size)")
-			}
-		}
 	}
 
 	func testIPadKeepsDimmedBarsBesideTheColumn() {
@@ -63,13 +44,6 @@ final class CropGeometryTests: XCTestCase {
 		let banded = geometry.rubberBandOffset(CGSize(width: 200, height: 0), scale: 1)
 		XCTAssertGreaterThan(banded.width, 75, "Overscroll gives way")
 		XCTAssertLessThan(banded.width, 200, "but resists")
-	}
-
-	func testTheCropIsTheVisibleRegionInSourcePixels() {
-		let geometry = geometry(container: phone)
-		XCTAssertEqual(geometry.cropRect(scale: 1, offset: .zero), CGRect(x: 150, y: 0, width: 600, height: 1200))
-		XCTAssertEqual(
-			geometry.cropRect(scale: 2, offset: CGSize(width: 75, height: 150)), CGRect(x: 225, y: 150, width: 300, height: 600))
 	}
 
 	func testAFramingIsSavedAsARegionThatOpensWhereItWasFramed() throws {

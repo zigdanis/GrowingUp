@@ -28,7 +28,7 @@ final class PersonEditModePictureTests: XCTestCase {
 		mode.endDrag()
 		XCTAssertFalse(mode.hasReframed, "Only a main photo is framed")
 		XCTAssertFalse(mode.canSave)
-		mode.editor.addPhoto(.whole(image(width: 900, height: 1200)), from: .photos)
+		mode.editor.addPhoto(.whole(image(width: 90, height: 120)), from: .photos)
 		await mode.loadPhoto()
 		XCTAssertNotNil(mode.photo)
 		XCTAssertNil(mode.backdrop)

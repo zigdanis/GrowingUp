@@ -18,6 +18,16 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
+def copied_media(directory, images, videos, temporary):
+    """Stands in for compact_media where only the publication's GitHub state matters."""
+    outputs = []
+    for index, name in enumerate([*images, *videos]):
+        output = temporary / f"{index:02d}" / Path(name).name
+        output.parent.mkdir()
+        outputs.append(Path(shutil.copyfile(directory / name, output)))
+    return outputs
+
+
 class PublicationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -100,15 +110,17 @@ class PublicationTests(unittest.TestCase):
         self.pr["body"] = json.loads(Path(args[args.index("--input") + 1]).read_text())["body"]
         return json.dumps(self.pr)
 
-    def publish(self, summary="Inspected the save and relaunch journey."):
+    def publish(self, summary="Inspected the save and relaunch journey.", images=("checkpoint.png",),
+                videos=("demo.mp4",), compact=copied_media):
         (self.directory / "metadata.json").write_text(json.dumps(self.metadata))
-        with patch.object(MODULE, "gh", side_effect=self.gh):
-            MODULE.publish(42, self.directory, summary, ["checkpoint.png"], ["demo.mp4"])
+        with patch.object(MODULE, "gh", side_effect=self.gh), \
+                patch.object(MODULE, "compact_media", side_effect=compact):
+            MODULE.publish(42, self.directory, summary, images, videos)
 
     def test_publication_embeds_media_and_preserves_other_sections_on_repeat(self):
         self.pr["body"] = f"Original\n\n{MODULE.START}\nOld evidence\n{MODULE.END}\n\nReviewer notes\n"
-        self.publish()
-        self.publish()
+        self.publish(compact=MODULE.compact_media)
+        self.publish(compact=MODULE.compact_media)
         body = self.pr["body"]
         self.assertTrue(body.startswith("Original\n\n"))
         self.assertTrue(body.endswith("\n\nReviewer notes\n"))
@@ -119,13 +131,7 @@ class PublicationTests(unittest.TestCase):
         self.assertIn("user-attachments/assets/checkpoint-png", body)
         self.assertIn("user-attachments/assets/demo-mp4", body)
         self.assertNotIn(self.temporary.name, body)
-
-    def test_publication_preserves_authorization_without_adding_approval_gate(self):
-        authorization = "TestFlight is authorized by the developer's full-send request.\n"
-        self.pr["body"] += authorization
-        self.publish()
-        self.assertIn(authorization, self.pr["body"])
-        self.assertNotIn("TestFlight deployment awaits", self.pr["body"])
+        self.assertEqual(self.queried_workflows, ["ci.yml"] * 4, "CI is checked before and after the uploads")
 
     def test_stale_head_or_attempt_never_uploads(self):
         for field, value in [("head_sha", "old-head"), ("run_attempt", "1"), ("run_id", "122")]:
@@ -137,10 +143,6 @@ class PublicationTests(unittest.TestCase):
                 self.metadata[field] = original
         self.assertEqual(self.edits, [])
         self.assertEqual(self.uploads, [])
-
-    def test_ci_publication_keeps_the_existing_workflow(self):
-        self.publish()
-        self.assertEqual(self.queried_workflows, ["ci.yml"] * 2)
 
     def test_manual_current_head_run_can_publish_its_opt_in_video(self):
         self.run["event"] = "workflow_dispatch"
@@ -308,6 +310,9 @@ class PublicationTests(unittest.TestCase):
         image = self.directory / "small.png"
         video = self.directory / "variable.mp4"
         self.ffmpeg("-f", "lavfi", "-i", "testsrc=size=100x50:rate=1", "-frames:v", "1", str(image))
+        with tempfile.TemporaryDirectory(prefix="compact-output-") as temporary:
+            stream = self.probe(MODULE.compact_media(self.directory, [image.name], [], Path(temporary))[0])["streams"][0]
+            self.assertEqual((stream["width"], stream["height"]), (100, 50))
         cases = [("not(mod(n,3))", 0), ("not(mod(n,3))", 5), ("not(mod(n,4))+eq(n,18)", 0),
                  ("eq(n,0)+eq(n,2)+eq(n,5)+eq(n,9)+eq(n,13)+eq(n,17)+eq(n,19)", 0)]
         for selection, offset in cases:
@@ -316,12 +321,11 @@ class PublicationTests(unittest.TestCase):
                             "-vf", f"select='{selection}'", "-fps_mode", "vfr", "-c:v", "libx264",
                             "-pix_fmt", "yuv420p", "-output_ts_offset", str(offset), str(video))
                 with tempfile.TemporaryDirectory(prefix="compact-output-") as temporary:
-                    outputs = MODULE.compact_media(self.directory, [image.name], [video.name], Path(temporary))
-                    for output in outputs:
-                        stream = self.probe(output)["streams"][0]
-                        self.assertEqual((stream["width"], stream["height"]), (100, 50))
+                    output = MODULE.compact_media(self.directory, [], [video.name], Path(temporary))[0]
                     original = self.probe(video)
-                    compact = self.probe(outputs[1])
+                    compact = self.probe(output)
+                    stream = compact["streams"][0]
+                    self.assertEqual((stream["width"], stream["height"]), (100, 50))
                     self.assertGreater(original["streams"][0]["has_b_frames"], 0)
                     start = float(original["format"]["start_time"])
                     packets = json.loads(subprocess.check_output([
@@ -392,21 +396,21 @@ class PublicationTests(unittest.TestCase):
 
     def test_failed_preflight_never_uploads_and_cleans_derivatives(self):
         with patch.object(MODULE.shutil, "which", return_value=None), self.assertRaisesRegex(ValueError, "ffmpeg is required"):
-            self.publish()
+            self.publish(compact=MODULE.compact_media)
         ffmpeg = MODULE.shutil.which("ffmpeg")
         with patch.object(MODULE.shutil, "which", side_effect=lambda tool: ffmpeg if tool == "ffmpeg" else None), \
                 self.assertRaisesRegex(ValueError, "ffprobe is required"):
-            self.publish()
+            self.publish(compact=MODULE.compact_media)
         with patch.object(MODULE, "MAX_BYTES", 1), self.assertRaisesRegex(ValueError, "at most 10 MiB"):
-            self.publish()
+            self.publish(compact=MODULE.compact_media)
         self.video.write_bytes(b"\x00\x00\x00\x20ftypisomnot really an mp4")
         outputs = []
         original = MODULE.compact_media
         def tracked(*args):
             outputs.append(args[-1])
             return original(*args)
-        with patch.object(MODULE, "compact_media", side_effect=tracked), self.assertRaises(subprocess.CalledProcessError):
-            self.publish()
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.publish(compact=tracked)
         self.assertTrue(all(not path.exists() for path in outputs))
         self.assertEqual(self.uploads, [])
         self.assertEqual(self.edits, [])
@@ -415,9 +419,7 @@ class PublicationTests(unittest.TestCase):
         images = ["checkpoint.png", "people-list.png", "birthday-details.png", "person [edit]\\ draft.png", "saved.png"]
         for name in images[1:]:
             (self.directory / name).write_bytes(self.image.read_bytes())
-        (self.directory / "metadata.json").write_text(json.dumps(self.metadata))
-        with patch.object(MODULE, "gh", side_effect=self.gh):
-            MODULE.publish(42, self.directory, "Inspected evidence.", images, ["demo.mp4"])
+        self.publish(images=images)
         body = self.pr["body"]
         self.assertRegex(body, r"!\[Checkpoint\]\([^\n]+\) !\[People List\]\([^\n]+\)\n\n"
                               r"!\[Birthday Details\]\([^\n]+\) !\[Person Edit Draft\]\([^\n]+\)\n\n"
@@ -425,10 +427,8 @@ class PublicationTests(unittest.TestCase):
         self.assertTrue(all(not path.exists() for path in self.upload_paths))
 
     def test_image_or_video_alone_still_suffices(self):
-        (self.directory / "metadata.json").write_text(json.dumps(self.metadata))
-        with patch.object(MODULE, "gh", side_effect=self.gh):
-            MODULE.publish(42, self.directory, "Inspected checkpoint.", ["checkpoint.png"], [])
-            MODULE.publish(42, self.directory, "Inspected interaction.", [], ["demo.mp4"])
+        self.publish("Inspected checkpoint.", videos=[], compact=MODULE.compact_media)
+        self.publish("Inspected interaction.", images=[], compact=MODULE.compact_media)
         self.assertEqual(len(self.uploads), 2)
 
     def test_malformed_markers_do_not_destroy_body(self):

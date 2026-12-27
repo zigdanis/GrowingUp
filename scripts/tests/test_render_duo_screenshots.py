@@ -6,7 +6,7 @@ import unittest
 
 try:
     from PIL import Image
-except ImportError:  # The renderer needs Pillow; the Linux checks skip it.
+except ImportError:  # The renderer needs Pillow.
     Image = None
 
 ROOT = Path(__file__).parents[2]
@@ -25,6 +25,7 @@ class DuoCardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.duo = load('duo_renderer', 'render-duo-app-store-screenshots.py')
+        cls.cards = {}
 
     def inputs(self):
         screens = ('mosaic', 'mia', 'editor', 'mango', 'teddy', 'leo-fireworks-1900')
@@ -35,7 +36,10 @@ class DuoCardTests(unittest.TestCase):
 
     def render(self, locale, index):
         self.duo.base.SIZE = self.duo.SIZE
-        return self.duo.compose_image(self.duo.Canvas(self.duo.SIZE), self.inputs(), locale, index)
+        if (locale, index) not in self.cards:
+            canvas = self.duo.Canvas(self.duo.SIZE)
+            self.cards[locale, index] = self.duo.compose_image(canvas, self.inputs(), locale, index)
+        return self.cards[locale, index]
 
     def magenta(self, card, points):
         return any((lambda p: p[0] > 200 and p[1] < 60 and p[2] > 200)(card.getpixel(point)) for point in points)
@@ -70,10 +74,6 @@ class DuoCardTests(unittest.TestCase):
             # The screen's bottom edge, with its controls, stays above the card's last rows.
             self.assertFalse(self.magenta(card, [(x, y) for x in range(0, width, 4) for y in range(height - 45, height)]), card_name)
             self.assertTrue(self.magenta(card, [(width // 2, self.duo.FULL_BOTTOM - 40)]), card_name)
-
-    def test_russian_headlines_fit_the_text_area(self):
-        for index in range(len(self.duo.CARDS)):
-            self.render('ru', index)
 
     def test_overlong_headline_is_rejected(self):
         canvas = self.duo.Canvas(self.duo.SIZE)
@@ -131,9 +131,10 @@ class StandardCardTests(unittest.TestCase):
             self.base.SIZE, self.base.FAMILY = size, family
             native = self.inputs(size, 2 if family == 'home-button' else 3)
             for index, card_name in enumerate(self.base.CARDS):
-                for locale in ('en', 'ru'):
-                    card = self.base.compose_image(native, locale, index)
-                    self.assertEqual((card.size, card.mode), (size, 'RGB'))
+                # The locale only changes the copy, so English is checked for its width without a second render.
+                self.base.draw_copy(Image.new('RGBA', size), 'en', self.base.COPY['en'][index], self.base.TEXT, (1320, 2868))
+                card = self.base.compose_image(native, 'ru', index)
+                self.assertEqual((card.size, card.mode), (size, 'RGB'))
                 if card_name in ('mosaic', 'editor'):
                     width, height = size
                     edges = [(x, y) for x in range(0, width, 3) for y in range(height - round(height * .01), height)]

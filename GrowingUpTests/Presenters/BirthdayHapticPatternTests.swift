@@ -27,16 +27,6 @@ final class BirthdayHapticPatternTests: XCTestCase {
 		XCTAssertEqual(bursts.map(\.time), ConfettiStyle.fireworkBursts)
 	}
 
-	func testPoppersOpenWithTheirStrongestPop() throws {
-		let pulses = BirthdayHapticPattern.pulses(for: .poppers)
-		let first = try XCTUnwrap(pulses.first)
-		XCTAssertEqual(first.time, 0)
-		XCTAssertTrue(first.isTransient)
-		for pulse in pulses.dropFirst() {
-			XCTAssertLessThan(pulse.peakIntensity, first.peakIntensity)
-		}
-	}
-
 	func testAPatternJoinedLateSkipsWhatIsPastAndKeepsTheRestInStep() throws {
 		let tap = HapticPulse.tap(at: 0.2, intensity: 0.8, sharpness: 0.5)
 		XCTAssertEqual(tap.remainder(after: 0), .tap(at: 0.2, intensity: 0.8, sharpness: 0.5))

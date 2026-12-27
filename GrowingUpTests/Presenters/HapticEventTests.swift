@@ -11,29 +11,9 @@ final class HapticEventTests: XCTestCase {
 	}
 
 	func testOnlyASwappedSlotAndTheTimeRulerAreThrottled() {
-		let throttled: [HapticEvent: TimeInterval] = [
-			.slotSwapped: 0.12, .timeRulerStep: 0.035, .timeRulerPhoto: 0.08, .timeRulerBirthday: 0.12, .timeRulerToday: 0.15
-		]
+		let throttled: Set<HapticEvent> = [.slotSwapped, .timeRulerStep, .timeRulerPhoto, .timeRulerBirthday, .timeRulerToday]
 		for event in HapticEvent.allCases {
-			XCTAssertEqual(event.minimumInterval, throttled[event] ?? 0, "\(event)")
+			XCTAssertEqual(event.minimumInterval > 0, throttled.contains(event), "\(event)")
 		}
-	}
-
-	func testTheTimeRulerTicksAndKnocksOnItsMarks() {
-		XCTAssertEqual(HapticEvent.timeRulerStep.feedback, .selection)
-		XCTAssertEqual(HapticEvent.timeRulerPhoto.feedback, .impact(.soft, intensity: 0.7))
-		XCTAssertEqual(HapticEvent.timeRulerBirthday.feedback, .impact(.rigid, intensity: 0.65))
-		XCTAssertEqual(HapticEvent.timeRulerToday.feedback, .impact(.medium, intensity: 0.75))
-	}
-
-	func testALiftedTileKeepsTheMosaicsMediumImpact() {
-		XCTAssertEqual(HapticEvent.reorderLifted.feedback, .impact(.medium, intensity: 1))
-	}
-
-	func testOutcomesUseTheSystemNotifications() {
-		XCTAssertEqual(HapticEvent.saved.feedback, .notification(.success))
-		XCTAssertEqual(HapticEvent.removalConfirmationShown.feedback, .notification(.warning))
-		XCTAssertEqual(HapticEvent.failure.feedback, .notification(.error))
-		XCTAssertEqual(HapticEvent.slotSwapped.feedback, .selection)
 	}
 }

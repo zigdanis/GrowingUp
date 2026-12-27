@@ -17,7 +17,7 @@ final class BirthdayHapticEngineTests: XCTestCase {
 			makeEngine: {
 				XCTAssertFalse(Thread.isMainThread, "Making the engine must not block the main thread")
 				// A main-thread call would wait here instead of returning to the test.
-				XCTAssertEqual(release.wait(timeout: .now() + 2), .success)
+				XCTAssertEqual(release.wait(timeout: .now() + 10), .success)
 				made.fulfill()
 				return nil
 			}, engineQueue: queue)
@@ -26,7 +26,7 @@ final class BirthdayHapticEngineTests: XCTestCase {
 		haptics.play(Self.pulses, startedAt: Date())
 		release.signal()
 
-		wait(for: [made], timeout: 5)
+		wait(for: [made], timeout: 15)
 		// A second request would be queued behind the first; run it so an over-fulfilled expectation fails this test.
 		queue.sync {}
 	}

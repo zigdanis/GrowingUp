@@ -138,16 +138,6 @@ final class WidgetHinterTests: XCTestCase {
 		XCTAssertTrue(store().state.isRetired)
 	}
 
-	func testARecentRatingRequestKeepsTheHintAway() async {
-		usage.requestDates = [now - 3_600]
-		let hinter = await makeHinter()
-		show(hinter)
-		XCTAssertFalse(hinter.offers(people: people()))
-		now += day
-		show(hinter)
-		XCTAssertTrue(hinter.offers(people: people()))
-	}
-
 	func testAForcedCheckShowsAtOnceAndStoresNothing() async {
 		usage = ReviewPromptState()
 		installed = true

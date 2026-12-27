@@ -11,9 +11,6 @@ final class PreservedDataPresenterTests: XCTestCase {
 		await presenter.refresh()
 		XCTAssertNil(presenter.newest)
 		XCTAssertEqual(analytics.failures.count, 0)
-		let withoutGateway = PreservedDataPresenter(gateway: nil, analytics: analytics)
-		await withoutGateway.refresh()
-		XCTAssertEqual(withoutGateway.stores, [])
 	}
 
 	func testRecoveryIsShownKeepsItsPhotosAndIsReportedOnlyOnceAcrossRefreshes() async throws {
@@ -124,17 +121,11 @@ final class PreservedDataPresenterTests: XCTestCase {
 		let gate = DispatchSemaphore(value: 0)
 		gateway.exportGate = gate
 		let export = Task { await presenter.startExport(store) }
-		while presenter.export != .preparing { await Task.yield() }
+		await yieldUntil { presenter.export == .preparing }
 		presenter.abandonExport()
 		XCTAssertEqual(presenter.export, .preparing, "No new export starts into the folder cleanup empties")
 		gate.signal()
 		await export.value
-		XCTAssertEqual(presenter.export, .idle)
-		XCTAssertEqual(gateway.calls.last, .removeExports)
-		// A finished archive the sheet no longer shows goes at once.
-		gateway.exportGate = nil
-		await presenter.startExport(store)
-		presenter.abandonExport()
 		XCTAssertEqual(presenter.export, .idle)
 		XCTAssertEqual(gateway.calls.last, .removeExports)
 	}

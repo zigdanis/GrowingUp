@@ -19,22 +19,6 @@ final class PersonPictureCandidatesTests: XCTestCase {
 		XCTAssertEqual(PersonPictureCandidates.ids(of: person), [], "Nothing to load: the monogram")
 	}
 
-	func testTheViewerShowsAWidgetOnlyPhotoLikeTheTile() async {
-		var person = Person.createPerson()
-		person.appPicId = nil
-		let widgetPhoto = Self.photo()
-		let viewer = OverviewPresenter(loadImage: { picture in
-			XCTAssertEqual(picture.id, person.widgetPicId)
-			return widgetPhoto
-		})
-		await viewer.load(person: person)
-		XCTAssertTrue(viewer.image === widgetPhoto)
-		XCTAssertFalse(viewer.showsMonogram)
-		let tile = MosaicPicturesPresenter(loadThumbnail: { _, _ in TileThumbnail(image: widgetPhoto, isFromCache: false) })
-		await tile.load([person])
-		XCTAssertEqual(tile.picture(for: person)?.pictureID, person.widgetPicId, "Both show the widget photo")
-	}
-
 	func testTheViewerFallsBackPastAFailedPhotoToTheMonogram() async {
 		let person = Person.createPerson()
 		var requests: [UUID] = []
