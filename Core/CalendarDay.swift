@@ -53,12 +53,12 @@ public struct CalendarDay: Hashable, Comparable, Sendable {
 		CalendarDay(julianDayNumber: julianDayNumber + days)
 	}
 
-	public func adding(months: Int, preservingDay targetDay: Int? = nil) -> CalendarDay {
+	public func adding(months: Int) -> CalendarDay {
 		let (yearShift, monthIndex) = (month - 1 + months).quotientAndRemainder(dividingBy: 12)
 		let targetYear = year + yearShift + (monthIndex < 0 ? -1 : 0)
 		let targetMonth = (monthIndex + 12) % 12 + 1
 		let lastDay = Self.numberOfDays(inMonth: targetMonth, of: targetYear)
-		return CalendarDay(year: targetYear, month: targetMonth, day: min(max(targetDay ?? day, 1), lastDay))
+		return CalendarDay(year: targetYear, month: targetMonth, day: min(day, lastDay))
 	}
 
 	public func adding(years: Int) -> CalendarDay {

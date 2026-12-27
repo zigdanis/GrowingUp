@@ -254,11 +254,6 @@ extension CropStep {
 	/// The current canvas's geometry.
 	var geometry: CropGeometry { geometry(in: containerSize, insets: safeInsets) }
 
-	/// Smallest zoom that still covers the crop frame; see `CropGeometry.minScale`.
-	func minScale(in container: CGSize, insets: EdgeInsets) -> CGFloat {
-		geometry(in: container, insets: insets).minScale
-	}
-
 	/// The framed region, with the picture rendered from it at the slot's stored size.
 	func output(container: CGSize, insets: EdgeInsets, scale: CGFloat, offset: CGSize) async -> FramedPhoto {
 		await geometry(in: container, insets: insets).output(of: source, scale: scale, offset: offset)

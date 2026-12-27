@@ -20,38 +20,4 @@ public enum AgeCalculator {
 		let now = calendar.dateComponents(fields, from: date)
 		return calendar.dateComponents(fields, from: then, to: now)
 	}
-
-	public static func ageString(for comps: DateComponents) -> String {
-
-		let years = comps.year ?? 0
-		let months = comps.month ?? 0
-		let days = comps.day ?? 0
-		let hours = comps.hour ?? 0
-		let minutes = comps.minute ?? 0
-		let seconds = comps.second ?? 0
-
-		guard let bundle = Bundle(identifier: Constants.bundleIdentifier) else { return "" }
-		var result = ""
-		if years > 0 {
-			result += " " + String(format: NSLocalizedString("%li years", bundle: bundle, comment: "Years"), years)
-		}
-		if months > 0 {
-			result += " " + String(format: NSLocalizedString("%li months", bundle: bundle, comment: "Months"), months)
-		}
-		if days > 0 {
-			result += " " + String(format: NSLocalizedString("%li days", bundle: bundle, comment: "Days"), days)
-		}
-		if hours > 0 {
-			result += " " + String(format: NSLocalizedString("%li hours", bundle: bundle, comment: "Hour"), hours)
-		}
-		if minutes > 0 {
-			result += " " + String(format: NSLocalizedString("%li minutes", bundle: bundle, comment: "Minutes"), minutes)
-		}
-		if seconds > 0 {
-			result += " " + String(format: NSLocalizedString("%li seconds", bundle: bundle, comment: "Seconds"), seconds)
-		}
-
-		return result.trimmingCharacters(in: .whitespaces)
-	}
-
 }
