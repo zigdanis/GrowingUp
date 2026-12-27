@@ -71,9 +71,6 @@ final class PersonEditorPresenter {
 		self.onError = onError
 	}
 
-	/// Whether the time of birth is known; see `BirthDate`.
-	var hasBirthTime: Bool { birth.hasTime }
-
 	/// The calendar day of birth; setting it keeps the time of birth.
 	var dayOfBirth: Date {
 		get { birthday }

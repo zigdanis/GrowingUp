@@ -130,11 +130,6 @@ struct BackupArchive: Sendable {
 		return folder
 	}
 
-	/// Removes every file an export or import left, as when its sheet closes.
-	func removeAll() {
-		try? FileManager.default.removeItem(at: directory)
-	}
-
 	/// Removes the file the last export wrote, as when the share sheet closes.
 	func removeExports() {
 		try? FileManager.default.removeItem(at: exportsDirectory)

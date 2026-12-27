@@ -20,7 +20,6 @@ final class OverviewPresenter {
 	private(set) var birthdayText = ""
 	/// The age and next birthday as one spoken phrase, such as "5 years and 3 months, Birthday in 12 days".
 	private(set) var accessibilityAge = ""
-	private(set) var birthdayStatus: BirthdayStatus?
 	private(set) var celebrationID = 0
 	private var wasCelebrating = false
 	/// The person on the chosen day; nil in the present.
@@ -89,12 +88,10 @@ final class OverviewPresenter {
 	func tick(person: Person, now: Date, referenceDay: CalendarDay? = nil, today: CalendarDay = .today(), isSelected: Bool = false) {
 		guard let referenceDay else {
 			let status = BirthdayStatus(birthday: person.birthday, now: now, calendar: calendar)
-			birthdayStatus = status
 			shown = nil
 			tickLive(person: person, now: now, status: status, isSelected: isSelected)
 			return
 		}
-		birthdayStatus = nil
 		let shown = PersonOnDay(person: person, day: referenceDay, calendar: calendar)
 		self.shown = shown
 		wasCelebrating = false

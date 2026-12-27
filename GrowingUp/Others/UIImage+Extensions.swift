@@ -12,15 +12,7 @@ import UIKit
 
 extension UIImage {
 
-	/// Downscale so the longest side is at most `maxPixelSide` pixels, preserving
-	/// aspect ratio. Never upscales. Renders at scale 1 so the result's pixel
-	/// dimensions equal its point dimensions — a deterministic on-disk size.
-	func downsized(maxPixelSide: CGFloat) -> UIImage {
-		guard max(size.width, size.height) * scale > maxPixelSide else { return self }
-		return redrawn(maxPixelSide: maxPixelSide)
-	}
-
-	/// Drawn into opaque pixels of its own, scaled down like `downsized(maxPixelSide:)` when larger: every stored picture
+	/// Drawn into opaque pixels of its own, scaled down so the longer side is at most `maxPixelSide` pixels: every stored picture
 	/// is opaque (see `CropShape.isCircular`). A cropped image only references the photo it was cut from, so redrawing
 	/// it lets that photo's pixels go.
 	func redrawn(maxPixelSide: CGFloat) -> UIImage {

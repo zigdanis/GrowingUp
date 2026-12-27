@@ -7,8 +7,6 @@ public struct BirthdayStatus: Equatable, Sendable {
 	public let daysRemaining: Int
 	public let countdown: DateComponents
 
-	public var isUpcoming: Bool { isToday || (0...14).contains(daysRemaining) }
-
 	public init(birthday: Date, now: Date, calendar: Calendar = .current) {
 		let today = calendar.startOfDay(for: now)
 		let birth = calendar.dateComponents([.month, .day], from: birthday)
