@@ -25,19 +25,21 @@ final class PhotoGridViewModel: NSObject {
 	/// Set when loading the photo fails; drives a retry alert.
 	private(set) var selectionFailed = false
 
-	@ObservationIgnored private let imageManager = PHCachingImageManager()
+	@ObservationIgnored private let imageManager: PHImageManager
 	@ObservationIgnored private var fetchResult: PHFetchResult<PHAsset>?
 	@ObservationIgnored private var registered = false
 	@ObservationIgnored private var selectionRequestID: PHImageRequestID?
 	@ObservationIgnored private var selectionTask: Task<Void, Never>?
 	@ObservationIgnored private let isPreview: Bool
 
-	override init() {
+	init(imageManager: PHImageManager = PHCachingImageManager()) {
+		self.imageManager = imageManager
 		isPreview = false
 		super.init()
 	}
 
 	init(previewImages: [UIImage]) {
+		imageManager = PHCachingImageManager()
 		authState = .full
 		assets = previewImages.map(PhotoAsset.init(previewImage:))
 		isPreview = true
@@ -80,34 +82,32 @@ final class PhotoGridViewModel: NSObject {
 
 	// MARK: - Thumbnails
 
-	/// Requests a grid thumbnail. Resolves on the first available image so the
-	/// grid paints quickly; PHCachingImageManager dedupes repeated requests.
-	func thumbnail(for asset: PhotoAsset, targetSize: CGSize) async -> UIImage? {
-		if let previewImage = asset.previewImage { return previewImage }
-		guard let photoAsset = asset.asset else { return nil }
-		return await withCheckedContinuation { continuation in
+	/// A grid thumbnail, best effort first: usually a quick blurry image and then the sharp one.
+	/// Ending the iteration early, as a cell does when it leaves the screen, cancels the PhotoKit request.
+	func thumbnails(for asset: PhotoAsset, targetSize: CGSize) -> AsyncStream<(image: UIImage, isDegraded: Bool)> {
+		AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+			guard let photoAsset = asset.asset else {
+				if let previewImage = asset.previewImage { continuation.yield((previewImage, false)) }
+				continuation.finish()
+				return
+			}
 			let options = PHImageRequestOptions()
-			// High-quality, exactly-sized renditions so the grid never shows a
-			// pixelated degraded placeholder (opportunistic delivers a low-res
-			// image first, which the gate would otherwise resolve on and keep).
-			options.deliveryMode = .highQualityFormat
+			options.deliveryMode = .opportunistic
 			options.resizeMode = .exact
 			options.isNetworkAccessAllowed = true
 			// The result handler can fire off the main thread for iCloud assets.
-			// The gate is a @MainActor box so the single-resume invariant is
-			// enforced under actor isolation rather than an unsynchronized flag.
-			let gate = ContinuationGate()
-			imageManager.requestImage(
+			let requestID = imageManager.requestImage(
 				for: photoAsset,
 				targetSize: targetSize,
 				contentMode: .aspectFill,
 				options: options
-			) { image, info in
-				let isFinal = !((info?[PHImageResultIsDegradedKey] as? Bool) ?? false)
-				Task { @MainActor in
-					guard gate.finish(when: image != nil || isFinal) else { return }
-					continuation.resume(returning: image)
-				}
+			) { @Sendable image, info in
+				let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
+				if let image { continuation.yield((image, isDegraded)) }
+				if !isDegraded { continuation.finish() }
+			}
+			continuation.onTermination = { [imageManager] termination in
+				if case .cancelled = termination { imageManager.cancelImageRequest(requestID) }
 			}
 		}
 	}
