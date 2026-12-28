@@ -355,6 +355,7 @@
 		A7C0FFEE0000000000000022 /* PhotoDateRange.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000021 /* PhotoDateRange.swift */; };
 		A7C0FFEE00000000000000A2 /* PersonOnDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000A1 /* PersonOnDay.swift */; };
 		B5B3A1783DB498AA520C9949 /* PersonPageText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 663A7946C0DBC2922CB86741 /* PersonPageText.swift */; };
+		D1CFBDEF7C382AE5B056881D /* EditedPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 837204FD71158A9F938EE80F /* EditedPhoto.swift */; };
 		A7C0FFEE00000000000000C6 /* BirthDate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000C5 /* BirthDate.swift */; };
 		A7C0FFEE00000000000000A4 /* MosaicTileText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000A3 /* MosaicTileText.swift */; };
 		A7C0FFEE0000000000000032 /* WidgetPictureDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000031 /* WidgetPictureDraft.swift */; };
@@ -455,6 +456,7 @@
 		A7C0FFEE0000000000000024 /* PhotoDateRangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE0000000000000023 /* PhotoDateRangeTests.swift */; };
 		A7C0FFEE00000000000000A6 /* PersonOnDayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000A5 /* PersonOnDayTests.swift */; };
 		94C7802F6F381DCD8EAA6E03 /* PersonPageTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7000E2DCCD5681E900F65A83 /* PersonPageTextTests.swift */; };
+		E886B0C792BD2C0CBA15DA62 /* EditedPhotoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 783CFF87D3201AD1B7FBF050 /* EditedPhotoTests.swift */; };
 		A7C0FFEE00000000000000C8 /* BirthDateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000C7 /* BirthDateTests.swift */; };
 		A7C0FFEE00000000000000D4 /* FileExportSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000D3 /* FileExportSessionTests.swift */; };
 		A7C0FFEE00000000000000B4 /* PhotoDateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FFEE00000000000000B3 /* PhotoDateTests.swift */; };
@@ -909,6 +911,7 @@
 		A7C0FFEE0000000000000021 /* PhotoDateRange.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDateRange.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000A1 /* PersonOnDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonOnDay.swift; sourceTree = "<group>"; };
 		663A7946C0DBC2922CB86741 /* PersonPageText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonPageText.swift; sourceTree = "<group>"; };
+		837204FD71158A9F938EE80F /* EditedPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditedPhoto.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000C5 /* BirthDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BirthDate.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000A3 /* MosaicTileText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MosaicTileText.swift; sourceTree = "<group>"; };
 		A7C0FFEE0000000000000031 /* WidgetPictureDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPictureDraft.swift; sourceTree = "<group>"; };
@@ -1076,6 +1079,7 @@
 		A7C0FFEE0000000000000023 /* PhotoDateRangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDateRangeTests.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000A5 /* PersonOnDayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonOnDayTests.swift; sourceTree = "<group>"; };
 		7000E2DCCD5681E900F65A83 /* PersonPageTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonPageTextTests.swift; sourceTree = "<group>"; };
+		783CFF87D3201AD1B7FBF050 /* EditedPhotoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditedPhotoTests.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000C7 /* BirthDateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BirthDateTests.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000D3 /* FileExportSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileExportSessionTests.swift; sourceTree = "<group>"; };
 		A7C0FFEE00000000000000B3 /* PhotoDateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDateTests.swift; sourceTree = "<group>"; };
@@ -1793,6 +1797,7 @@
 				A7C0FFEE0000000000000023 /* PhotoDateRangeTests.swift */,
 				A7C0FFEE00000000000000A5 /* PersonOnDayTests.swift */,
 				7000E2DCCD5681E900F65A83 /* PersonPageTextTests.swift */,
+				783CFF87D3201AD1B7FBF050 /* EditedPhotoTests.swift */,
 				A7C0FFEE00000000000000C7 /* BirthDateTests.swift */,
 				A7C0FFEE00000000000000D3 /* FileExportSessionTests.swift */,
 				A7C0FFEE00000000000000B3 /* PhotoDateTests.swift */,
@@ -1916,6 +1921,7 @@
 				A7C0FFEE0000000000000021 /* PhotoDateRange.swift */,
 				A7C0FFEE00000000000000A1 /* PersonOnDay.swift */,
 				663A7946C0DBC2922CB86741 /* PersonPageText.swift */,
+				837204FD71158A9F938EE80F /* EditedPhoto.swift */,
 				A7C0FFEE00000000000000C5 /* BirthDate.swift */,
 				A7C0FFEE00000000000000A3 /* MosaicTileText.swift */,
 				A7C0FFEE0000000000000031 /* WidgetPictureDraft.swift */,
@@ -2674,6 +2680,7 @@
 				A7C0FFEE0000000000000024 /* PhotoDateRangeTests.swift in Sources */,
 				A7C0FFEE00000000000000A6 /* PersonOnDayTests.swift in Sources */,
 				94C7802F6F381DCD8EAA6E03 /* PersonPageTextTests.swift in Sources */,
+				E886B0C792BD2C0CBA15DA62 /* EditedPhotoTests.swift in Sources */,
 				A7C0FFEE00000000000000C8 /* BirthDateTests.swift in Sources */,
 				A7C0FFEE00000000000000D4 /* FileExportSessionTests.swift in Sources */,
 				A7C0FFEE00000000000000B4 /* PhotoDateTests.swift in Sources */,
@@ -2809,6 +2816,7 @@
 				A7C0FFEE0000000000000022 /* PhotoDateRange.swift in Sources */,
 				A7C0FFEE00000000000000A2 /* PersonOnDay.swift in Sources */,
 				B5B3A1783DB498AA520C9949 /* PersonPageText.swift in Sources */,
+				D1CFBDEF7C382AE5B056881D /* EditedPhoto.swift in Sources */,
 				A7C0FFEE00000000000000C6 /* BirthDate.swift in Sources */,
 				A7C0FFEE00000000000000A4 /* MosaicTileText.swift in Sources */,
 				A7C0FFEE0000000000000032 /* WidgetPictureDraft.swift in Sources */,

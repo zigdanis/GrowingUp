@@ -16,6 +16,8 @@
 
 **Page text**: what a person's page says about their age, to the eye and to VoiceOver. It follows the clock in the present, and counts whole days for a **Person on a day**.
 
+**Edited photo**: the photo the edit mode shows to be framed, and where it sits on the window. After another photo is selected it stays up until that one loads, but it can no longer be moved.
+
 **Widget picture**: the round picture of a person on the widgets. It is framed from one photo and stands only while that photo is the person's latest; otherwise the widgets show the latest photo's portrait.
 
 **File export**: a file the app writes so the person can share or save it, either all their data or a preserved library. It belongs to the sheet that offers it and goes when that sheet closes.
