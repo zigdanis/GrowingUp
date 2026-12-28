@@ -19,7 +19,7 @@ final class PersonEditModePresenter {
 	private(set) var statusMessage: String?
 	/// The photo being framed: the person's original, or a main picture saved before originals were kept; `nil` without a
 	/// main picture or until it loads.
-	private(set) var photo: UIImage?
+	var photo: UIImage? { editedPhoto.photo }
 	/// The widget picture shown as it is while no main photo shows, as the person's page shows it: only a main photo
 	/// is framed. `nil` while there is a main photo, without a widget picture, or until it loads.
 	private(set) var backdrop: UIImage?
@@ -27,9 +27,9 @@ final class PersonEditModePresenter {
 	/// has none, as it gets its own monogram colour only once added.
 	private(set) var showsMonogram: Bool
 	/// Where the photo sits now, rubber-banding while a pinch or drag moves it.
-	var framing: PhotoFraming { gesture.framing }
+	var framing: PhotoFraming { editedPhoto.framing }
 	/// Whether a pinch or drag is moving the photo.
-	var isFraming: Bool { gesture.isMoving }
+	var isFraming: Bool { editedPhoto.isMoving }
 	/// Whether Done is rendering the framing and saving.
 	private(set) var isFinishing = false
 	var isTransitioningPhoto: Bool { activeTransitions > 0 }
@@ -41,21 +41,14 @@ final class PersonEditModePresenter {
 	/// Whether the session ended, as a widget link or a new session ends it: an import under way stops without a
 	/// summary, and none starts.
 	@ObservationIgnored private var isImportAbandoned = false
-	/// The photo the pinches and drags move, and where it rests between them.
-	private var gesture = PhotoFramingGesture()
+	private var editedPhoto: EditedPhoto
 	/// Where the photo shows what the saved main picture shows, as the viewer did: Done saves nothing new from here.
-	private(set) var savedFraming = PhotoFraming.identity
+	var savedFraming: PhotoFraming { editedPhoto.savedFraming }
 	private var unsavedReframes: Set<UUID> = []
 	private var reframeCommit: Task<Void, Never>?
-	private var loadedTimelinePhotoID: UUID?
-	/// The whole window, safe areas included: the canvas the photo fills, as on the viewer's page.
-	private var canvas = CGSize.zero
-	private var safeAreaInsets = EdgeInsets()
 	private let now: () -> Date
 	let calendar: Calendar
 	let locale: Locale
-	/// The device, whose iPad windows keep dimmed bars beside the crop frame; see `CropGeometry.padSideBar`.
-	private let idiom: UIUserInterfaceIdiom
 	private let onCancel: () -> Void
 
 	init(
@@ -69,7 +62,7 @@ final class PersonEditModePresenter {
 		self.now = now
 		self.calendar = calendar
 		self.locale = locale
-		self.idiom = idiom
+		editedPhoto = EditedPhoto(idiom: idiom)
 		self.onCancel = onCancel
 		if let referenceDay, let viewed = editor.person?.photo(on: referenceDay, calendar: calendar) {
 			editor.selectPhoto(viewed.id)
@@ -106,10 +99,10 @@ final class PersonEditModePresenter {
 	/// A new person has nobody to remove yet.
 	var showsRemoveButton: Bool { !isNewPerson }
 
-	var isLoadedPhotoCurrent: Bool { photo != nil && loadedTimelinePhotoID == editor.selectedPhotoID }
+	var isLoadedPhotoCurrent: Bool { editedPhoto.isCurrent(for: editor.selectedPhotoID) }
 
 	/// Whether the photo was moved or zoomed away from how the viewer showed it.
-	var hasReframed: Bool { isLoadedPhotoCurrent && framing != savedFraming }
+	var hasReframed: Bool { editedPhoto.isReframed(for: editor.selectedPhotoID) }
 
 	/// Done saves a changed draft with a name, a new framing counting as a change.
 	var canSave: Bool {
@@ -221,8 +214,7 @@ final class PersonEditModePresenter {
 			guard editor.reframePhoto(id: targetID, framed: framed) else { return }
 			unsavedReframes.insert(targetID)
 			guard editor.selectedPhotoID == targetID else { return }
-			savedFraming = committed
-			if !gesture.isMoving, gesture.framing == committed { gesture.rest(at: committed) }
+			editedPhoto.noteSaved(committed)
 		}
 		reframeCommit = task
 		await task.value
@@ -248,10 +240,7 @@ final class PersonEditModePresenter {
 		if isLoadedPhotoCurrent { return }
 		let loaded = await editor.loadFramingSource()
 		guard !Task.isCancelled, editor.selectedPhotoID == targetTimelineID else { return }
-		photo = loaded
-		loadedTimelinePhotoID = loaded == nil ? nil : targetTimelineID
-		savedFraming = loaded.flatMap(geometry(of:)).map(framingOfSavedPicture(in:)) ?? .identity
-		gesture.rest(at: savedFraming)
+		editedPhoto.show(loaded, id: targetTimelineID, savedCrop: savedCrop)
 		guard loaded == nil else {
 			backdrop = nil
 			showsMonogram = false
@@ -263,66 +252,27 @@ final class PersonEditModePresenter {
 		showsMonogram = widgetPicture == nil && !isNewPerson
 	}
 
-	/// Takes the window's size and safe area. A photo at rest where the saved picture shows it stays there on the new
-	/// canvas; one moved since keeps covering the crop frame.
+	/// Takes the window's size and safe area, which the photo is framed on.
 	func updateCanvas(_ size: CGSize, safeAreaInsets: EdgeInsets) {
-		let wasReframed = gesture.resting != savedFraming
-		canvas = size
-		self.safeAreaInsets = safeAreaInsets
-		guard isLoadedPhotoCurrent, let geometry = photo.flatMap(geometry(of:)) else { return }
-		savedFraming = framingOfSavedPicture(in: geometry)
-		guard wasReframed else {
-			gesture.rest(at: savedFraming)
-			return
-		}
-		gesture.settle(in: geometry)
+		editedPhoto.layOut(on: size, safeAreaInsets: safeAreaInsets, selectedID: editor.selectedPhotoID, savedCrop: savedCrop)
 	}
 
-	/// Where the photo shows the region of it the saved main picture shows.
-	private func framingOfSavedPicture(in geometry: CropGeometry) -> PhotoFraming {
-		// Without a stored source-relative crop, a legacy picture keeps the viewer's aspect-fill placement.
-		guard editor.originalImage != nil, let crop = editor.mainCrop else { return geometry.centredFraming }
-		return geometry.framing(showing: crop)
-	}
+	/// The region of the photo the saved main picture shows; `nil` for a legacy picture, whose region was never stored.
+	private var savedCrop: PhotoCrop? { editor.originalImage == nil ? nil : editor.mainCrop }
 
-	/// The crop math shared with `CropStep`: only the crop frame must stay covered, so a saved framing that fits the
-	/// portrait column in a wide window reopens without being forced to zoom in to cover the whole window.
-	func geometry(of photo: UIImage) -> CropGeometry? {
-		guard canvas.width > 0, canvas.height > 0 else { return nil }
-		return CropGeometry(image: photo, shape: .rectangle, container: canvas, insets: safeAreaInsets, idiom: idiom)
-	}
-}
+	/// The crop math of framing `photo` on the window; `nil` until its size is known.
+	func geometry(of photo: UIImage) -> CropGeometry? { editedPhoto.geometry(of: photo) }
 
-extension PersonEditModePresenter {
-	private var currentGeometry: CropGeometry? {
-		isLoadedPhotoCurrent ? photo.flatMap(geometry(of:)) : nil
-	}
+	func drag(by translation: CGSize) { editedPhoto.drag(by: translation, selectedID: editor.selectedPhotoID) }
 
-	func drag(by translation: CGSize) {
-		guard let geometry = currentGeometry else { return }
-		gesture.drag(by: translation, in: geometry)
-	}
+	func endDrag() { editedPhoto.endDrag(selectedID: editor.selectedPhotoID) }
 
-	func endDrag() {
-		guard let geometry = currentGeometry else { return gesture.stop() }
-		gesture.endDrag(in: geometry)
-	}
+	func magnify(by magnification: CGFloat) { editedPhoto.magnify(by: magnification, selectedID: editor.selectedPhotoID) }
 
-	func magnify(by magnification: CGFloat) {
-		guard let geometry = currentGeometry else { return }
-		gesture.magnify(by: magnification, in: geometry)
-	}
-
-	func endMagnify() {
-		guard let geometry = currentGeometry else { return gesture.stop() }
-		gesture.endMagnify(in: geometry)
-	}
+	func endMagnify() { editedPhoto.endMagnify(selectedID: editor.selectedPhotoID) }
 
 	/// Puts the photo back as the viewer showed it.
-	func resetFraming() {
-		guard isLoadedPhotoCurrent else { return }
-		gesture.rest(at: savedFraming)
-	}
+	func resetFraming() { editedPhoto.reset(selectedID: editor.selectedPhotoID) }
 }
 
 // MARK: - Importing photos
