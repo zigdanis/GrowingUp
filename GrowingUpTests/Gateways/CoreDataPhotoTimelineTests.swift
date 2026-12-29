@@ -59,9 +59,7 @@ final class CoreDataPhotoTimelineTests: XCTestCase {
 		assertPrimary(added, is: second)
 
 		var redated = first
-		redated.precision = .day
-		redated.takenDay = CalendarDay(year: 2023, month: 3, day: 3)
-		redated.source = .manual
+		redated.date = .day(CalendarDay(year: 2023, month: 3, day: 3))
 		let newcomer = draft(.none, added: 3)
 		let edited = try await gateway.edit(person: added, with: parameters(photos: [redated, newcomer]))
 

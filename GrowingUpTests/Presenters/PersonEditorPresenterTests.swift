@@ -88,7 +88,7 @@ final class PersonEditorPresenterTests: XCTestCase {
 		XCTAssertEqual(presenter.widgetImage?.crop, crop)
 		XCTAssertEqual(
 			presenter.originalImage?.id, person.appPicId, "A main picture saved before originals were kept now serves as the original")
-		XCTAssertEqual(presenter.mainCrop, .whole, "showing all of itself")
+		XCTAssertEqual(presenter.selectedPhoto?.savedCrop, .whole, "showing all of itself")
 		XCTAssertTrue(presenter.canSave)
 	}
 

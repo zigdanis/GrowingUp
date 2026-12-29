@@ -10,6 +10,8 @@
 
 **Photo date**: when a photo was taken, as exactly as it is known: a day, a month, a year, the person's age then, or not dated. A month or a year counts from its start, or from the birthday when that falls within it.
 
+**Photo draft**: a photo of the person while it is edited: its main picture, the original that picture is framed from, and its **Photo date**. A date matching the day the file records counts as recorded, any other as given by hand.
+
 **Photo date range**: the dates a person's photo can be given: any day from ten months before birth up to today, or an age from under a year up to the person's current age.
 
 **Person on a day**: a person as the app shows them on a day chosen by time travel: before birth, the wait until it; from then on, the age by the end of that day, and whether the day is their day of birth or a birthday. A photo taken after the day is from later and is marked so.
