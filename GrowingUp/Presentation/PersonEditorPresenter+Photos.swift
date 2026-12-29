@@ -26,7 +26,7 @@ extension PersonEditorPresenter {
 
 	func addPhoto(_ framed: FramedPhoto, from source: ImageCaptureSource) {
 		guard canAddPhoto else { return }
-		let draft = newDraft(of: framed)
+		let draft = timeline.draft(of: framed, now: maximumBirthday)
 		timeline.append(draft)
 		timeline.select(draft.id)
 		analytics.track(.photoPicked(source: source))
@@ -47,7 +47,7 @@ extension PersonEditorPresenter {
 	/// can't be written, or the import was stopped meanwhile.
 	func importPhoto(_ framed: FramedPhoto) async -> UUID? {
 		guard canAddPhoto, !Task.isCancelled else { return nil }
-		var draft = newDraft(of: framed)
+		var draft = timeline.draft(of: framed, now: maximumBirthday)
 		guard let original = draft.originalImage else { return nil }
 		let url: URL
 		do {
@@ -71,11 +71,7 @@ extension PersonEditorPresenter {
 	}
 
 	func setPhotoDate(id: UUID, to date: PhotoDate) {
-		timeline.update(id) { draft in
-			draft.date = date
-			let isRecorded = draft.exifDay.map(date.isDay) ?? false
-			draft.source = !date.isDated ? .unspecified : isRecorded ? .exif : .manual
-		}
+		timeline.update(id) { $0.date = date }
 	}
 
 	func removePhoto(id: UUID) {
@@ -88,10 +84,7 @@ extension PersonEditorPresenter {
 	func reframePhoto(id: UUID, framed: FramedPhoto) -> Bool {
 		guard let reframed = photos.first(where: { $0.id == id }) else { return false }
 		widgetDraft.portraitWillChange(of: reframed)
-		timeline.update(id) { draft in
-			draft.keepAppImageAsOriginal()
-			draft.appImage = PersonImage(uiImage: framed.picture, crop: framed.crop)
-		}
+		timeline.update(id) { $0.reframe(framed) }
 		return true
 	}
 
@@ -101,21 +94,7 @@ extension PersonEditorPresenter {
 
 	func loadPrimaryFramingSource() async -> UIImage? {
 		guard let primary = primaryPhoto, primary.id != selectedPhotoID else { return await loadFramingSource() }
-		return await loadFullSize(primary.originalImage ?? primary.appImage)
-	}
-
-	/// The photo both pictures are framed from: the original kept since it was picked, else, for a photo picked before
-	/// originals were kept, the main picture itself, whose discarded pixels are gone. Nil without a main picture.
-	var framingSource: PersonImage? {
-		guard let appImage else { return nil }
-		return originalImage ?? appImage
-	}
-
-	/// The region of `framingSource` the main picture shows: all of it when the main picture is its own original.
-	var mainCrop: PhotoCrop? {
-		guard let appImage else { return nil }
-		guard let originalImage, originalImage.id != appImage.id else { return .whole }
-		return appImage.crop
+		return await loadFullSize(primary.framingSource)
 	}
 
 	func removeMainPhoto() {
@@ -137,10 +116,10 @@ extension PersonEditorPresenter {
 	/// The photo both pictures are framed from at its full size, loaded from storage when it was saved earlier; `nil`
 	/// without a main picture or on failure.
 	func loadFramingSource() async -> UIImage? {
-		guard let source = framingSource else { return nil }
+		guard let source = selectedPhoto?.framingSource else { return nil }
 		let loaded = await loadFullSize(source)
 		// The photo may have been replaced or removed while loading; a stale image must not be framed.
-		return framingSource?.id == source.id ? loaded : nil
+		return selectedPhoto?.framingSource.id == source.id ? loaded : nil
 	}
 
 	private func loadFullSize(_ source: PersonImage) async -> UIImage? {
@@ -164,15 +143,5 @@ extension PersonEditorPresenter {
 		let loaded = try? await loadImage(widgetImage)
 		// The picture may have been replaced or removed while loading.
 		return self.widgetImage?.id == widgetImage.id ? loaded : nil
-	}
-
-	private func newDraft(of framed: FramedPhoto) -> PersonPhotoDraft {
-		let taken = framed.takenDay
-		let source: PhotoDateSource = taken == nil ? .unspecified : framed.dateSource == .exif ? .exif : .manual
-		let latest = photos.map(\.addedAt).max().map { $0.addingTimeInterval(1) } ?? maximumBirthday
-		return PersonPhotoDraft(
-			id: UUID(), appImage: PersonImage(uiImage: framed.picture, crop: framed.crop), originalImage: PersonImage(uiImage: framed.source),
-			precision: taken == nil ? .none : .day, takenDay: taken, source: source, exifDay: source == .exif ? taken : nil,
-			addedAt: max(maximumBirthday, latest))
 	}
 }

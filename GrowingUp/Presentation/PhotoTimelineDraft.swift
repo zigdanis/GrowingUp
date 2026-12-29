@@ -29,6 +29,12 @@ struct PhotoTimelineDraft: Equatable {
 		releaseStagedPixels()
 	}
 
+	/// A draft of a newly picked photo, not added yet; it counts as added after every photo here, and not before `now`.
+	func draft(of framed: FramedPhoto, now: Date) -> PersonPhotoDraft {
+		let latest = photos.map(\.addedAt).max().map { $0.addingTimeInterval(1) } ?? now
+		return PersonPhotoDraft(framed, addedAt: max(now, latest))
+	}
+
 	/// Adds a photo without selecting it.
 	mutating func append(_ draft: PersonPhotoDraft) {
 		photos.append(draft)

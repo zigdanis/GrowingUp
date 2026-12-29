@@ -258,7 +258,7 @@ final class PersonEditModePresenter {
 	}
 
 	/// The region of the photo the saved main picture shows; `nil` for a legacy picture, whose region was never stored.
-	private var savedCrop: PhotoCrop? { editor.originalImage == nil ? nil : editor.mainCrop }
+	private var savedCrop: PhotoCrop? { editor.selectedPhoto?.savedCrop }
 
 	/// The crop math of framing `photo` on the window; `nil` until its size is known.
 	func geometry(of photo: UIImage) -> CropGeometry? { editedPhoto.geometry(of: photo) }
