@@ -96,7 +96,7 @@ struct PeopleScene: View {
 					}
 				}
 		}
-		.modifier(TimeTravelCalendarOverlay(presenter: presenter, isShown: $isShowingTimeCalendar))
+		.modifier(TimeTravelCalendarOverlay(timeTravel: presenter.timeTravel, isShown: $isShowingTimeCalendar))
 		// The mosaic has no text input; beside another app in Split View, its keyboard must not move it.
 		.ignoresSafeArea(.keyboard)
 		.background { AmbientBackground(seeds: pictures.ambientSeeds(for: presenter.persons)) }

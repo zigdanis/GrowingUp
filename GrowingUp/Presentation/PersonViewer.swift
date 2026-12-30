@@ -43,7 +43,7 @@ struct PersonViewer: View {
 					.transition(.opacity)
 			}
 		}
-		.modifier(TimeTravelCalendarOverlay(presenter: presenter, isShown: $isShowingTimeCalendar))
+		.modifier(TimeTravelCalendarOverlay(timeTravel: presenter.timeTravel, isShown: $isShowingTimeCalendar))
 		.onChange(of: editMode != nil || presenter.isAddingPerson) { _, isCovered in
 			if isCovered { isShowingTimeCalendar = false }
 		}
@@ -56,7 +56,7 @@ struct PersonViewer: View {
 		.ignoresSafeArea(.keyboard)
 		.background(.black)
 		// Locks the zoom transition's swipe down while editing and while the time dock or its calendar is open; EditInPlaceTests covers edit mode.
-		.interactiveDismissDisabled(editMode != nil || presenter.timeTravelDock == .open || isShowingTimeCalendar)
+		.interactiveDismissDisabled(editMode != nil || presenter.timeTravel.dock == .open || isShowingTimeCalendar)
 	}
 
 	private func pager(
@@ -71,7 +71,7 @@ struct PersonViewer: View {
 						PersonOverviewScene(
 							person: person, isSelected: presenter.selectedID == person.id, isEditing: isEditing, configurator: presenter.configurator,
 							safeAreaInsets: safeAreaInsets, layout: layout, pageSize: window, windowControlsWidth: windowControlsWidth,
-							clock: presenter.referenceClock, dock: presenter.timeTravelDock,
+							clock: presenter.referenceClock, dock: presenter.timeTravel.dock,
 							onDismissDock: collapseTimeTravel,
 							onEdit: { edit(person) },
 							onClose: presenter.closeViewer,
@@ -103,7 +103,7 @@ struct PersonViewer: View {
 		let clock = presenter.referenceClock
 		let person = presenter.persons.first { $0.id == presenter.selectedID }
 		let controls = TimeTravelControls(
-			presenter: presenter, persons: person.map { [$0] } ?? [], birthDay: person?.birthDay(in: clock.calendar),
+			timeTravel: presenter.timeTravel, persons: person.map { [$0] } ?? [], birthDay: person?.birthDay(in: clock.calendar),
 			activePhotoID: person?.photo(on: clock.day, calendar: clock.calendar)?.id, showsRelaunchReminder: false,
 			dockBottomPadding: 8, isShowingCalendar: $isShowingTimeCalendar
 		) { open in
@@ -116,7 +116,7 @@ struct PersonViewer: View {
 		}
 		return inPageColumn(controls, layout: layout, window: window, trailingInset: trailingInset)
 			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-			.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravelDock)
+			.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravel.dock)
 	}
 
 	@ViewBuilder
@@ -139,7 +139,7 @@ struct PersonViewer: View {
 	}
 
 	private func collapseTimeTravel() {
-		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.collapseTimeTravel() }
+		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.timeTravel.collapse() }
 	}
 
 	/// A hardware keyboard's keys for the shown page: the arrows page through people, Return edits the shown person and

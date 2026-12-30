@@ -33,7 +33,8 @@ final class PeoplePresenter {
 	@ObservationIgnored private var loadTask: Task<Void, Never>?
 	/// Whether a long press put the mosaic in reordering, where tiles drag to new places instead of opening the viewer.
 	private(set) var isReordering = false
-	var timeTravelDock = TimeTravelDockState.closed
+	@ObservationIgnored private(set) lazy var timeTravel = TimeTravel(
+		clock: configurator.referenceClock, people: { [weak self] in self?.storedPersons ?? [] })
 	/// The latest order being stored; each save waits for the one before, so the store ends in the last order shown.
 	@ObservationIgnored private var orderSave: Task<Void, Error>?
 	/// The order the store holds, which a failed save puts the mosaic back to.
@@ -124,7 +125,7 @@ final class PeoplePresenter {
 	func startReordering() {
 		guard !storedPersons.isEmpty else { return }
 		isReordering = true
-		collapseTimeTravel()
+		timeTravel.collapse()
 	}
 
 	/// Returns the mosaic to opening people from their tiles.

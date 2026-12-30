@@ -13,7 +13,7 @@ struct MosaicTimeTravelBar: View {
 
 	var body: some View {
 		TimeTravelControls(
-			presenter: presenter, persons: presenter.storedPersons, birthDay: nil, activePhotoID: nil,
+			timeTravel: presenter.timeTravel, persons: presenter.storedPersons, birthDay: nil, activePhotoID: nil,
 			showsRelaunchReminder: presenter.referenceClock.didLaunchShifted, dockBottomPadding: 0,
 			isShowingCalendar: $isShowingCalendar
 		) { open in
@@ -27,10 +27,10 @@ struct MosaicTimeTravelBar: View {
 			.minimumScaleFactor(0.75)
 			.padding(.horizontal, 16)
 		}
-		.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravelDock)
+		.animation(reduceMotion ? nil : .snappy(duration: 0.3), value: presenter.timeTravel.dock)
 	}
 
-	private var showsClock: Bool { presenter.referenceRange != nil }
+	private var showsClock: Bool { presenter.timeTravel.range != nil }
 
 	@ViewBuilder
 	private func closedControls(open: @escaping () -> Void) -> some View {
