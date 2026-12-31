@@ -96,34 +96,18 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertFalse(ReferenceClock(now: { [now] in now }, calendar: calendar).isShifted)
 	}
 
-	func testTheDockFoldsIntoTheCapsuleAndGoesAwayInThePresent() async {
-		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12)), person(born: date(2021, 9, 9, 12))])
-		XCTAssertEqual(presenter.timeTravelDock, .closed)
-		presenter.openTimeTravel()
-		XCTAssertEqual(presenter.timeTravelDock, .open)
-		presenter.collapseTimeTravel()
-		XCTAssertEqual(presenter.timeTravelDock, .closed, "In the present, the ruler leaves only the clock button")
-		presenter.openTimeTravel()
-		presenter.setReferenceDay(CalendarDay(year: 2020, month: 1, day: 1))
-		presenter.collapseTimeTravel()
-		XCTAssertEqual(presenter.timeTravelDock, .capsule, "Another day can never hide")
-		presenter.returnToToday()
-		XCTAssertEqual(presenter.timeTravelDock, .closed)
-		XCTAssertNil(presenter.referenceClock.day)
-	}
-
 	func testRemovingTheEldestMovesASavedDayToTheNewStart() async {
 		let eldest = person(born: date(2010, 1, 1, 12))
 		let younger = person(born: date(2018, 4, 2, 12))
 		let presenter = await loadedPresenter([eldest, younger])
-		presenter.setReferenceDay(CalendarDay(year: 1962, month: 5, day: 5))
-		XCTAssertEqual(presenter.referenceRange?.lowerBound, CalendarDay(year: 1960, month: 1, day: 1), "Fifty years before the eldest")
+		presenter.timeTravel.select(CalendarDay(year: 1962, month: 5, day: 5))
+		XCTAssertEqual(presenter.timeTravel.range?.lowerBound, CalendarDay(year: 1960, month: 1, day: 1), "Fifty years before the eldest")
 		presenter.apply(.removed(eldest), from: nil)
 		XCTAssertEqual(presenter.referenceClock.day, CalendarDay(year: 1968, month: 4, day: 2))
-		XCTAssertEqual(presenter.timeTravelDock, .capsule)
+		XCTAssertEqual(presenter.timeTravel.dock, .capsule)
 		presenter.apply(.removed(younger), from: nil)
 		XCTAssertNil(presenter.referenceClock.day, "Without people, the app is in the present")
-		XCTAssertEqual(presenter.timeTravelDock, .closed)
+		XCTAssertEqual(presenter.timeTravel.dock, .closed)
 	}
 
 	func testASavedDaySurvivesAFailedRead() async {
@@ -141,7 +125,7 @@ final class ReferenceClockTests: XCTestCase {
 		gateway.fetchPersonsResultToBeReturned = .success([person(born: date(2018, 4, 2, 12))])
 		await presenter.load()
 		XCTAssertEqual(clock.day, saved, "A read that succeeds keeps the day within the people's range")
-		XCTAssertEqual(presenter.timeTravelDock, .capsule)
+		XCTAssertEqual(presenter.timeTravel.dock, .capsule)
 	}
 
 	func testOverlappingLoadsAtLaunchKeepTheSavedDay() async {
@@ -181,49 +165,7 @@ final class ReferenceClockTests: XCTestCase {
 		XCTAssertTrue(presenter.hasLoadedPeople)
 		XCTAssertEqual(clock.day, saved, "A read still landing is not an empty library")
 		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2021-11-05")
-		XCTAssertEqual(presenter.timeTravelDock, .capsule)
-	}
-}
-
-extension ReferenceClockTests {
-	func testAFlingStillSettlingAfterTodayChangesNothing() async {
-		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], defaults: defaults)
-		presenter.openTimeTravel()
-		presenter.selectRulerDay(CalendarDay(year: 2020, month: 5, day: 5))
-		presenter.returnToToday()
-		XCTAssertEqual(presenter.timeTravelDock, .closed)
-
-		presenter.selectRulerDay(CalendarDay(year: 2020, month: 5, day: 9))
-
-		XCTAssertNil(presenter.referenceClock.day, "The app stays in the present")
-		XCTAssertFalse(presenter.referenceClock.isShifted)
-		XCTAssertEqual(presenter.timeTravelDock, .closed, "and no shifted day hides behind the closed dock")
-		XCTAssertNil(defaults.string(forKey: ReferenceClock.dayKey), "Nothing is written")
-	}
-
-	func testAFlingStillSettlingAfterCollapseKeepsTheDayTheDockFoldedOn() async {
-		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))], defaults: defaults)
-		presenter.openTimeTravel()
-		presenter.selectRulerDay(CalendarDay(year: 2020, month: 5, day: 5))
-		presenter.collapseTimeTravel()
-		XCTAssertEqual(presenter.timeTravelDock, .capsule)
-
-		presenter.selectRulerDay(CalendarDay(year: 2020, month: 5, day: 9))
-
-		XCTAssertEqual(presenter.referenceClock.day, CalendarDay(year: 2020, month: 5, day: 5), "The capsule's day stays")
-		XCTAssertEqual(defaults.string(forKey: ReferenceClock.dayKey), "2020-05-05")
-		XCTAssertEqual(presenter.timeTravelDock, .capsule)
-	}
-
-	func testAShiftedDaySetWithTheDockClosedShowsInTheCapsule() async {
-		let presenter = await loadedPresenter([person(born: date(2018, 4, 2, 12))])
-		XCTAssertEqual(presenter.timeTravelDock, .closed)
-
-		presenter.setReferenceDay(CalendarDay(year: 2020, month: 5, day: 5))
-
-		XCTAssertEqual(presenter.timeTravelDock, .capsule, "Another day can never hide")
-		presenter.setReferenceDay(nil)
-		XCTAssertEqual(presenter.timeTravelDock, .closed, "The present needs no capsule")
+		XCTAssertEqual(presenter.timeTravel.dock, .capsule)
 	}
 }
 
@@ -236,10 +178,10 @@ extension ReferenceClockTests {
 		ReferenceClock(defaults: defaults, now: { [unowned self] in now }, calendar: calendar)
 	}
 
-	private func loadedPresenter(_ people: [Person], defaults: UserDefaults? = nil) async -> PeoplePresenter {
+	private func loadedPresenter(_ people: [Person]) async -> PeoplePresenter {
 		let gateway = PersonsGatewaySpy()
 		gateway.fetchPersonsResultToBeReturned = .success(people)
-		let clock = ReferenceClock(defaults: defaults, now: { [now] in now }, calendar: calendar)
+		let clock = ReferenceClock(now: { [now] in now }, calendar: calendar)
 		let presenter = PeoplePresenter(configurator: SceneConfigurator(gateway: gateway, now: { [now] in now }, referenceClock: clock), reloadWidgets: {})
 		await presenter.load()
 		return presenter

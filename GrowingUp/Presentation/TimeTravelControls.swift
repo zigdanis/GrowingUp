@@ -2,7 +2,7 @@ import Core
 import SwiftUI
 
 struct TimeTravelControls<Closed: View, Compact: View>: View {
-	let presenter: PeoplePresenter
+	let timeTravel: TimeTravel
 	let persons: [Person]
 	let birthDay: CalendarDay?
 	let activePhotoID: UUID?
@@ -17,8 +17,8 @@ struct TimeTravelControls<Closed: View, Compact: View>: View {
 	private var haptics
 
 	var body: some View {
-		let clock = presenter.referenceClock
-		switch presenter.timeTravelDock {
+		let clock = timeTravel.clock
+		switch timeTravel.dock {
 		case .closed:
 			closed(open)
 		case .capsule:
@@ -31,12 +31,12 @@ struct TimeTravelControls<Closed: View, Compact: View>: View {
 				.frame(maxWidth: .infinity)
 			}
 		case .open:
-			if let range = presenter.referenceRange {
+			if let range = timeTravel.range {
 				TimeTravelDock(
 					scale: TimeRulerScale(range: range), currentDay: clock.currentDay, today: clock.today, birthDay: birthDay,
 					marks: TimeRulerMark.marks(for: persons, in: range, activePhotoID: activePhotoID, calendar: clock.calendar),
 					isShifted: clock.isShifted, isActive: !isShowingCalendar,
-					onSelect: presenter.selectRulerDay, onToday: returnToToday, onPickDate: { isShowingCalendar = true }, onCollapse: collapse
+					onSelect: timeTravel.selectFromRuler, onToday: returnToToday, onPickDate: { isShowingCalendar = true }, onCollapse: collapse
 				)
 				.padding(.horizontal, 12)
 				.padding(.bottom, dockBottomPadding)
@@ -48,15 +48,15 @@ struct TimeTravelControls<Closed: View, Compact: View>: View {
 
 	private func open() {
 		haptics.play(.selectionChanged)
-		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.openTimeTravel() }
+		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { timeTravel.open() }
 	}
 
 	private func collapse() {
-		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.collapseTimeTravel() }
+		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { timeTravel.collapse() }
 	}
 
 	private func returnToToday() {
 		haptics.play(.saved)
-		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { presenter.returnToToday() }
+		withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) { timeTravel.returnToToday() }
 	}
 }

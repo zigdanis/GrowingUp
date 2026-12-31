@@ -2,7 +2,7 @@ import Core
 import SwiftUI
 
 struct TimeTravelCalendarOverlay: ViewModifier {
-	let presenter: PeoplePresenter
+	let timeTravel: TimeTravel
 	@Binding var isShown: Bool
 	@Environment(\.accessibilityReduceMotion)
 	private var reduceMotion
@@ -14,14 +14,14 @@ struct TimeTravelCalendarOverlay: ViewModifier {
 	func body(content: Content) -> some View {
 		content
 			.overlay {
-				if isShown, let range = presenter.referenceRange {
+				if isShown, let range = timeTravel.range {
 					ZStack {
 						Color.black.opacity(0.35)
 							.ignoresSafeArea()
 							.contentShape(Rectangle())
 							.onTapGesture(perform: dismiss)
 							.accessibilityHidden(true)
-						card(range: range, currentDay: presenter.referenceClock.currentDay)
+						card(range: range, currentDay: timeTravel.clock.currentDay)
 							.padding(24)
 							.frame(maxWidth: 440)
 					}
@@ -59,7 +59,7 @@ struct TimeTravelCalendarOverlay: ViewModifier {
 	private func selection(from currentDay: CalendarDay) -> Binding<Date> {
 		Binding(
 			get: { currentDay.startOfDay(in: calendar) },
-			set: { presenter.setReferenceDay(CalendarDay(date: $0, calendar: calendar)) })
+			set: { timeTravel.select(CalendarDay(date: $0, calendar: calendar)) })
 	}
 
 	private func dismiss() {

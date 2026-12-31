@@ -16,6 +16,8 @@
 
 **Person on a day**: a person as the app shows them on a day chosen by time travel: before birth, the wait until it; from then on, the age by the end of that day, and whether the day is their day of birth or a birthday. A photo taken after the day is from later and is marked so.
 
+**Time travel**: looking at everyone on another day. The day is chosen within a range that follows the people and today, and always shows while it is chosen: in the open dock with its ruler, or folded into the capsule. Back in the present, no capsule stays.
+
 **Page text**: what a person's page says about their age, to the eye and to VoiceOver. It follows the clock in the present, and counts whole days for a **Person on a day**.
 
 **Edited photo**: the photo the edit mode shows to be framed, and where it sits on the window. After another photo is selected it stays up until that one loads, but it can no longer be moved.
