@@ -8,18 +8,19 @@ final class PeoplePresenter {
 	private(set) var persons: [Person] = [] {
 		didSet { normalizeReferenceDay() }
 	}
-	/// The person the full-screen viewer shows, or last showed, and whose mosaic tile it zooms from and back into; nil
-	/// while a new person is added, which names the "Add" button as the place the cover grows out of and shrinks back into.
-	///
-	/// It outlives the viewer, so a dismissal still knows its tile, and after an add it names the new tile to scroll to.
-	private(set) var selectedID: UUID?
-	/// Whether the full-screen cover is over the mosaic, showing the viewer or a new person; launch always starts on the
-	/// mosaic.
-	var isViewing = false
-	/// Whether the cover shows a new person's empty edit mode rather than the viewer's pages. It lasts until the cover has
-	/// closed, so a cancelled new person shrinks back into the button as the empty page it was; a saved one becomes
-	/// their own page, which shrinks into their new tile.
-	private(set) var isAddingPerson = false
+	/// The full-screen cover over the mosaic; launch always starts on the mosaic.
+	private var cover = MosaicCover()
+	/// The person whose tile the cover belongs to; see `MosaicCover.personID`.
+	var selectedID: UUID? { cover.personID }
+	/// Whether the cover is over the mosaic, showing the viewer or a new person.
+	var isViewing: Bool {
+		get { cover.isOpen }
+		set { cover.isOpen = newValue }
+	}
+	/// Whether the cover shows a new person rather than the viewer's pages; see `MosaicCover.isAddingPerson`.
+	var isAddingPerson: Bool { cover.isAddingPerson }
+	/// A removed person whose tile stays until `coverDidClose()`; see `MosaicCover.leavingID`.
+	var leavingID: UUID? { cover.leavingID }
 	/// The open editing session, a new or an existing person's, which the cover shows as its in-place edit mode. Only this
 	/// session moves the navigation when its change lands; see `apply(_:from:)`.
 	private(set) var editor: PersonEditorPresenter?
@@ -42,11 +43,8 @@ final class PeoplePresenter {
 	private var pendingWidgetLink = PendingWidgetLink()
 	/// The "On widget" sheet while it is open.
 	private(set) var widgetPeople: WidgetPeoplePresenter?
-	private var opensWidgetPeopleAfterCover = false
 	/// The in-place edit mode `add()` or `edit(_:)` opened; it lasts only while its session is still `editor`.
 	private var inPlaceEditMode: PersonEditModePresenter?
-	/// A removed person whose tile stays until the viewer has zoomed back into it; `coverDidClose()` then lets it leave.
-	private(set) var leavingID: UUID?
 	let configurator: SceneConfigurator
 	private let reloadWidgets: () -> Void
 
@@ -68,9 +66,7 @@ final class PeoplePresenter {
 		finishLeaving()
 		configurator.reviewPrompter?.viewerLeftForNewPerson()
 		startEditing(person: nil, from: source)
-		selectedID = nil
-		isAddingPerson = true
-		isViewing = true
+		cover.showNewPerson()
 	}
 
 	/// Turns the viewer's page of `person` into its in-place edit mode.
@@ -83,7 +79,7 @@ final class PeoplePresenter {
 	func cancelEditing(_ session: PersonEditorPresenter?) {
 		guard let session, session === editor else { return }
 		endEditing(.cancelled)
-		if session.person == nil { isViewing = false }
+		if session.person == nil { cover.close() }
 	}
 
 	/// Opens the full-screen viewer on the person with `id`, such as from their mosaic tile; tiles open nothing while
@@ -92,32 +88,25 @@ final class PeoplePresenter {
 		guard !isReordering, id != leavingID, persons.contains(where: { $0.id == id }) else { return }
 		finishLeaving()
 		configurator.reviewPrompter?.viewerOpened(replacingNewPerson: isAddingPerson)
-		isAddingPerson = false
-		selectedID = id
-		isViewing = true
+		cover.show(id)
 		configurator.analytics.track(.personViewed(source: source))
 	}
 
 	/// Follows the viewer's pager to the person with `id`, so the viewer closes into that person's tile.
 	func select(_ id: UUID) {
 		guard persons.contains(where: { $0.id == id }) else { return }
-		// The pager also reports the page it already shows, as when it first appears.
-		if id != selectedID, isViewing, !isAddingPerson { configurator.analytics.track(.personViewed(source: .swipe)) }
-		selectedID = id
+		if cover.turn(to: id) { configurator.analytics.track(.personViewed(source: .swipe)) }
 	}
 
 	/// Finishes what waited for the cover to close: a removed person's tile leaves the mosaic, and a new person's page is
 	/// gone. A cover opened again meanwhile keeps what it shows.
 	func coverDidClose() {
 		guard !isViewing else { return }
-		isAddingPerson = false
+		let opensWidgetPeople = cover.finishClosing()
 		finishLeaving()
 		// A viewer that showed someone may start a rating request; see `takeReviewRequest(_:)`.
 		configurator.reviewPrompter?.viewerClosed(people: persons)
-		if opensWidgetPeopleAfterCover {
-			opensWidgetPeopleAfterCover = false
-			openWidgetPeople(from: .widget)
-		}
+		if opensWidgetPeople { openWidgetPeople(from: .widget) }
 	}
 
 	/// Lets the mosaic's tiles be dragged to new places, as a long press on one does; a removed person's tile that is
@@ -193,7 +182,7 @@ final class PeoplePresenter {
 		guard let target = pendingWidgetLink.takePerson(in: persons) else { return }
 		// The person opens over the mosaic, so closing the viewer lands on the mosaic like a tile tap would.
 		closeWidgetPeople()
-		opensWidgetPeopleAfterCover = false
+		cover.cancelWidgetPeople()
 		endEditing(.replaced)
 		isReordering = false
 		view(target, from: .widget)
@@ -225,10 +214,8 @@ final class PeoplePresenter {
 
 	/// Lets the removed person whose tile waited for the viewer leave the mosaic.
 	private func finishLeaving() {
-		guard let leavingID else { return }
-		self.leavingID = nil
-		persons.removeAll { $0.id == leavingID }
-		if selectedID == leavingID { selectedID = nil }
+		guard let leftID = cover.takeLeaving() else { return }
+		persons.removeAll { $0.id == leftID }
 	}
 
 	/// Applies a change that `session`, the editor that made it, has persisted.
@@ -251,13 +238,10 @@ final class PeoplePresenter {
 			} else {
 				persons.append(person)
 				// A new person lands on the mosaic, which scrolls to their new tile.
-				if ownsNavigation {
-					isViewing = false
-					isAddingPerson = false
-				}
+				if ownsNavigation { cover.close(onAdded: person.id) }
 			}
 			persons.sort()
-			if ownsNavigation { selectedID = person.id }
+			if ownsNavigation { cover.turn(to: person.id) }
 		case .removed(let person):
 			configurator.noteSetback()
 			storedOrder.forget(person.id)
@@ -266,12 +250,10 @@ final class PeoplePresenter {
 			if isViewing, ownsNavigation || selectedID == person.id {
 				// The viewer zooms back into the person's tile first, which then leaves; see `coverDidClose()`.
 				finishLeaving()
-				leavingID = person.id
-				selectedID = person.id
-				isViewing = false
+				cover.close(onRemoved: person.id)
 			} else {
 				persons.removeAll { $0.id == person.id }
-				if ownsNavigation || selectedID == person.id { selectedID = nil }
+				if ownsNavigation || selectedID == person.id { cover.forgetPerson() }
 			}
 		}
 		// The counts change first, so the events of this change carry the new ones.
@@ -338,12 +320,7 @@ extension PeoplePresenter {
 		configurator.analytics.track(.widgetLinkOpened(target: .choosePeople))
 		endEditing(.replaced)
 		isReordering = false
-		if isViewing {
-			isViewing = false
-			opensWidgetPeopleAfterCover = true
-		} else {
-			openWidgetPeople(from: .widget)
-		}
+		if !cover.closeForWidgetPeople() { openWidgetPeople(from: .widget) }
 	}
 
 	/// The sheet lists the people, so it waits for them.
