@@ -4,6 +4,8 @@
 
 **Mosaic order**: the order of people on the **Mosaic**, which the viewer's pages and the widgets follow too.
 
+**Cover**: the full screen over the **Mosaic** that shows one person's page at a time, or a new person. It grows out of a tile or the "Add" button and shrinks back into it; a removed person's tile stays until it has.
+
 **Widget link**: the link a widget opens in the app, either to one person (by ID, or by place on older widgets) or to add someone when nobody is pinned.
 
 **Birth date**: a person's day of birth, and the time of day once it is known; never later than the moment the editing started.
