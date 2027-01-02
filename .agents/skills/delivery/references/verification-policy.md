@@ -28,6 +28,7 @@
 
 - **Batch:** run local checks (AGENTS.md, CI and pushing) and integrate known fixes before pushing; one push per batch. Never rerun a green check for an unchanged commit.
 - **Classify failures:** app bug, test bug, or CI/simulator problem. A timeout-shaped UI failure in a journey the PR didn't touch is usually the simulator. Rerun only that job once with `gh run rerun RUN_ID --failed`.
+- **No runner:** a job cancelled after 15 minutes with "The job was not acquired by Runner of type hosted" never started. The `Retry Unstarted CI` workflow reruns it, up to three attempts in total; don't rerun it by hand in the meantime. After that, rerun it some hours later: these shortages can outlast an hour.
 - **No blind retry loops:** after the same failure twice, change the diagnosis/implementation or reproduce it in isolation; do not launch another unchanged run. Concrete fixes and their required CI remain authorized within the task; a run count alone is not a reason to stop for permission. Record the failure classification and next action in the PR status line.
 
 ## Waiting
