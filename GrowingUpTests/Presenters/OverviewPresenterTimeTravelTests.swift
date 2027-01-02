@@ -54,11 +54,11 @@ final class OverviewPresenterTimeTravelTests: XCTestCase {
 		let presenter = makePresenter()
 		let birthday = date(2026, 6, 3, 12)
 		presenter.tick(person: child, now: birthday, isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 1)
+		XCTAssertEqual(presenter.celebration.number, 1)
 		presenter.tick(person: child, now: birthday, referenceDay: CalendarDay(year: 2024, month: 6, day: 3), today: today, isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 1, "A birthday on another day is named, not celebrated")
+		XCTAssertEqual(presenter.celebration.number, 1, "A birthday on another day is named, not celebrated")
 		presenter.tick(person: child, now: birthday, isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 2, "Back in the present on a birthday, the confetti plays again")
+		XCTAssertEqual(presenter.celebration.number, 2, "Back in the present on a birthday, the confetti plays again")
 	}
 
 	func testTheCaptionSaysWhenThePhotoShownWasTaken() async {

@@ -163,14 +163,14 @@ final class PersonEditorPresenterTests: XCTestCase {
 		presenter.tick(person: person, now: birthday, isSelected: true)
 		presenter.tick(person: person, now: birthday.addingTimeInterval(60), isSelected: false)
 		presenter.tick(person: person, now: birthday.addingTimeInterval(120), isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 0)
+		XCTAssertEqual(presenter.celebration.number, 0)
 		XCTAssertEqual(presenter.birthdayText, "")
 		person.celebratesBirthdays = true
 		presenter.tick(person: person, now: birthday.addingTimeInterval(180), isSelected: true)
 		XCTAssertEqual(presenter.birthdayText, "Birthday today 🎂")
-		XCTAssertEqual(presenter.celebrationID, 1, "Turning celebrations back on celebrates the visible birthday")
+		XCTAssertEqual(presenter.celebration.number, 1, "Turning celebrations back on celebrates the visible birthday")
 		presenter.tick(person: person, now: birthday.addingTimeInterval(240), isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 1)
+		XCTAssertEqual(presenter.celebration.number, 1)
 	}
 
 	private func date(year: Int, month: Int, day: Int, hour: Int, minute: Int) -> Date {

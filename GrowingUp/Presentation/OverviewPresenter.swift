@@ -12,8 +12,7 @@ final class OverviewPresenter {
 	private(set) var showsMonogram = false
 	/// What the page says about the age; nil until the first tick.
 	private var text: PersonPageText?
-	private(set) var celebrationID = 0
-	private var wasCelebrating = false
+	let celebration = BirthdayCelebration()
 	/// The person on the chosen day; nil in the present.
 	private var shown: PersonOnDay?
 	private let loadImage: (PersonImage) async throws -> UIImage
@@ -91,7 +90,7 @@ final class OverviewPresenter {
 		}
 		let shown = PersonOnDay(person: person, day: referenceDay, calendar: calendar)
 		self.shown = shown
-		wasCelebrating = false
+		celebration.update(isBirthdayShown: false)
 		text = PersonPageText(shown, today: today, locale: locale)
 	}
 
@@ -99,11 +98,7 @@ final class OverviewPresenter {
 		let status = BirthdayStatus(birthday: person.birthday, now: now, calendar: calendar)
 		// A visible birthday starts a new celebration on every page arrival, at midnight, and when the person's
 		// celebrations are turned back on. People who opted out get neither the countdown nor confetti.
-		let isCelebrating = isSelected && status.isToday && person.celebratesBirthdays
-		if isCelebrating, !wasCelebrating {
-			celebrationID += 1
-		}
-		wasCelebrating = isCelebrating
+		celebration.update(isBirthdayShown: isSelected && status.isToday && person.celebratesBirthdays)
 	}
 
 	/// When the shown photo was taken: its age while it is from later than the shown day, its date otherwise.

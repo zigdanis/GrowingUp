@@ -24,9 +24,6 @@ struct PersonOverviewScene: View {
 	let windowControlsWidth: CGFloat
 	let now: () -> Date
 	@State private var presenter: OverviewPresenter
-	@State private var burstStarted: Date?
-	/// Whether this page plays the birthday haptics, so only the page that started them stops them.
-	@State private var isPlayingCelebration = false
 	/// VoiceOver lands on the age of a page the pager arrives at, such as after its "Next person" action.
 	@AccessibilityFocusState private var isAgeFocused: Bool
 	@ScaledMetric(relativeTo: .headline)
@@ -89,12 +86,12 @@ struct PersonOverviewScene: View {
 					.frame(width: pageSize.width / 2)
 					.frame(maxWidth: .infinity, alignment: .trailing)
 			}
-			if let burstStarted, isSelected, !reduceMotion {
-				BirthdayConfettiView(started: burstStarted, celebration: presenter.celebrationID)
+			if let burst = celebration.burst, isSelected, !reduceMotion {
+				BirthdayConfettiView(started: burst, celebration: celebration.number)
 					.accessibilityElement(children: .ignore)
 					.accessibilityLabel(Text("Happy birthday!"))
 					.accessibilityIdentifier("person.confetti")
-					.accessibilityValue(String(presenter.celebrationID))
+					.accessibilityValue(String(celebration.number))
 					.allowsHitTesting(false)
 			}
 		}
@@ -104,49 +101,37 @@ struct PersonOverviewScene: View {
 		.onTapGesture {
 			if dock == .open { onDismissDock() } else { onEdit() }
 		}
-		.onChange(of: presenter.celebrationID) { _, celebration in
-			let started = reduceMotion ? nil : Date()
-			burstStarted = started
-			// The confetti's own style and start, so every pop and burst is felt as it is seen.
-			if let started, isSelected, !isEditing {
-				haptics.celebrate(ConfettiStyle(celebration: celebration), startedAt: started)
-				isPlayingCelebration = true
-			} else {
-				stopCelebrating()
-			}
+		.onChange(of: celebration.number) {
+			celebration.begin(at: Date(), reduceMotion: reduceMotion, isFelt: isSelected && !isEditing, haptics: haptics)
 		}
-		.task(id: burstStarted) {
-			guard burstStarted != nil else { return }
+		.task(id: celebration.burst) {
+			guard celebration.burst != nil else { return }
 			do { try await Task.sleep(for: .seconds(ConfettiStyle.duration)) } catch { return }
-			burstStarted = nil
-			stopCelebrating()
+			celebration.end(haptics)
 		}
 		.task(id: PersonPictureCandidates.ids(of: person, on: referenceDay, calendar: clock.calendar)) {
 			await presenter.load(person: person, referenceDay: referenceDay)
 		}
 		.onChange(of: isSelected) { _, selected in
-			if selected { isAgeFocused = true } else { stopCelebrating() }
+			if selected { isAgeFocused = true } else { celebration.quiet(haptics) }
 		}
 		.onChange(of: person) { _, changedPerson in
-			if !changedPerson.celebratesBirthdays { stopCelebrating() }
+			if !changedPerson.celebratesBirthdays { celebration.quiet(haptics) }
 			// Neighbouring pages also need fresh age and accessibility text after a saved change.
 			tick(changedPerson)
 		}
 		.onChange(of: referenceDay) { _, day in
-			if day != nil {
-				burstStarted = nil
-				stopCelebrating()
-			}
+			if day != nil { celebration.end(haptics) }
 			tick(person)
 		}
 		.onChange(of: isEditing) { _, editing in
-			if editing { stopCelebrating() }
+			if editing { celebration.quiet(haptics) }
 		}
 		.onChange(of: scenePhase) { _, phase in
-			if phase != .active { stopCelebrating() }
+			if phase != .active { celebration.quiet(haptics) }
 		}
 		.onDisappear {
-			stopCelebrating()
+			celebration.quiet(haptics)
 			presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: clock.today, isSelected: false)
 		}
 		// Restart with every saved change so the ticking loop never reads a stale birthday or celebration choice.
@@ -159,6 +144,8 @@ struct PersonOverviewScene: View {
 		}
 	}
 
+	private var celebration: BirthdayCelebration { presenter.celebration }
+
 	private var referenceDay: CalendarDay? { clock.day }
 
 	private var ticksLive: Bool { isSelected && referenceDay == nil }
@@ -170,12 +157,6 @@ struct PersonOverviewScene: View {
 
 	private func tick(_ person: Person) {
 		presenter.tick(person: person, now: now(), referenceDay: referenceDay, today: clock.today, isSelected: isSelected)
-	}
-
-	private func stopCelebrating() {
-		guard isPlayingCelebration else { return }
-		isPlayingCelebration = false
-		haptics.stopCelebrating()
 	}
 
 	/// The age at the top and the birthday card at the bottom, with the middle left to the photo.
