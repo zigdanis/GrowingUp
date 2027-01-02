@@ -103,15 +103,15 @@ final class OverviewPresenterTests: XCTestCase {
 		let presenter = makePresenter()
 		let child = person(born: date(2020, 1, 16, 6))
 		presenter.tick(person: child, now: date(2027, 1, 15, 23, 59, 30), isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 0)
+		XCTAssertEqual(presenter.celebration.number, 0)
 		presenter.tick(person: child, now: date(2027, 1, 16), isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 1)
+		XCTAssertEqual(presenter.celebration.number, 1)
 		let later = date(2027, 1, 16, 0, 1)
 		presenter.tick(person: child, now: later, isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 1, "Timer ticks must not restart the burst")
+		XCTAssertEqual(presenter.celebration.number, 1, "Timer ticks must not restart the burst")
 		presenter.tick(person: child, now: later, isSelected: false)
 		presenter.tick(person: child, now: later, isSelected: true)
-		XCTAssertEqual(presenter.celebrationID, 2)
+		XCTAssertEqual(presenter.celebration.number, 2)
 	}
 
 	func testBirthdayTrackingCanBeTurnedOffAndBackOnWithoutChangingTheAge() {
